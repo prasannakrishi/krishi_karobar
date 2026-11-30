@@ -4,7 +4,7 @@ import 'package:krishi_karobar/features/activity_monitor/screen/widget/monitor_c
 import 'package:krishi_karobar/features/controllers.dart';
 import '../../../../common/widgets/app_scaffold.dart';
 import '../../../../common/widgets/appbar.dart';
-import 'widget/activity_details.dart';
+import 'widget/activity_form.dart';
 import 'widget/customer_info.dart';
 import 'widget/vehicle_info.dart';
 

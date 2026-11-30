@@ -29,8 +29,8 @@ class MonitorController extends GetxController {
   final supervisor = TextEditingController();
 
   final customerName = TextEditingController();
-  final address = TextEditingController();
-  final phone = TextEditingController();
+  final customerAddress = TextEditingController();
+  final customerPhone = TextEditingController();
 
   final description = TextEditingController();
   final rate = TextEditingController(text: '0');
@@ -94,7 +94,7 @@ class MonitorController extends GetxController {
   }
 
   //bool get isCustomerEmpty => customerName.text.trim().isEmpty && phone.text.trim().isEmpty;
-  bool get isCustomerEmpty => customerName.text.trim().isEmpty && address.text.trim().isEmpty;
+  bool get isCustomerEmpty => customerName.text.trim().isEmpty && customerAddress.text.trim().isEmpty;
 
   ActivityModel? get liveActivity => _liveActivity.value;
   final _liveActivity = Rxn<ActivityModel>();
@@ -177,10 +177,10 @@ class MonitorController extends GetxController {
           : description.text.trim(),
     }));
     customerName.addListener(onCustomerChanged);
-    phone.addListener(onCustomerChanged);
+    customerPhone.addListener(onCustomerChanged);
 
     customerName.addListener(_updateCustomerSummary);
-    phone.addListener(_updateCustomerSummary);
+    customerPhone.addListener(_updateCustomerSummary);
     ever(selectedCustomer, (_) => _updateCustomerSummary());
     _updateCustomerSummary();
 
@@ -325,8 +325,8 @@ class MonitorController extends GetxController {
 
   void resetForm() {
     customerName.clear();
-    address.clear();
-    phone.clear();
+    customerAddress.clear();
+    customerPhone.clear();
     //description.clear();
 
     selectedCustomer.value = null;
@@ -376,8 +376,8 @@ class MonitorController extends GetxController {
     rate.text = '0';
 
     customerName.clear();
-    phone.clear();
-    address.clear();
+    customerPhone.clear();
+    customerAddress.clear();
     selectedCustomer.value = null;
 
     filteredVehicles.clear();
@@ -468,8 +468,8 @@ class MonitorController extends GetxController {
   void selectCustomer(CustomerModel customer) {
     selectedCustomer.value = customer;
     customerName.text = customer.name;
-    address.text = customer.address;
-    phone.text = customer.phone!;
+    customerAddress.text = customer.address;
+    customerPhone.text = customer.phone!;
     closeCustomerSuggestions();
     customerCollapsed.value = true;
 
@@ -530,8 +530,8 @@ class MonitorController extends GetxController {
     description.clear();
 
     customerName.clear();
-    phone.clear();
-    address.clear();
+    customerPhone.clear();
+    customerAddress.clear();
     selectedCustomer.value = null;
   }
   void _bindToLiveActivity(ActivityModel activity) {
@@ -553,7 +553,7 @@ class MonitorController extends GetxController {
     if (customer != null) {
       selectedCustomer.value = customer;
       customerName.text = customer.name;
-      phone.text = customer.phone!;
+      customerPhone.text = customer.phone!;
     }
 
     timerController.rehydrate(
@@ -662,7 +662,7 @@ class MonitorController extends GetxController {
     // an existing customer must also be treated as a different customer.
     if (selected != null &&
         (customerName.text.trim() != selected.name.trim() ||
-            phone.text.trim() != selected.phone!.trim())) {
+            customerPhone.text.trim() != selected.phone!.trim())) {
       selectedCustomer.value = null;
     }
     _syncCustomer();
@@ -675,9 +675,9 @@ class MonitorController extends GetxController {
   void _updateCustomerSummary() {
     final selected = selectedCustomer.value;
     final name = selected?.name ?? customerName.text;
-    final subtitle = selected?.uId ?? phone.text;
+    final subtitle = selected?.uId ?? customerPhone.text;
 
-    customerSummary.value = '${name.padRight(20)}\n$subtitle';
+    customerSummary.value = '$subtitle \n${name.padRight(20)}';
   }
 
   void startActivity() {
@@ -1189,7 +1189,7 @@ class MonitorController extends GetxController {
         return;
       }
 
-      if (selectedCustomer.value == null && (customerName.text.trim().isEmpty || address.text.trim().isEmpty)) {
+      if (selectedCustomer.value == null && (customerName.text.trim().isEmpty || customerAddress.text.trim().isEmpty)) {
         customerCollapsed.value = false;
         showMessage('Customer Required', 'Please enter Customer Name and Address.');
         return;
@@ -1278,6 +1278,7 @@ class MonitorController extends GetxController {
           'Vehicle: ${vehicleNumber.text}\n'
           'Driver: ${selectedDriver.value?.fullname ?? '-'}\n'
           'Supervisor: ${LoginController.loginUser.fullname}\n'
+          'Customer: ${customerSummary.string}\n'
           'Service: ${serviceType.text}\n'
           'Amount: ${timerController.amount.value.toStringAsFixed(0)}',
       confirmLabel: 'Save',
@@ -1343,8 +1344,8 @@ class MonitorController extends GetxController {
     // Capture customer details in memory before resetForm clears text controllers
     final customerToSave = customer;
     final typedCustomerName = customerName.text.trim();
-    final typedCustomerPhone = phone.text.trim();
-    final typedCustomerAddress = address.text.trim();
+    final typedCustomerPhone = customerPhone.text.trim();
+    final typedCustomerAddress = customerAddress.text.trim();
 
     // Clean form and reset local timer IMMEDIATELY so new activity can start right away
     _isFinalizingActivity = true;
@@ -1617,7 +1618,7 @@ class MonitorController extends GetxController {
     final selected = selectedCustomer.value;
     if (selected != null) return selected;
 
-    final customerPhone = phone.text.trim();
+    final customerPhone = this.customerPhone.text.trim();
     final normalizedPhone = _normalizePhone(customerPhone);
 
     if (normalizedPhone.isNotEmpty) {
@@ -1663,7 +1664,7 @@ class MonitorController extends GetxController {
       uId: uId,
       name: customerNameStr,
       phone: customerPhone,
-      address: address.text.trim(),
+      address: customerAddress.text.trim(),
       createdAt: now,
       createdBy: LoginController.loginUser.id,
       updatedAt: now,
@@ -1744,8 +1745,8 @@ class MonitorController extends GetxController {
     supervisor.dispose();
 
     customerName.dispose();
-    address.dispose();
-    phone.dispose();
+    customerAddress.dispose();
+    customerPhone.dispose();
 
     description.dispose();
     rate.dispose();

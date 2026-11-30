@@ -14,8 +14,8 @@ class CustomerForm extends StatelessWidget {
       children: [
         CustomerSearchField(
           nameController: controller.customerName,
-          phoneController: controller.phone,
-          addressController: controller.address,
+          phoneController: controller.customerPhone,
+          addressController: controller.customerAddress,
           isCustomDecoration: false,
           showExtraFields: true,
           onCustomerSelected: (customer) {
