@@ -327,6 +327,9 @@ class UserController extends GetxController {
         isNew: true,
       );
 
+      cache.users[id] = user;
+      cache.users.refresh();
+
       await AuditService.instance.log(
         action: 'user_created',
         performedBy: LoginController.loginUser.id,
@@ -432,6 +435,10 @@ class UserController extends GetxController {
         isNew: false,
       );
 
+      final mergedUser = UserModel.fromMap({...user.toMap(), ...updatedData});
+      cache.users[user.id] = mergedUser;
+      cache.users.refresh();
+
       if (identityChanged) {
         await AuditService.instance.log(
           action: 'user_role_changed',
@@ -500,7 +507,9 @@ class UserController extends GetxController {
           data: {'status': 'inactive', 'isDeleted': true},
           isNew: false,
         );
+        cache.users.remove(id);
       }
+      cache.users.refresh();
 
       await Future<void>.delayed(const Duration(milliseconds: 300));
       loadUsers();

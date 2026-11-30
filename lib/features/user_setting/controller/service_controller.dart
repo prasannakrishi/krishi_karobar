@@ -254,6 +254,9 @@ class ServiceController extends GetxController {
         isNew: true,
       );
 
+      cache.services[id] = service;
+      cache.services.refresh();
+
       await Future<void>.delayed(const Duration(milliseconds: 300));
       loadServices();
       clearSelection();
@@ -307,6 +310,9 @@ class ServiceController extends GetxController {
         data: updatedService.toMap(),
         isNew: false,
       );
+
+      cache.services[updatedService.id] = updatedService;
+      cache.services.refresh();
 
       await Future<void>.delayed(const Duration(milliseconds: 300));
       loadServices();
@@ -381,7 +387,9 @@ class ServiceController extends GetxController {
           data: {'status': 'inactive', 'isDeleted': true},
           isNew: false,
         );
+        cache.services.remove(id);
       }
+      cache.services.refresh();
 
       await Future<void>.delayed(const Duration(milliseconds: 300));
       loadServices();

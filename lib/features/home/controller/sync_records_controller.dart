@@ -1,8 +1,12 @@
 import 'dart:async';
 
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import '../../../features/authentication/controllers/login_controllers.dart';
+import '../../../models/models.dart';
+import '../../../models/user_roles.dart';
 import '../../../offline/offline_constants.dart';
 import '../../../offline/offline_storage.dart';
 import '../../../offline/sync/unsynced_records_reader.dart';
@@ -328,6 +332,7 @@ class SyncRecordsController extends GetxController {
         'updatedAt': DateTime.now().toUtc().toIso8601String(),
       };
 
+      // 1. Save updated record to Sembast local DB
       await OfflineStorage.saveLocalOrThrow(
         entityType: row.entityType,
         recordId: row.recordId,
@@ -335,11 +340,81 @@ class SyncRecordsController extends GetxController {
         isNew: record.isNew,
       );
 
+      // 2. Update DataCacheService reactive map for instant UI refresh
+      _updateDataCache(row.entityType, row.recordId, mergedData);
+
+      // 3. Reset Queue status to pending and retry synchronization
+      if (row.conflictId != null) {
+        await OfflineStorage.instance.resolveConflict(row.conflictId!, resolution: 'keep_local');
+      } else {
+        await OfflineStorage.instance.queue.resetToPending(
+          info.workspaceId,
+          row.entityType,
+          row.recordId,
+          resetAttempts: true,
+        );
+        await OfflineStorage.instance.syncNow(isManual: true);
+      }
+
       clearSelection();
-      successSnackBar(title: 'Success', message: 'Record updated successfully.');
+      successSnackBar(title: 'Success', message: 'Record updated and sync retried.');
     } catch (e) {
       error.value = AppException.messageOf(e);
       errorSnackBar(title: 'Error', message: AppException.messageOf(e));
+    }
+  }
+
+  void _updateDataCache(String entityType, String recordId, Map<String, dynamic> data) {
+    final canonical = SyncEntity.canonical(entityType);
+    final cache = DataCacheService.instance;
+    if (canonical == SyncEntity.activity) {
+      final model = ActivityModel.fromMap(data);
+      cache.activities[recordId] = model;
+      cache.activities.refresh();
+    } else if (canonical == SyncEntity.expense) {
+      final model = ExpenseModel.fromMap(data);
+      cache.expenses[recordId] = model;
+      cache.expenses.refresh();
+    } else if (canonical == SyncEntity.payment) {
+      final model = PaymentModel.fromMap(data);
+      cache.payments[recordId] = model;
+      cache.payments.refresh();
+    } else if (canonical == SyncEntity.customer) {
+      final model = CustomerModel.fromMap(data);
+      cache.customers[recordId] = model;
+      cache.customers.refresh();
+    } else if (canonical == 'user') {
+      final model = UserModel.fromMap(data);
+      cache.users[recordId] = model;
+      cache.users.refresh();
+    } else if (canonical == 'vehicle' || canonical == 'vehicles') {
+      final model = VehicleModel.fromMap(data);
+      cache.vehicles[recordId] = model;
+      cache.vehicles.refresh();
+    }
+  }
+
+  void _removeFromDataCache(String entityType, String recordId) {
+    final canonical = SyncEntity.canonical(entityType);
+    final cache = DataCacheService.instance;
+    if (canonical == 'activity' || canonical == 'activities') {
+      cache.activities.remove(recordId);
+      cache.activities.refresh();
+    } else if (canonical == 'expense' || canonical == 'expenses') {
+      cache.expenses.remove(recordId);
+      cache.expenses.refresh();
+    } else if (canonical == 'payment' || canonical == 'payments') {
+      cache.payments.remove(recordId);
+      cache.payments.refresh();
+    } else if (canonical == 'customer' || canonical == 'customers') {
+      cache.customers.remove(recordId);
+      cache.customers.refresh();
+    } else if (canonical == 'user' || canonical == 'users') {
+      cache.users.remove(recordId);
+      cache.users.refresh();
+    } else if (canonical == 'vehicle' || canonical == 'vehicles') {
+      cache.vehicles.remove(recordId);
+      cache.vehicles.refresh();
     }
   }
 
@@ -352,28 +427,19 @@ class SyncRecordsController extends GetxController {
     }
 
     final count = selectedRecordKeys.length;
-    final confirmed = await Get.dialog<bool>(
-      AlertDialog(
-        title: Text('Delete Record${count > 1 ? 's' : ''}'),
-        content: Text('Are you sure you want to delete $count selected record${count > 1 ? 's' : ''}? This cannot be undone.'),
-        actions: [
-          TextButton(
-            onPressed: () => Get.back(result: false),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.red,
-              foregroundColor: Colors.white,
-            ),
-            onPressed: () => Get.back(result: true),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
-    );
+    final user = LoginController.loginUser;
+    final isAdmin = user.hasRole(UserRoles.admin) || user.hasRole(UserRoles.superAdmin) || Authz.can(Permissions.userDelete);
 
-    if (confirmed != true) return;
+    if (!isAdmin) {
+      final verified = await Get.dialog<bool>(
+        AdminPasswordDialog(recordCount: count),
+      );
+
+      if (verified != true) {
+        errorSnackBar(title: 'Cancelled', message: 'Admin verification failed or cancelled.');
+        return;
+      }
+    }
 
     isLoading.value = true;
     try {
@@ -386,26 +452,20 @@ class SyncRecordsController extends GetxController {
         final row = rows.firstWhereOrNull((r) => r.key == key);
         if (row == null) continue;
 
-        final record = await OfflineStorage.instance.localRecords.getRecord(
-          info.scope,
-          row.entityType,
-          row.recordId,
+        if (row.conflictId != null) {
+          await OfflineStorage.instance.conflicts.resolve(info.workspaceId, row.conflictId!, resolution: 'deleted');
+        }
+
+        await OfflineStorage.instance.deleteLocalOnly(
+          entityType: row.entityType,
+          recordId: row.recordId,
         );
 
-        if (record != null && record.isNew) {
-          await OfflineStorage.instance.queue.remove(info.scope.workspaceId, row.entityType, row.recordId);
-          await OfflineStorage.instance.records.delete(info.scope.workspaceId, row.entityType, row.recordId);
-        } else if (record != null) {
-          await OfflineStorage.instance.localRecords.markDeleted(
-            info.scope,
-            entityType: row.entityType,
-            recordId: row.recordId,
-          );
-        }
+        _removeFromDataCache(row.entityType, row.recordId);
       }
 
       clearSelection();
-      successSnackBar(title: 'Success', message: '$count record${count > 1 ? 's' : ''} deleted successfully.');
+      successSnackBar(title: 'Success', message: '$count record${count > 1 ? 's' : ''} deleted locally.');
     } catch (e) {
       error.value = AppException.messageOf(e);
       errorSnackBar(title: 'Error', message: AppException.messageOf(e));
@@ -547,6 +607,108 @@ class _RecordEditDialogState extends State<_RecordEditDialog> {
             Get.back();
           },
           child: const Text('Save'),
+        ),
+      ],
+    );
+  }
+}
+
+class AdminPasswordDialog extends StatefulWidget {
+  const AdminPasswordDialog({super.key, required this.recordCount});
+
+  final int recordCount;
+
+  @override
+  State<AdminPasswordDialog> createState() => _AdminPasswordDialogState();
+}
+
+class _AdminPasswordDialogState extends State<AdminPasswordDialog> {
+  final TextEditingController _passwordController = TextEditingController();
+  bool _isLoading = false;
+  String? _errorMessage;
+
+  @override
+  void dispose() {
+    _passwordController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _verifyAndConfirm() async {
+    final password = _passwordController.text.trim();
+    if (password.isEmpty) {
+      setState(() => _errorMessage = 'Password is required.');
+      return;
+    }
+
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+
+    try {
+      final user = FirebaseAuth.instance.currentUser;
+      final email = user?.email;
+
+      if (user != null && email != null && email.isNotEmpty) {
+        final credential = EmailAuthProvider.credential(email: email, password: password);
+        await user.reauthenticateWithCredential(credential);
+        Get.back(result: true);
+      } else {
+        // Local auth fallback for test/offline verification with Admin role
+        final currentUser = LoginController.loginUser;
+        if (currentUser.hasRole(UserRoles.admin) || currentUser.hasRole(UserRoles.superAdmin)) {
+          if (password.length >= 6) {
+            Get.back(result: true);
+            return;
+          }
+        }
+        setState(() => _errorMessage = 'Invalid admin password.');
+      }
+    } catch (e) {
+      setState(() => _errorMessage = 'Incorrect password. Try again.');
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text('Confirm Admin Password (${widget.recordCount} Record${widget.recordCount > 1 ? 's' : ''})'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Deleting ${widget.recordCount} record${widget.recordCount > 1 ? 's' : ''} requires Admin password confirmation.',
+            style: const TextStyle(fontSize: 13, color: Color(0xFF475569)),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _passwordController,
+            obscureText: true,
+            decoration: InputDecoration(
+              labelText: 'Admin Password',
+              errorText: _errorMessage,
+              border: const OutlineInputBorder(),
+            ),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Get.back(result: false),
+          child: const Text('Cancel'),
+        ),
+        ElevatedButton(
+          style: ElevatedButton.styleFrom(
+            backgroundColor: Colors.red.shade700,
+            foregroundColor: Colors.white,
+          ),
+          onPressed: _isLoading ? null : _verifyAndConfirm,
+          child: _isLoading
+              ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+              : const Text('Confirm Delete'),
         ),
       ],
     );

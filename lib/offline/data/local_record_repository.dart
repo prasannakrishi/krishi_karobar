@@ -531,6 +531,31 @@ class LocalRecordRepository {
     return deleted;
   }
 
+  /// Permanently removes a local record and its sync queue entry without
+  /// generating a delete tombstone or pushing a remote delete to Firebase.
+  Future<void> deleteLocalOnly(
+    WorkspaceScope scope, {
+    required String entityType,
+    required String recordId,
+  }) async {
+    scope.validate();
+    final canonical = SyncEntity.canonical(entityType);
+    await _requireWorkspace(_db, scope);
+
+    await _db.transaction((txn) async {
+      await _records.delete(scope.workspaceId, canonical, recordId, client: txn);
+      await _queue.remove(scope.workspaceId, canonical, recordId, client: txn);
+
+      if (canonical == SyncEntity.activity) {
+        await _records.delete(scope.workspaceId, SyncEntity.activityLocation, recordId, client: txn);
+        await _queue.remove(scope.workspaceId, SyncEntity.activityLocation, recordId, client: txn);
+      } else if (canonical == SyncEntity.expense) {
+        await _records.delete(scope.workspaceId, SyncEntity.expenseLocation, recordId, client: txn);
+        await _queue.remove(scope.workspaceId, SyncEntity.expenseLocation, recordId, client: txn);
+      }
+    });
+  }
+
   /// One record, or `null`. A record of a vehicle the owner may not use is
   /// refused rather than returned.
   Future<LocalRecord?> getRecord(

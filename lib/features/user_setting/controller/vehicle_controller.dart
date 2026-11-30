@@ -667,6 +667,9 @@ class VehicleController extends GetxController {
         isNew: true,
       );
 
+      cache.vehicles[newVehicle.id] = newVehicle;
+      cache.vehicles.refresh();
+
       await loadVehicles();
 
       // A newly registered vehicle is not automatically the login user's
@@ -727,6 +730,10 @@ class VehicleController extends GetxController {
         data: updatedData,
         isNew: false,
       );
+
+      final mergedVehicle = VehicleModel.fromMap({...target.toMap(), ...updatedData});
+      cache.vehicles[target.id] = mergedVehicle;
+      cache.vehicles.refresh();
 
       await loadVehicles();
 
@@ -836,7 +843,9 @@ class VehicleController extends GetxController {
           data: {'status': 'inactive', 'isDeleted': true},
           isNew: false,
         );
+        cache.vehicles.remove(id);
       }
+      cache.vehicles.refresh();
 
       await loadVehicles();
       clearRowSelection();

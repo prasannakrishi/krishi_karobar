@@ -163,6 +163,19 @@ class OfflineStorage {
     unawaited(syncEngine.syncNow());
   }
 
+  Future<void> deleteLocalOnly({
+    required String entityType,
+    required String recordId,
+  }) async {
+    final info = await workspaces.current();
+    if (info == null) return;
+    await localRecords.deleteLocalOnly(
+      info.scope,
+      entityType: entityType,
+      recordId: recordId,
+    );
+  }
+
   Database get database => local.database;
 
   static bool get isAvailable => _instance != null;

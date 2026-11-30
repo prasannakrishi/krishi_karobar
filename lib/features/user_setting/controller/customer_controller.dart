@@ -176,6 +176,10 @@ class CustomerController extends GetxController {
           isNew: false,
         );
 
+        final mergedCustomer = CustomerModel.fromMap({...editingCustomer!.toMap(), ...updatedData});
+        cache.customers[editingCustomer!.id] = mergedCustomer;
+        cache.customers.refresh();
+
         Get.back();
         Get.snackbar('Success', 'Customer updated successfully.');
       } else {
@@ -259,7 +263,9 @@ class CustomerController extends GetxController {
           data: {'status': 'inactive', 'isDeleted': true},
           isNew: false,
         );
+        cache.customers.remove(id);
       }
+      cache.customers.refresh();
 
       clearSelection();
       Get.snackbar(

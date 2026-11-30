@@ -5,9 +5,11 @@ import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
 
 import '../models/models.dart';
+import '../offline/offline_constants.dart';
 import '../offline/offline_storage.dart';
 import '../offline/core/workspace_access_user.dart';
 import '../offline/core/workspace_scope.dart';
+import '../utils/constants/environment_config.dart';
 import '../utils/exceptions/app_exceptions.dart';
 import 'authorization_service.dart';
 import 'firebase_service.dart';
@@ -405,12 +407,12 @@ class DataCacheService extends GetxController {
     cache.remove(id);
   }
 
-  void _addToCache<T>({
+  Future<void> _addToCache<T>({
     required String path,
     required RxMap<String, T> cache,
     required Map<String, dynamic> data,
     required T Function(Map<String, dynamic>) fromMap,
-  }) {
+  }) async {
     final id = data['id']?.toString().trim();
 
     if (id == null || id.isEmpty) return;
@@ -456,9 +458,27 @@ class DataCacheService extends GetxController {
       }
     }
 
+    final user = _currentUser;
+    if (OfflineStorage.isAvailable && user != null && user.id.isNotEmpty) {
+      try {
+        final workspaceId = WorkspaceScope.idFor(
+          EnvironmentConfig.currentEnvironment.name,
+          user.id,
+        );
+        final localOp = await OfflineStorage.instance.localRecords.dao.get(
+          workspaceId,
+          SyncEntity.canonical(path),
+          id,
+        );
+        if (localOp != null) {
+          // Unsynced local edit exists! Preserve local edit over older remote snapshot
+          return;
+        }
+      } catch (_) {}
+    }
+
     cache[id] = record;
 
-    final user = _currentUser;
     if (OfflineStorage.isAvailable && user != null && user.id.isNotEmpty) {
       try {
         OfflineStorage.instance.snapshots.put(
