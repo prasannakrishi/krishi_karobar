@@ -163,17 +163,45 @@ class OfflineStorage {
     unawaited(syncEngine.syncNow());
   }
 
-  Future<void> deleteLocalOnly({
+  /// Deletes a record for the user.
+  ///
+  /// Despite the name (kept so existing callers are unchanged), a record
+  /// that may exist on Firebase is no longer just dropped from this device:
+  /// it is tombstoned and its remote deletion is queued, so it can not come
+  /// back after a relogin or a cache refresh. A record that never reached
+  /// Firebase is removed locally and nothing is sent.
+  ///
+  /// [purgeOnly] forces the old behaviour (local copy and queue entry only).
+  /// Use it for a conflicted record: its server copy may be a different
+  /// record that happens to share the id, which must not be deleted.
+  ///
+  /// Returns `null` when no workspace is open.
+  Future<LocalDeleteOutcome?> deleteLocalOnly({
     required String entityType,
     required String recordId,
+    bool purgeOnly = false,
   }) async {
     final info = await workspaces.current();
-    if (info == null) return;
-    await localRecords.deleteLocalOnly(
+    if (info == null) return null;
+
+    if (purgeOnly) {
+      await localRecords.deleteLocalOnly(
+        info.scope,
+        entityType: entityType,
+        recordId: recordId,
+      );
+      return LocalDeleteOutcome.purged;
+    }
+
+    final outcome = await localRecords.requestDelete(
       info.scope,
       entityType: entityType,
       recordId: recordId,
     );
+    if (outcome == LocalDeleteOutcome.tombstoned) {
+      unawaited(syncEngine.syncNow());
+    }
+    return outcome;
   }
 
   Database get database => local.database;

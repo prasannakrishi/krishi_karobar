@@ -307,6 +307,17 @@ class LocalRecord {
       };
 }
 
+/// What a user-requested delete did to a local record.
+enum LocalDeleteOutcome {
+  /// The record never reached Firebase, so it was removed locally and
+  /// nothing is sent.
+  purged,
+
+  /// The record may exist on Firebase. A tombstone and a `delete` queue
+  /// entry were written; the engine removes it remotely and then cleans up.
+  tombstoned,
+}
+
 enum SyncCompletion {
   /// Verified, moved to the reference snapshot, queue entry removed.
   removed,

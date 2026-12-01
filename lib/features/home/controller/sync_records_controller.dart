@@ -8,6 +8,7 @@ import '../../../features/authentication/controllers/login_controllers.dart';
 import '../../../models/models.dart';
 import '../../../models/user_roles.dart';
 import '../../../offline/offline_constants.dart';
+import '../../../offline/offline_models.dart';
 import '../../../offline/offline_storage.dart';
 import '../../../offline/sync/unsynced_records_reader.dart';
 import '../../../services/data_cache_service.dart';
@@ -391,6 +392,14 @@ class SyncRecordsController extends GetxController {
       final model = VehicleModel.fromMap(data);
       cache.vehicles[recordId] = model;
       cache.vehicles.refresh();
+    } else if (canonical == SyncEntity.service) {
+      final model = ServiceModel.fromMap(data);
+      cache.services[recordId] = model;
+      cache.services.refresh();
+    } else if (canonical == SyncEntity.expenseCategory) {
+      final model = ExpenseCategoryModel.fromMap(data);
+      cache.expenseCategories[recordId] = model;
+      cache.expenseCategories.refresh();
     }
   }
 
@@ -415,6 +424,12 @@ class SyncRecordsController extends GetxController {
     } else if (canonical == 'vehicle' || canonical == 'vehicles') {
       cache.vehicles.remove(recordId);
       cache.vehicles.refresh();
+    } else if (canonical == SyncEntity.service) {
+      cache.services.remove(recordId);
+      cache.services.refresh();
+    } else if (canonical == SyncEntity.expenseCategory) {
+      cache.expenseCategories.remove(recordId);
+      cache.expenseCategories.refresh();
     }
   }
 
@@ -442,6 +457,7 @@ class SyncRecordsController extends GetxController {
     }
 
     isLoading.value = true;
+    var queuedForServer = 0;
     try {
       if (!OfflineStorage.isAvailable) return;
 
@@ -456,16 +472,28 @@ class SyncRecordsController extends GetxController {
           await OfflineStorage.instance.conflicts.resolve(info.workspaceId, row.conflictId!, resolution: 'deleted');
         }
 
-        await OfflineStorage.instance.deleteLocalOnly(
+        // A conflicted record's server copy may be a different record that
+        // shares its id, so only the local copy is dropped. Any other
+        // record that may exist on Firebase is tombstoned and removed there
+        // by the next sync, so it cannot come back after a relogin.
+        final outcome = await OfflineStorage.instance.deleteLocalOnly(
           entityType: row.entityType,
           recordId: row.recordId,
+          purgeOnly: row.conflictId != null,
         );
+        if (outcome == LocalDeleteOutcome.tombstoned) queuedForServer++;
 
         _removeFromDataCache(row.entityType, row.recordId);
       }
 
       clearSelection();
-      successSnackBar(title: 'Success', message: '$count record${count > 1 ? 's' : ''} deleted locally.');
+      successSnackBar(
+        title: 'Success',
+        message: queuedForServer > 0
+            ? '$count record${count > 1 ? 's' : ''} deleted. '
+                '$queuedForServer will be removed from the server on the next sync.'
+            : '$count record${count > 1 ? 's' : ''} deleted locally.',
+      );
     } catch (e) {
       error.value = AppException.messageOf(e);
       errorSnackBar(title: 'Error', message: AppException.messageOf(e));

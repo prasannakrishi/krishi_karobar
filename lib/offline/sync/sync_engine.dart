@@ -142,9 +142,8 @@ class SyncEngine {
           DateTime.now().toUtc(),
           ignoreBackoff: isManual,
         ))
-            // Deletion sync arrives with the entity integration stage;
-            // until then a tombstone stays queued (and counted).
-            .where((e) => e.operation != SyncOperation.delete)
+            // Deletes run too: a tombstone stays queued until Firebase has
+            // acknowledged the removal (see _syncDeleteEntry).
             .toList();
 
         debugPrint('[SYNC_QUEUE_FETCHED] Fetched ${entries.length} entries for processing.');
@@ -172,14 +171,13 @@ class SyncEngine {
     }
   }
 
-  /// Pending/syncing entries (excluding tombstones) of the workspace.
+  /// Pending/syncing entries (deletes included) of the workspace.
   Future<int> _runnableCount(WorkspaceScope scope) async {
     final entries = await _storage.queue.list(scope.workspaceId);
     return entries
         .where((e) =>
-            e.operation != SyncOperation.delete &&
-            (e.status == QueueStatus.pending ||
-                e.status == QueueStatus.syncing))
+            e.status == QueueStatus.pending ||
+            e.status == QueueStatus.syncing)
         .length;
   }
 
@@ -200,6 +198,13 @@ class SyncEngine {
     );
     // Existing local records may have been written with the canonical type.
     record ??= await _storage.localRecords.getRecord(scope, type, entry.recordId);
+
+    // A delete needs only the type, id and path, never the record body, so
+    // it also runs when the local record is already gone.
+    if (entry.operation == SyncOperation.delete) {
+      return _syncDeleteEntry(scope, entry, adapter, record);
+    }
+
     if (record == null) {
       await _storage.queue.markFailed(
         scope.workspaceId, entry.entityType, entry.recordId,
@@ -435,6 +440,128 @@ class SyncEngine {
       }
     }
     return false;
+  }
+
+  /// Removes a locally deleted record from Firebase and then cleans up.
+  ///
+  /// The tombstone and its queue entry stay until Firebase has confirmed the
+  /// record is gone, so a failure, a restart or a lost connection just runs
+  /// the delete again; removing a record that is already absent succeeds,
+  /// which makes the whole step idempotent. Only the type, id and path are
+  /// used, so it also works when the local record body is gone.
+  Future<bool> _syncDeleteEntry(
+    WorkspaceScope scope,
+    SyncQueueEntry entry,
+    SyncAdapter adapter,
+    LocalRecord? record,
+  ) async {
+    final type = _canonicalType(entry.entityType);
+
+    // Never remove a live record because of a stray queue entry.
+    if (record != null && !record.isDeleted) {
+      await _storage.queue.markFailed(
+        scope.workspaceId, entry.entityType, entry.recordId,
+        category: SyncErrorCategory.validation,
+        message: 'A delete is queued for a record that is not deleted.',
+      );
+      return false;
+    }
+
+    try {
+      await _storage.queue.markSyncing(scope.workspaceId, entry.entityType, entry.recordId);
+      debugPrint('[SYNC_DELETE_STARTED] id=${entry.recordId} entityType=$type path=${adapter.remotePath}');
+
+      // A create that never got confirmed may not exist on Firebase at all.
+      // When that is certain nothing is sent; when it can not be checked the
+      // (idempotent) delete below runs anyway.
+      final neverConfirmed =
+          record != null && record.isNew && record.baseUpdatedAt == null;
+      if (neverConfirmed && await _isAbsentRemotely(adapter, entry.recordId)) {
+        await _storage.localRecords.completeDelete(
+          scope,
+          entityType: entry.entityType,
+          recordId: entry.recordId,
+          referenceType: adapter.referenceType,
+        );
+        debugPrint('[SYNC_DELETE_SKIPPED_NEVER_UPLOADED] id=${entry.recordId} entityType=$type');
+        return true;
+      }
+
+      await _remote.deleteRecord(adapter.remotePath, entry.recordId);
+
+      if (adapter.verification == SyncVerification.readBack) {
+        final remaining =
+            await _remote.readRecord(adapter.remotePath, entry.recordId);
+        if (remaining != null) {
+          throw StateError('Firebase record still exists after the delete.');
+        }
+      }
+
+      await _storage.localRecords.completeDelete(
+        scope,
+        entityType: entry.entityType,
+        recordId: entry.recordId,
+        referenceType: adapter.referenceType,
+      );
+      debugPrint('[SYNC_DELETE_SUCCESS] id=${entry.recordId} entityType=$type');
+      return true;
+    } on OfflineDataException catch (error) {
+      await _storage.queue.markFailed(
+        scope.workspaceId, entry.entityType, entry.recordId,
+        category: SyncErrorCategory.validation,
+        message: error.message,
+      );
+    } on FirebaseException catch (error) {
+      debugPrint('[SYNC_DELETE_FAILED] id=${entry.recordId} entityType=$type error=${error.code}');
+      if (error.code == 'permission-denied' ||
+          (error.message?.contains('Permission denied') ?? false)) {
+        await _storage.queue.markFailed(
+          scope.workspaceId, entry.entityType, entry.recordId,
+          category: SyncErrorCategory.permission,
+          message: 'Firebase permission denied: ${error.message}',
+        );
+      } else {
+        await _retryDeleteLater(scope, entry, error.message ?? error.toString());
+      }
+    } catch (error, stack) {
+      debugPrint('[SYNC_DELETE_FAILED] id=${entry.recordId} entityType=$type error=$error\n$stack');
+      await _retryDeleteLater(scope, entry, error.toString());
+    }
+    return false;
+  }
+
+  /// True only when Firebase positively reports no record. Any failure to
+  /// find out (a role that may not read this path, no connection) is
+  /// "unknown", and the caller then deletes anyway.
+  Future<bool> _isAbsentRemotely(SyncAdapter adapter, String recordId) async {
+    if (adapter.verification != SyncVerification.readBack) return false;
+    try {
+      return await _remote.readRecord(adapter.remotePath, recordId) == null;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> _retryDeleteLater(
+    WorkspaceScope scope,
+    SyncQueueEntry entry,
+    String message,
+  ) async {
+    final attempts = entry.attemptCount + 1;
+    if (attempts >= maxAttempts) {
+      await _storage.queue.markFailed(
+        scope.workspaceId, entry.entityType, entry.recordId,
+        category: SyncErrorCategory.unknown,
+        message: message,
+      );
+    } else {
+      await _storage.queue.markRetryLater(
+        scope.workspaceId, entry.entityType, entry.recordId,
+        category: SyncErrorCategory.network,
+        message: message,
+        retryAfter: OfflineBackoff.delayFor(attempts),
+      );
+    }
   }
 
   String? _referenceRemotePath(String type) {

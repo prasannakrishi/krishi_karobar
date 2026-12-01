@@ -34,6 +34,17 @@ class SyncEntity {
   static const String payment = 'payment';
   static const String user = 'user';
 
+  /// Plural on purpose: the Settings controllers have always saved these
+  /// local records under `vehicles` / `services`, so the adapters use the
+  /// same keys and records already stored on devices are picked up instead
+  /// of being orphaned by a rename.
+  static const String vehicle = 'vehicles';
+  static const String service = 'services';
+
+  /// No controller wrote this type locally before its adapter existed, so
+  /// it follows the reference-type spelling.
+  static const String expenseCategory = 'expense_category';
+
   /// GPS location documents written next to an activity / expense.
   static const String activityLocation = 'activity_location';
   static const String expenseLocation = 'expense_location';
@@ -58,6 +69,16 @@ class SyncEntity {
       case 'users':
       case 'user':
         return user;
+      case 'vehicles':
+      case 'vehicle':
+        return vehicle;
+      case 'services':
+      case 'service':
+        return service;
+      case 'expensecategories':
+      case 'expense_categories':
+      case 'expense_category':
+        return expenseCategory;
       case 'activity_locations':
       case 'activity_location':
         return activityLocation;

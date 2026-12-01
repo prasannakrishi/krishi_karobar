@@ -556,6 +556,217 @@ class LocalRecordRepository {
     });
   }
 
+  /// Deletes a record the way a user means it: afterwards it must not come
+  /// back from Firebase, a snapshot or a cache refresh.
+  ///
+  /// * Never sent to Firebase (a pending create with no sync attempt, or no
+  ///   local record at all): removed locally with its queue entry and
+  ///   location document; nothing is sent ([LocalDeleteOutcome.purged]).
+  /// * Possibly on Firebase (already synced, edited, or a create that was
+  ///   attempted and may have landed): a tombstone and a `delete` queue
+  ///   entry are written for it and for its location document, and the
+  ///   engine removes them remotely before cleaning up
+  ///   ([LocalDeleteOutcome.tombstoned]). Repeating the call is a no-op.
+  Future<LocalDeleteOutcome> requestDelete(
+    WorkspaceScope scope, {
+    required String entityType,
+    required String recordId,
+  }) async {
+    scope.validate();
+    _requireText(entityType, 'entityType');
+    _requireText(recordId, 'recordId');
+    final type = SyncEntity.canonical(entityType);
+    final locationType = _locationTypeOf(type);
+
+    final outcome = await _db.transaction((txn) async {
+      await _requireWorkspace(txn, scope, writeType: type);
+
+      final record = await _records.get(
+        scope.workspaceId,
+        type,
+        recordId,
+        client: txn,
+      );
+      final entry = await _queue.get(
+        scope.workspaceId,
+        type,
+        recordId,
+        client: txn,
+      );
+
+      // A record that already synced has no local copy, only a server
+      // snapshot. That snapshot proves it exists on Firebase, so it must
+      // be deleted there, not just forgotten here.
+      final snapshot = record == null
+          ? await _snapshots.get(
+              scope.workspaceId,
+              type,
+              recordId,
+              client: txn,
+            )
+          : null;
+
+      final neverSent = record != null
+          ? (record.isNew &&
+              !record.isDeleted &&
+              (entry == null ||
+                  (entry.attemptCount == 0 && entry.lastAttemptAt == null)))
+          : snapshot == null;
+
+      if (neverSent) {
+        await _purgeIn(txn, scope, type, recordId, locationType);
+        return LocalDeleteOutcome.purged;
+      }
+
+      await _tombstoneIn(txn, scope, type, recordId, base: snapshot);
+      if (locationType != null) {
+        final locationBase = await _snapshots.get(
+          scope.workspaceId,
+          locationType,
+          recordId,
+          client: txn,
+        );
+        await _tombstoneIn(
+          txn,
+          scope,
+          locationType,
+          recordId,
+          base: locationBase,
+        );
+      }
+      return LocalDeleteOutcome.tombstoned;
+    });
+
+    if (outcome == LocalDeleteOutcome.tombstoned) onQueued?.call();
+    return outcome;
+  }
+
+  /// Finishes a synchronized delete. Call ONLY after the engine knows the
+  /// record is gone from Firebase (deleted and confirmed, or confirmed
+  /// absent). Removes the tombstone, its queue entry and the reference
+  /// snapshot ([referenceType]) so the record can not reappear after a
+  /// relogin or a cache reload. A record that is not a tombstone is never
+  /// touched. Repeating the call is safe.
+  Future<void> completeDelete(
+    WorkspaceScope scope, {
+    required String entityType,
+    required String recordId,
+    String? referenceType,
+  }) {
+    final type = SyncEntity.canonical(entityType);
+
+    return _db.transaction((txn) async {
+      await _requireWorkspace(txn, scope);
+
+      final record = await _records.get(
+        scope.workspaceId,
+        type,
+        recordId,
+        client: txn,
+      );
+
+      if (record != null && !record.isDeleted) return;
+
+      if (record != null) {
+        await _records.delete(scope.workspaceId, type, recordId, client: txn);
+      }
+      await _queue.remove(scope.workspaceId, type, recordId, client: txn);
+
+      if (referenceType != null) {
+        await _snapshots.delete(
+          scope.workspaceId,
+          referenceType,
+          recordId,
+          client: txn,
+        );
+      }
+    });
+  }
+
+  /// The location document that lives next to an activity / expense.
+  static String? _locationTypeOf(String type) {
+    if (type == SyncEntity.activity) return SyncEntity.activityLocation;
+    if (type == SyncEntity.expense) return SyncEntity.expenseLocation;
+    return null;
+  }
+
+  Future<void> _purgeIn(
+    DatabaseClient txn,
+    WorkspaceScope scope,
+    String type,
+    String recordId,
+    String? locationType,
+  ) async {
+    await _records.delete(scope.workspaceId, type, recordId, client: txn);
+    await _queue.remove(scope.workspaceId, type, recordId, client: txn);
+
+    if (locationType != null) {
+      await _records.delete(
+        scope.workspaceId,
+        locationType,
+        recordId,
+        client: txn,
+      );
+      await _queue.remove(
+        scope.workspaceId,
+        locationType,
+        recordId,
+        client: txn,
+      );
+    }
+  }
+
+  /// Tombstones one local record and queues its `delete`. An already
+  /// deleted one is left as it is. When there is no local record but a
+  /// server snapshot ([base]) the tombstone is built from it; with neither,
+  /// nothing is written.
+  Future<void> _tombstoneIn(
+    DatabaseClient txn,
+    WorkspaceScope scope,
+    String type,
+    String recordId, {
+    Map<String, Object?>? base,
+  }) async {
+    var existing = await _records.get(
+      scope.workspaceId,
+      type,
+      recordId,
+      client: txn,
+    );
+
+    if (existing == null && base != null) {
+      // Stored as a confirmed (not new) record, so the engine treats the
+      // delete as a delete of something that exists on Firebase.
+      existing = await _store(
+        txn,
+        scope,
+        type: type,
+        recordId: recordId,
+        existing: null,
+        data: {...base, 'id': recordId},
+        isNew: false,
+        baseUpdatedAt: base['updatedAt']?.toString(),
+      );
+    }
+    if (existing == null || existing.isDeleted) return;
+
+    final now = DateTime.now().toUtc();
+    await _records.put(
+      existing.copyWith(
+        deletedAt: now,
+        revision: existing.revision + 1,
+        updatedAt: now,
+      ),
+      client: txn,
+    );
+    await _queue.upsertForDelete(
+      workspaceId: scope.workspaceId,
+      entityType: type,
+      recordId: recordId,
+      client: txn,
+    );
+  }
+
   /// One record, or `null`. A record of a vehicle the owner may not use is
   /// refused rather than returned.
   Future<LocalRecord?> getRecord(

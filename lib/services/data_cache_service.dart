@@ -259,6 +259,19 @@ class DataCacheService extends GetxController {
         debugPrint('DataCacheService local snapshot load notice: $e');
       }
 
+      // 1b. A record deleted locally whose removal Firebase has not
+      // acknowledged yet still has its snapshot. It must not come back into
+      // the cache after a relogin or restart.
+      try {
+        final tombstones =
+            await OfflineStorage.instance.localRecords.dao.listTombstones(ns);
+        for (final tombstone in tombstones) {
+          _dropTombstonedFromCache(tombstone.entityType, tombstone.recordId);
+        }
+      } catch (e) {
+        debugPrint('DataCacheService tombstone filter notice: $e');
+      }
+
       // 2. Load pending ops records on top of snapshots
       try {
         final localRecords =
@@ -296,6 +309,34 @@ class DataCacheService extends GetxController {
             } catch (e) {
               debugPrint('DataCacheService parse payment error: $e');
             }
+          } else if (type == SyncEntity.user) {
+            try {
+              final u = UserModel.fromMap(data);
+              users[u.id] = u;
+            } catch (e) {
+              debugPrint('DataCacheService parse user error: $e');
+            }
+          } else if (type == SyncEntity.vehicle) {
+            try {
+              final v = VehicleModel.fromMap(data);
+              if (Authz.canViewVehicle(v, actor: user)) vehicles[v.id] = v;
+            } catch (e) {
+              debugPrint('DataCacheService parse vehicle error: $e');
+            }
+          } else if (type == SyncEntity.service) {
+            try {
+              final s = ServiceModel.fromMap(data);
+              services[s.id] = s;
+            } catch (e) {
+              debugPrint('DataCacheService parse service error: $e');
+            }
+          } else if (type == SyncEntity.expenseCategory) {
+            try {
+              final cat = ExpenseCategoryModel.fromMap(data);
+              expenseCategories[cat.id] = cat;
+            } catch (e) {
+              debugPrint('DataCacheService parse expense category error: $e');
+            }
           }
         }
       } catch (e) {
@@ -312,6 +353,36 @@ class DataCacheService extends GetxController {
       expenseCategories.refresh();
     } catch (e) {
       debugPrint('DataCacheService _loadLocalSnapshotsAndOps notice: $e');
+    }
+  }
+
+  /// Removes a locally deleted record from the matching cache map.
+  void _dropTombstonedFromCache(String entityType, String recordId) {
+    switch (SyncEntity.canonical(entityType)) {
+      case SyncEntity.activity:
+        activities.remove(recordId);
+        break;
+      case SyncEntity.expense:
+        expenses.remove(recordId);
+        break;
+      case SyncEntity.payment:
+        payments.remove(recordId);
+        break;
+      case SyncEntity.customer:
+        customers.remove(recordId);
+        break;
+      case SyncEntity.user:
+        users.remove(recordId);
+        break;
+      case SyncEntity.vehicle:
+        vehicles.remove(recordId);
+        break;
+      case SyncEntity.service:
+        services.remove(recordId);
+        break;
+      case SyncEntity.expenseCategory:
+        expenseCategories.remove(recordId);
+        break;
     }
   }
 

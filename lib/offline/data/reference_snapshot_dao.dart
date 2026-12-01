@@ -121,6 +121,23 @@ class ReferenceSnapshotDao {
     ];
   }
 
+  /// Removes one snapshot. Nothing happens when it is absent or belongs to
+  /// another workspace, so a repeated cleanup is safe.
+  Future<void> delete(
+    String workspaceId,
+    String type,
+    String recordId, {
+    DatabaseClient? client,
+  }) async {
+    final key = keyOf(type, recordId);
+    final c = _c(client);
+    final value = await _store.record(key).get(c);
+
+    if (value == null || value['workspaceId'] != workspaceId) return;
+
+    await _store.record(key).delete(c);
+  }
+
   Future<int> count(String workspaceId, {DatabaseClient? client}) {
     return _store.count(
       _c(client),
