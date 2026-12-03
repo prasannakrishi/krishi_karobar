@@ -1,92 +1,67 @@
-# Offline Migration Plan
+# Offline Migration Plan (Sembast Roadmap)
 
-**Repository:** `prasannakrishi/krishi_karobar`  
-**Branch / commit:** `feature/record-sync-completion` @ `90e6986f233f279703fdb369eddb7de385e89539`  
-**Companion Documents:** `OFFLINE_ARCHITECTURE_AUDIT.md`, `OFFLINE_REFACTORING_BLUEPRINT.md`, `OFFLINE_MODEL_COVERAGE_MATRIX.md`.  
-**Status:** Architecture Refinement (Phase 0.1 — Documentation Only)
+**Repository:** `prasannakrishi/krishi_karobar`
+**Branch / Commit:** `feature/record-sync-completion` @ `119fbeb7abcbbea40269e476ecdbb0ed5d65e7d8`
+**Companion Documents:** `OFFLINE_ARCHITECTURE_AUDIT.md`, `OFFLINE_REFACTORING_BLUEPRINT.md`, `OFFLINE_MODEL_COVERAGE_MATRIX.md`.
+**Status:** Migration Plan (Sembast Retention)
 
 ---
 
 ## 1. Migration Principles
 
-1. **Zero Data Loss:** Unsynced creates, edits, tombstones, and open conflicts are preserved across all migration steps.
-2. **Platform Separation:** Drift SQLite migration applies strictly to **Android**. Flutter Web operates online against Firebase RTDB.
-3. **Idempotence:** Every migration step is repeatable and crash-safe. Sembast data files are retained as backup (`.bak`).
-4. **Gradual Rollout:** Each stage ships independently with zero breaking changes to existing GetX UI controllers or Firebase RTDB schemas.
+1. **Retain Sembast:** Sembast remains the local database engine for Android and Web (`sembast_web`). Drift is excluded.
+2. **Zero Data Loss:** Unsynced creates, edits, tombstones, and open conflicts are preserved across all migration steps.
+3. **Gradual Rollout:** Each stage ships independently with zero breaking changes to existing GetX UI controllers or Firebase RTDB schemas.
 
 ---
 
-## 2. Refined Five-Stage Implementation Plan
+## 2. Updated 5-Stage Architecture Roadmap
 
 ```
- [Stage 1: Correctness & Safety Fixes] (Sembast)
-                  │
-                  ▼
- [Stage 2: Drift SQLite Integration & Schema v3] (Android)
-                  │
-                  ▼
- [Stage 3: DataCacheService as Reactive Projection]
-                  │
-                  ▼
- [Stage 4: Remote Synchronization Hardening] (Multi-Path Write)
-                  │
-                  ▼
- [Stage 5: Sembast Legacy Cleanup]
+ [Stage 1: Correctness & Safety Fixes] (Completed)
+                       │
+                       ▼
+ [Stage 2: Sembast Workspace Isolation & Key Hardening]
+                       │
+                       ▼
+ [Stage 3: Repository & Data Projection]
+                       │
+                       ▼
+ [Stage 4: Remote Sync & Conflict Hardening]
+                       │
+                       ▼
+ [Stage 5: Cleanup & Performance Optimization]
 ```
-
-### Stage 1: Correctness & Safety Fixes (No Schema Change)
-- **F1 Correction:** Update `DataCacheService` so `child_removed` events on windowed queries (`activities: 50`, `expenses: 100`) are classified as query window evictions, preserving local reference snapshots.
-- **F2 Correction:** Apply workspace scope checks (`workspaceId = environment|ownerUserId`) on snapshot writes.
-- **F3 Correction:** Block generic payment deletion in Sync Records UI to protect settlement history.
-- **F6 Correction:** Move direct snapshot writes behind repository interface.
-
-### Stage 2: Drift SQLite Integration & Schema v3 (Android Only)
-- Benchmark Drift SQLite vs Sembast query performance.
-- Create Drift database tables (`customers`, `activities`, `activity_locations`, `payments`, `payment_allocations`, `expenses`, `expense_locations`, `vehicles`, `users`, `services`, `sync_outbox`, `record_sync_state`, `sync_conflicts`, `workspace_meta`, `local_sequences`).
-- Execute `SembastToDriftMigrator` transactionally:
-  - Migrate `ops_records` $\rightarrow$ Drift business tables + `record_sync_state`.
-  - Migrate `sync_queue` $\rightarrow$ `sync_outbox`.
-  - Migrate `sync_conflicts` $\rightarrow$ `sync_conflicts`.
-  - Migrate `ref_snapshot` $\rightarrow$ Drift business tables.
-- Verify row counts before setting `sembast_drift_migration_completed_v1 = true`.
-
-### Stage 3: DataCacheService as Reactive Projection
-- Refactor `DataCacheService` maps to act as read-only GetX projections over Drift SQLite stream queries on Android.
-- Maintain existing public API (`cache.activities`, `cache.customers`, etc.) for all 21 feature callers.
-
-### Stage 4: Remote Synchronization Hardening
-- Implement atomic multi-path remote update for Payments and Activity settlements:
-  $$\text{Payment Write} + \text{Activity Settlement Patches} \implies \text{Single Firebase Multi-Path Update}$$
-- Implement compare-and-set (`updateIfUnchanged`) gateway operations.
-- Enforce child-first deletion ordering (Locations/Allocations deleted before parent Activity/Payment).
-
-### Stage 5: Legacy Sembast Cleanup
-- Archive legacy Sembast store files to `krishi_karobar.db.bak`.
-- Remove Sembast DAOs from Android build pipeline.
 
 ---
 
-## 3. Verification Commands & Acceptance Checklist
+## 3. Detailed Stage Breakdown
 
-### Verification Commands (Project Root):
-```bash
-# 1. Verify static code analysis
-flutter analyze
+### Stage 1 — Correctness & Safety Fixes (Completed)
+- **Commit:** `119fbeb7abcbbea40269e476ecdbb0ed5d65e7d8`
+- **Scope:** Windowed Firebase query removal safety (`limitToLast` eviction protection), reference snapshot workspace validation, protection against generic payment deletion, and related cache/sync safety fixes.
+- **Verification:** 55 automated offline tests passed successfully.
 
-# 2. Run automated offline test suite
-flutter test test/offline
+### Stage 2 — Sembast Workspace Isolation & Key Hardening
+- **Scope:** Transition local Sembast store keys (`ops_records`, `ref_snapshot`, `sync_queue`) to workspace-scoped composite keys (`workspaceId|entityType|recordId`).
+- **Safety:** Implement idempotent schema migration routines to re-key existing Sembast records without data loss during workspace switching or relogin.
 
-# 3. Verify Android debug build
-flutter build apk --debug
+### Stage 3 — Repository & Data Projection
+- **Scope:** Enhance repository boundaries and refine `DataCacheService` as a read-only projection over local Sembast records.
 
-# 4. Verify Web build
-flutter build web
-```
+### Stage 4 — Remote Sync & Conflict Hardening
+- **Scope:** Harden outbox queue processing, multi-path atomic updates for payments/settlements, and conflict resolution rules.
 
-### Acceptance Criteria Checklist:
-- [ ] **AC-1:** Window eviction on `limitToLast` queries does not delete local reference snapshots.
-- [ ] **AC-2:** Multi-account switching on same device maintains strict workspace key isolation.
-- [ ] **AC-3:** Payment deletion in Sync Records UI is blocked.
-- [ ] **AC-4:** Payment creation and activity balance updates sync as one atomic multi-path write to Firebase.
-- [ ] **AC-5:** Unsynced parent dependency wait does not increment `attemptCount`.
-- [ ] **AC-6:** Sembast-to-Drift migration runs idempotently without dropping pending outbox entries.
+### Stage 5 — Cleanup & Performance Optimization
+- **Scope:** Prune obsolete Sembast stores and optimize query performance across large local datasets.
+
+---
+
+## 4. Preserved Business Rules & Signatures
+
+- `id` is the immutable record GUID.
+- `uId` is the display sequence.
+- Customers are organization-wide (`organizationId`), not vehicle-owned.
+- Activities retain `customerId`, `organizationId`, `vehicleId`, and `supervisorId`.
+- Vehicle assignment belongs to the Activity.
+- The exact method signature `generateActivityUid({required String serviceType, required String vehicleUId})` is 100% preserved.
