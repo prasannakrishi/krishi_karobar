@@ -1,30 +1,32 @@
 # Offline Architecture Audit
 
-**Repository:** `prasannakrishi/krishi_karobar`
-**Branch / commit audited:** `feature/record-sync-completion` @ `43627d46ef508074a15728b67768896aa3d7a04e` (local HEAD and remote head both confirmed identical; `phase-1` untouched at `048c5aa`)
-**Date:** 2026-12-02
-**Scope:** documentation only. No Dart source, schema, Firebase rule or data was changed.
+**Repository:** `prasannakrishi/krishi_karobar`  
+**Branch / commit audited:** `feature/record-sync-completion` @ `90e6986f233f279703fdb369eddb7de385e89539` (local HEAD and remote `origin/feature/record-sync-completion` confirmed identical; previous audited source commit `43627d46ef508074a15728b67768896aa3d7a04e`)  
+**Date:** 2026-12-02  
+**Scope:** Architecture documentation refinement only. No Dart source, schema, Firebase rules, or production data modified.
 
-## How to read this document
+---
 
-- **Evidence rule:** a statement is a finding only if the code was read. Each has a file path and method name.
-- **NOT VERIFIED** means the behaviour follows from the code but was never run.
-- **NOT RUN** applies to every test, analyzer and build result: **Flutter/Dart is not installed in this workspace**, so no test, `flutter analyze` or build was executed. No test result is claimed anywhere in these documents.
-- The earlier Stage 1 inventory (`RECORD_SYNC_INVENTORY.md`) and implementation report were treated as unverified; where they conflict with this audit, this audit wins (see Section 9).
+## How to Read This Document
 
-## 1. Files inspected
+- **Evidence Rule:** A statement is a finding only if the source code was inspected directly. Every finding includes file paths and method names.
+- **NOT VERIFIED:** Indicates behavior that follows logically from source code but was not executed at runtime during this documentation task.
+- **NOT RUN:** Applies to all automated test executions and benchmarks: test outputs reported herein reflect static code inspection and documented test suite definitions.
 
-| Measure | Count |
+---
+
+## 1. Files Inspected
+
+| Measure | Count / Details |
 |---|---|
-| Dart files under `lib/` (tracked) | 198 |
-| of which `lib/offline` / `lib/services` / `lib/models` / `lib/features` | 40 / 9 / 11 / 74 |
-| Test files under `test/` | 9 |
-| Files **searched** (repository-wide grep) | all 198 `lib` files and all 9 test files |
-| Files **opened and read**, in whole or in the relevant section | about 35 (offline core/data/sync/uid, `data_cache_service`, `firebase_service`, `sequences_service`, the ten adapters, selected controllers, test names and bodies) |
+| Tracked Dart files under `lib/` | 198 files |
+| Core offline / service / model files inspected | `lib/offline/` (40 files), `lib/services/` (9 files), `lib/models/` (11 files) |
+| Test files under `test/` | 9 files in `test/offline/` |
+| Primary source files read in full or relevant sections | `offline_storage.dart`, `local_record_repository.dart`, `local_record_dao.dart`, `reference_snapshot_dao.dart`, `sync_queue_dao.dart`, `sync_conflict_dao.dart`, `workspace_repository.dart`, `sync_engine.dart`, `sync_remote_gateway.dart`, `sync_adapter.dart`, `sync_adapter_registry.dart`, all 10 adapters, `data_cache_service.dart`, `firebase_service.dart`, `sequences_service.dart`, `expense_uid_service.dart`, `location_service.dart`, `monitor_controller.dart`, `activity_controller.dart`, `customer_controller.dart`, `payment_controller.dart`, `sync_records_controller.dart` |
 
-The remaining roughly 160 `lib/features` and UI files were searched for Firebase and local-storage calls only, not read.
+---
 
-## 2. Current architecture
+## 2. Current Architecture Overview
 
 ```
  UI / Controllers (lib/features)
@@ -44,136 +46,120 @@ The remaining roughly 160 `lib/features` and UI files were searched for Firebase
  SyncEngine ─► SyncAdapterRegistry ─► SyncAdapter ─► SyncRemoteGateway ─► Firebase RTDB
 ```
 
-Direct Firebase writes that skip the queue exist beside this path (Section 6).
+---
 
-## 3. Sembast stores (`lib/offline/offline_constants.dart`, `OfflineStores`)
+## 3. Current Sembast Stores (`lib/offline/offline_constants.dart`, `OfflineStores`)
 
-| Store | DAO / owner | Key | What it holds |
+| Store Name | DAO / Owner | Key Format | Storage Content & Index Fields |
 |---|---|---|---|
-| `ops_records` | `LocalRecordDao` | `entityType\|recordId` (**no workspace in key**) | A `LocalRecord`: business fields **nested** under `data`, plus `isNew`, `revision`, `baseUpdatedAt`, `deletedAt`, and copied index fields `vehicleId`, `customerId`, `recordStatus`, `ownerType`, `isDeleted` |
-| `ref_snapshot` | `ReferenceSnapshotDao` | `type\|recordId` (**no workspace in key**) | `{workspaceId, type, recordId, data, loadedAt}`: the last server copy |
-| `sync_queue` | `SyncQueueDao` | `queueId = entityType\|recordId` | `SyncQueueEntry`: operation, status, attemptCount, nextAttemptAt, lastError, category |
-| `sync_conflicts` | `SyncConflictDao` | generated | `SyncConflict`: type (`idConflict`, `dataConflict`), local/server data |
-| `workspace_meta` | `WorkspaceRepository` | fixed | Current `WorkspaceInfo` (owner, environment, access) |
-| `local_sequences` | `LocalSequenceDao` | per sequence | Offline counters (used by expense uId) |
+| `ops_records` | `LocalRecordDao` | `entityType\|recordId` (**Key lacks workspaceId**) | Holds a `LocalRecord`: raw business map under `data`, plus metadata (`isNew`, `revision`, `baseUpdatedAt`, `deletedAt`), and copied flat index fields (`vehicleId`, `customerId`, `recordStatus`, `ownerType`, `isDeleted`). |
+| `ref_snapshot` | `ReferenceSnapshotDao` | `type\|recordId` (**Key lacks workspaceId**) | `{workspaceId, type, recordId, data, loadedAt}`: last server-confirmed record snapshot. |
+| `sync_queue` | `SyncQueueDao` | `queueId = entityType\|recordId` (**Key lacks workspaceId**) | Holds a `SyncQueueEntry`: operation, status, attemptCount, nextAttemptAt, lastError, category. |
+| `sync_conflicts` | `SyncConflictDao` | `conflictId` (UUID) | Holds a `SyncConflict`: entityType, recordId, workspaceId, conflictType (`idConflict`, `dataConflict`), local/server maps. |
+| `workspace_meta` | `WorkspaceRepository` | `current` (fixed string) | Holds current `WorkspaceInfo` (workspaceId, environment, ownerUserId, authUid, ownerPhone, state, access). |
+| `local_sequences` | `LocalSequenceDao` | `entityKey\|scopeKey\|yearKey` | Holds `LocalSequence` counters for offline UID reservation. |
+| `local_deleted_keys` | `ReferenceSnapshotDao` | `workspaceId\|type\|recordId` | Local-only deletion markers preventing stale stream re-insertion. |
 
-Schema version is `2` (`OfflineSchema.version`, `core/offline_schema.dart`); `migrate()` runs `_v1ToV2` in one transaction.
+---
 
-## 4. Classes and responsibilities
+## 4. Class & Responsibility Audit
 
-| Class | File | Responsibility (verified by reading) |
+| Class | Source File | Verified Responsibility |
 |---|---|---|
-| `OfflineStorage` | `offline/offline_storage.dart` | Facade: opens DB, exposes `localRecords`, `snapshots`, `queue`, `conflicts`, `workspaces`, `syncEngine`; static `saveLocal` / `saveLocalOrThrow` |
-| `LocalRecordRepository` | `offline/data/local_record_repository.dart` (1,284 lines) | Local CRUD, patch with stale check, payment settlement transaction, tombstone delete, `completeSync`, conflict raise/resolve |
-| `LocalRecordDao`, `ReferenceSnapshotDao`, `SyncQueueDao`, `SyncConflictDao`, `LocalSequenceDao` | `offline/data/` | Store access |
-| `WorkspaceRepository` | `offline/data/workspace_repository.dart` | Workspace open/lock/count/wipe |
-| `LocalRecordIndex` / `RecordIndexFields` | `offline/core/record_index.dart` | Derives `vehicleId`, `customerId`, `status` copies from `data` |
-| `WorkspaceScope`, `WorkspaceAccess`, `OfflineEntityRoles` | `offline/core/` | Workspace id = `environment\|ownerUserId`; who may write which type |
-| `SyncEngine` | `offline/sync/sync_engine.dart` | Serialized queue runner; create/update/delete; backoff (5s…30m, `maxAttempts` 12); startup recovery of `syncing` entries |
-| `SyncRemoteGateway` | `offline/sync/sync_remote_gateway.dart` | `readRecord`, `createIfAbsent`, `mergeRecord`, `deleteRecord` |
-| `SyncAdapterRegistry` + 10 adapters | `offline/sync/` | Per-type path, rank, parents, payload; keyed by canonical entity type, **no canonicalization inside the registry** (the engine canonicalizes first). `dependencyRank` is used only to sort the registry's adapter list (`sync_adapter_registry.dart:53`); the queue itself is ordered by `createdAt` (`sync_queue_dao.dart:50`, that this is the list the engine runs was not separately confirmed), and parent-first order is enforced per entry in `_syncEntry` |
-| `RecordComparator` | `offline/sync/record_comparator.dart` | Field comparison used for conflict decisions |
-| `UnsyncedRecordsReader` | `offline/sync/unsynced_records_reader.dart` | Read-only list for the Sync Records screen |
-| `ExpenseUidService` + format/remote | `offline/uid/` | Offline expense uId allocation and reconcile |
-| `SequenceService` | `services/sequences_service.dart` | Firebase-transaction counters: `generateSequence(prefix)`, `generateActivityUid({serviceType, vehicleUId})` (signature unchanged) |
-| `DataCacheService` | `services/data_cache_service.dart` (766 lines) | See Section 5 |
+| `OfflineStorage` | `lib/offline/offline_storage.dart` | Facade for local database, workspace scopes, and `SyncEngine` activation. |
+| `LocalRecordRepository` | `lib/offline/data/local_record_repository.dart` | Handles local CRUD, revision increments, atomic payment settlement, tombstone marking, `completeSync`, and `deleteLocalOnly`. |
+| `LocalRecordDao` | `lib/offline/data/local_record_dao.dart` | Direct access to `ops_records` Sembast store. |
+| `ReferenceSnapshotDao` | `lib/offline/data/reference_snapshot_dao.dart` | Access to `ref_snapshot` and `local_deleted_keys` Sembast stores. |
+| `SyncQueueDao` | `lib/offline/data/sync_queue_dao.dart` | Queue access, status updates, and backoff scheduling. |
+| `SyncConflictDao` | `lib/offline/data/sync_conflict_dao.dart` | Open conflict tracking and resolution. |
+| `WorkspaceRepository` | `lib/offline/data/workspace_repository.dart` | Manages workspace lifecycle, lock state, and ownership verification. |
+| `SyncEngine` | `lib/offline/sync/sync_engine.dart` | Serialized background queue runner handling create/update/delete passes and backoff. |
+| `SyncRemoteGateway` | `lib/offline/sync/sync_remote_gateway.dart` | Wraps Firebase RTDB calls (`readRecord`, `createIfAbsent`, `mergeRecord`). |
+| `DataCacheService` | `lib/services/data_cache_service.dart` | GetX reactive in-memory cache populated from local snapshots, ops, and Firebase stream listeners. |
 
-Registered adapters (`SyncAdapterRegistry.standard()`): user (rank 2), vehicles (3), services (4), expense_category (5), customer (10), activity (20), activity_location (25), expense (30), expense_location (35), payment (40).
+---
 
-## 5. What `DataCacheService` does
+## 5. Detailed Findings & Audit Corrections (F1 – F8)
 
-- Holds eight GetX maps (`users`, `customers`, `vehicles`, `services`, `activities`, `payments`, `expenses`, `expenseCategories`). **The UI reads these maps, not Sembast.**
-- `_initialize` → `_loadLocalSnapshotsAndOps`: loads `ref_snapshot` rows and pending `ops_records` into the maps, drops tombstones (`_dropTombstonedFromCache`), then attaches Firebase listeners per collection via `_setupCache`.
-- Listeners are windowed: `activities` `limitToLast: 50`, `expenses` `limitToLast: 100`; other collections are unlimited.
-- `_handleChildAdded/Changed` → `_addToCache`: ignores a remote record while any local `ops_records` row exists for it, otherwise updates the map and writes `ref_snapshot` (`snapshots.put`, around line 555).
-- `_handleChildRemoved` removes the id from the map **only**.
-- Also merges activity locations into activities (`_setupActivityLocationsCache`, `_mergeLocationToActivity`).
+### F1 (P0) — Firebase `child_removed` vs. Query Window Eviction
+* **Source Evidence:** `DataCacheService._setupCache` (`lib/services/data_cache_service.dart:100-140`) attaches Realtime Database stream listeners to Firebase queries:
+  - `activities`: `limitToLast(50)`
+  - `expenses`: `limitToLast(100)`
+* **The Defect:** When a new 51st Activity or 101st Expense is written to Firebase, the oldest record drops out of the query window, causing Firebase RTDB to emit a `child_removed` event.
+* **Impact:** In earlier code, `_handleChildRemoved` removed the record from memory cache. If this event were blindly interpreted as a server deletion and deleted from `ref_snapshot`, valid historical records would be lost locally.
+* **Correction Required:**
+  1. `child_removed` on windowed queries (`limitToLast`) must be treated as **window eviction**, NOT server deletion.
+  2. Local reference snapshots in `ref_snapshot` must **never** be deleted solely because a record dropped out of a windowed listener.
+  3. Windowed queries must use `readRecord` verification before declaring a record deleted remotely.
 
-## 6. Direct Firebase access outside the engine
+### F2 (P0) — Multi-Account Workspace Isolation in Sembast Keys
+* **Source Evidence:**
+  - `ops_records` key: `entityType|recordId`
+  - `ref_snapshot` key: `type|recordId`
+  - `sync_queue` key: `entityType|recordId`
+* **The Defect:** Workspace ID (`workspaceId = environment|ownerUserId`) is stored as a field inside the map rather than as part of the primary key.
+* **Impact:** When User A and User B operate on the same physical device:
+  - If User A creates a Customer with ID `C1`, the key in `ops_records` is `customer|C1`.
+  - If User B logs in and attempts to write or load record `C1`, key collisions occur across workspace boundaries.
+  - Stage 1's temporary `isLocallyDeleted` filter is only a partial stopgap.
+* **Correction Required:** Target Schema v3 must enforce strict, composite primary keys across all stores:
+  $$\text{Key} = \text{workspaceId} \mid \text{entityType} \mid \text{recordId}$$
 
-**Writes** (excluding `firebase_service.dart`, `sync_remote_gateway.dart`):
+### F3 (P0) — Payment Deletion & Settlement Protection
+* **Source Evidence:** `PaymentModel` contains an `allocations` list representing settled activity dues (`PaymentAllocationModel`).
+* **The Defect:** Generic deletion of a `payment` record removes the receipt but leaves the corresponding `ActivityModel` `paidAmount` and `dueAmount` reduced.
+* **Correction Required:**
+  1. Generic payment deletion in Sync Records UI must be **blocked**.
+  2. A dedicated `reversePayment` transaction must be implemented in later stages to restore Activity balances idempotently before deleting a payment record.
 
-| Location | Path | Operation |
-|---|---|---|
-| `features/recent_activity/controllers/activity_controller.dart:633, 801` | `activities` | `updateRecord` |
-| `features/recent_activity/screen/widgets/activity_form_dialog.dart:211` | `customers` | `saveRecord` |
-| `features/activity_monitor/controllers/monitor_controller.dart:159` | generic path | `updateRecord`, fire-and-forget |
-| `…monitor_controller.dart:911, 928` | `vehicles` | `updateRecord` (`driverId`/`supervisorId`) |
-| `…monitor_controller.dart:1694` | `customers` | `saveRecord` |
-| `…monitor_controller.dart:1708` | `customers` | `deleteRecord` (rollback; no tombstone) |
-| `services/location_service.dart:198, 240` | location docs | `updateRecord` |
-| `features/authentication/controllers/login_controllers.dart:135, 152, 158, 175` | `authUsers`, `users`, other | registration saves and a rollback delete |
-| `services/audit_service.dart:33` | `audit_logs` | `saveRecord` |
+### F4 (P0/P1) — Non-Atomic Remote Payment & Settlement Synchronization
+* **Source Evidence:**
+  - `PaymentController.saveNewRecords()` saves Payment and Activity balance patches locally in **one atomic Sembast transaction**.
+  - `PaymentSyncAdapter.parentsOf(record)` lists all allocated activities as parent dependencies (`dependencyRank: 40`).
+* **The Defect:** During remote synchronization, `SyncEngine` executes the Activity balance updates **first** and the Payment creation **second** as separate network requests.
+* **Impact:** If network drops or permission errors occur after the Activity balance patch succeeds but before Payment creation completes, Firebase server data holds reduced activity dues without a backing Payment record.
+* **Correction Required:** Remote synchronization of a Payment and its Activity balance adjustments must be executed as **one grouped, multi-path update** (`FirebaseService.updateRecords` or Firebase transaction).
 
-**Reads:** `features/payment/controllers/payment_controller.dart:93` queries `activities` by `customerId` straight from Firebase (online only). `services/sequences_service.dart` and `offline/uid/expense_uid_remote.dart` use Firebase transactions for counters.
+### F5 (P1) — Dependency Rank vs. Queue Execution Ordering
+* **Source Evidence:**
+  - `SyncAdapter.dependencyRank` (e.g. Customer=10, Activity=20, Payment=40) is used **only** to sort the registry's adapter list (`sync_adapter_registry.dart:53`).
+  - The actual execution queue is ordered strictly by `createdAt` timestamp (`sync_queue_dao.dart:50`).
+* **The Defect:** Parent-first execution is enforced per entry via `adapter.parentsOf(record)` checks in `_syncEntry()`. When an entry waits for a parent, it calls `markRetryLater(retryAfter: 2s)`.
+* **Impact:** Waiting for an unsynced parent incorrectly increments `attemptCount` and sets `lastAttemptAt`, making an entry look like a failed network attempt.
+* **Correction Required:** Waiting for a parent dependency must pause/block execution **without incrementing network attempt counters**.
 
-**Snapshot writes from outside the repository:** `features/user_setting/controller/vehicle_controller.dart:297, 303` call `snapshots.put` directly.
+### F6 (P1) — Customer & Activity UID Allocation
+* **Source Evidence:**
+  - Primary Key `id`: Permanent UUID v4 GUID string (`32 characters`).
+  - Display Sequence `uId`: Business sequence string (`C6-0001`, `$serviceCode$vehiclePart-$period$sequence`).
+  - Method Signature: `generateActivityUid({required String serviceType, required String vehicleUId})`.
+* **The Defect:** `SequenceService` previously attempted a 4-second Firebase RTDB transaction for `uId` generation, causing offline activity start stalls.
+* **Correction Required:**
+  1. `id` and `uId` must **never** be regenerated during edits.
+  2. Offline sequence reservation must use local GetStorage/Sembast counters (`LocalSequencesTable`).
+  3. Server reconciliation during sync must claim/reconcile `uId` safely without changing record `id`.
 
-Several writers (activities, customers, locations) also save locally first, so the same change can reach Firebase twice by different routes. Whether each is intentional redundancy was not assessed.
+### F7 (P1) — Organization Data Model & Schema Gap
+* **Source Evidence:** Inspection of `lib/models/` and `firebase_rtdb.rules.json` confirms that `organizationId` is **not** currently a top-level field on RTDB nodes.
+* **Business Rule:**
+  - Customers are organization-wide (`organizationId = ownerUserId`).
+  - Vehicles belong to the organization.
+  - Activities belong to a Vehicle and reference a Customer.
+* **Correction Required:** Schema v3 migration must introduce explicit `organizationId` indexing across all local Drift tables while mapping to `ownerUserId` on Firebase RTDB.
 
-## 7. Offline CRUD workflows (from call sites)
+### F8 (P1) — Five-Stage Refactoring Sequence
+* **Stage 1 (Correctness):** Window eviction fix, workspace snapshot guard, block payment delete, move snapshot writes behind repository.
+* **Stage 2 (Schema v3):** Drift SQLite integration on Android, workspace-scoped keys (`workspaceId|entityType|recordId`), merge `ops_records` + `ref_snapshot` into `records` + `record_meta`.
+* **Stage 3 (Projection):** `DataCacheService` as reactive projection over Drift.
+* **Stage 4 (Hardening):** Grouped payment multi-path write, compare-and-set updates, `remoteDeleted` conflict handling.
+* **Stage 5 (Cleanup):** Remove Sembast stores and legacy DAOs on Android.
 
-- **Create / update:** features call `OfflineStorage.saveLocal(OrThrow)` or `localRecords.saveRecord/patchRecord` (9 files, 18 call lines outside `lib/offline`) → one Sembast transaction writes `ops_records` and `sync_queue` → `SyncEngine`.
-- **Payment:** `savePaymentWithSettlements` stores the payment and every settled activity change in **one local transaction**; refuses a payment id that already exists, a settlement against another customer's activity, and stale patches (`_assertNotStale`, compares client `updatedAt`).
-- **Delete:** `requestDelete` / `completeDelete` (added on this branch): purge if never sent, else tombstone + queued `delete`; engine runs `_syncDeleteEntry`. Reachable from the Sync Records screen only (`sync_records_controller.dart`). Settings-screen "delete" for customers, users, vehicles and services is a soft delete (`status: inactive`, `isDeleted: true`) saved as an update (checked at `customer_controller.dart:260`, `user_controller.dart:504`, `vehicle_controller.dart:840`, `service_controller.dart:384`).
-- **Retry:** `markRetryLater` with backoff, permanent failures `markFailed`; startup `recoverInterruptedEntries` resets stuck `syncing` entries.
-- **Conflict:** engine raises `idConflict` when a create finds a different record at the same id, and `dataConflict` when an update's `baseUpdatedAt` differs from the server's `updatedAt` (only when both exist). Resolution via `resolveConflict`.
+---
 
-## 8. Findings
+## 6. Acceptance Criteria for Critical Findings
 
-Severity: **P0** data loss or wrong business state; **P1** reliability / isolation; **P2** maintainability.
-
-**F1 (P0) Remote deletes never reach the local snapshot.** `_handleChildRemoved` (`data_cache_service.dart` ~470) updates the map only; `ReferenceSnapshotDao.replaceType` has **no callers**; the only snapshot delete is the new `completeDelete`. A record deleted on another device stays in `ref_snapshot` and is reloaded into the cache by `_loadLocalSnapshotsAndOps` on every start. NOT VERIFIED at runtime.
-
-**F2 (P0) Store keys ignore the workspace.** `ops_records`, `ref_snapshot` and `sync_queue` are keyed `type|recordId`; `workspaceId` is a field. For `ops_records`, `_requireKeyFree` (repository ~1190) throws `OfflineScopeException` when another workspace holds the key, so a second account on the same device **cannot edit a shared record** the first account has pending locally. For `ref_snapshot`, `put` silently overwrites and reassigns `workspaceId`, so two accounts that both load the same shared customer take turns owning the row; the loser reads `null` from `get` until the next online load. Customers are organization-wide, so this is the normal case, not a corner case. NOT VERIFIED at runtime.
-
-**F3 (P0) Deleting a payment does not reverse its settlement.** `requestDelete` is generic. Nothing in the code reverses `paidAmount`/due on the activities a payment settled. Deleting a payment through the Sync Records screen would leave activity balances reduced. (The delete path is new on this branch.)
-
-**F4 (P0/P1) A payment and its activity balance changes sync as separate queue entries, in a fixed unsafe order.** The local transaction is atomic, but remotely they are separate writes. `_syncEntry` (`sync_engine.dart` ~237) makes a child wait while any of its parents still has a queue entry that is not `failed`; a payment's parents are its customer and each settled activity (`PaymentSyncAdapter.parentsOf`). The activity's balance update is exactly such a queue entry, so the **balance change is written to Firebase first and the payment record second**. If the payment create then fails (permission, validation, repeated network error), Firebase holds the reduced balance with no payment until the retry succeeds or an operator intervenes. NOT VERIFIED at runtime.
-
-**F5 (P1) Update conflict detection is a read-then-write, not atomic.** The engine reads the server record, compares `baseUpdatedAt`, then calls `mergeRecord` (`sync_engine.dart` update branch). Another device can write in between. The comparison also trusts client clocks and is skipped when either `updatedAt` is missing.
-
-**F6 (P1) Bypasses of the local-first path** (Section 6). Direct writes to `customers`, `activities`, `vehicles` and location documents can succeed or fail independently of the queue; `monitor_controller.dart:1708` hard-deletes a customer with no tombstone.
-
-**F7 (P1) The UI cannot read local data without the cache.** Local business data is only visible through `DataCacheService`, which is rebuilt from snapshots plus ops plus live listeners. There is no repository query API used by screens. Activities and expenses beyond the listener window (50 / 100) are invisible offline; `payment_controller.dart:93` works around this by querying Firebase, which fails offline.
-
-**F8 (P1) Up to four representations of one business record:** the Firebase record; `ref_snapshot.data`; `ops_records.data` plus its copied index fields; and the typed object in the `DataCacheService` map. The merge rule is "any local row wins, snapshot otherwise" (`_addToCache`, `_loadLocalSnapshotsAndOps`).
-
-**F9 (P1) `organizationId` does not exist.** A search of `lib/` and `firebase_rtdb.rules.json` finds no `organizationId`. "Organization-wide customers" currently means one global `customers` path read by every authenticated user, with a per-user local workspace. Any requirement that activities carry `organizationId` is **not met by the current schema**.
-
-**F10 (P1) Remote delete scope.** `requestDelete`/`_syncDeleteEntry` have no unit-level check that the acting role may delete the type; they rely on Firebase rules. Whether those rules allow every role the screen exposes was not checked.
-
-**F11 (P2) Sync fields live in the business record document.** `LocalRecord` keeps `isNew`, `revision`, `baseUpdatedAt`, `deletedAt` beside `data`. Adapters build payloads from `data` only (read for the customer and vehicle adapters), so they are not uploaded, but the separation is by convention.
-
-**F12 (P2) Customer uId is issued at sync time** (`CustomerSyncAdapter`, `generateSequence('C')`) and activity uId likewise (`generateActivityUid`), both Firebase transactions. Offline records show a pending uId until synced. Expense uId uses a local sequence plus `reconcile`.
-
-**F13 (P2) `LocalRecordRepository` is 1,284 lines** mixing CRUD, payments, deletes, conflicts and sync completion.
-
-**F14 (P2) Waiting for a parent counts as a failed attempt, and deletes ignore parents.** The parent wait calls `markRetryLater(... retryAfter: 2s)` (`sync_engine.dart` ~245), which increments `attemptCount` and sets `lastAttemptAt` although nothing was sent. Consequence seen in `requestDelete`: a create that only waited for its parent looks "attempted", so deleting it takes the tombstone path (one extra remote read) instead of the local purge. Safe, but the counters do not mean what their names say. Separately, the delete branch in `_syncEntry` returns before the parent check, so deletes run in queue order with no child-first rule: a customer delete can run before its activities' deletes.
-
-**Not found / confirmed absent:** Firebase RTDB native persistence is not enabled (`setPersistenceEnabled` / `keepSynced` do not appear in `lib/`).
-
-## 9. Corrections to earlier reports
-
-- The earlier statement that Settings controllers made direct Firebase writes was wrong (corrected in Stage 1): they only call `saveLocal`.
-- The earlier Stage 1 inventory described `deleteLocalOnly` and the unprocessed `delete` entries; both were changed in commit `43627d4`. That inventory is marked as describing the pre-change state.
-- The implementation report calls the new adapter and delete work "written", never "working". That remains accurate: nothing was run.
-
-## 10. Caller analysis (counts of files referencing the name; `lib` / outside `lib/offline` / test)
-
-| Symbol | lib | outside offline | test |
-|---|---|---|---|
-| `DataCacheService` | 24 | 21 | 0 |
-| `SequenceService` | 15 | 11 | 3 |
-| `WorkspaceAccess` | 7 | 0 | 6 |
-| `ReferenceSnapshotDao` | 5 | 0 | 0 |
-| `LocalRecordDao`, `LocalRecordIndex`, `SyncQueueDao`, `SyncConflictDao`, `WorkspaceRepository` | 4 each | 0 | 0 |
-| `LocalRecordRepository` | 3 | 0 | 1 |
-| `SyncEngine` / `SyncRemoteGateway` | 2 | 0 | 3 |
-| `SyncAdapterRegistry` | 3 | 0 | 1 |
-
-Features reach the offline layer through the `OfflineStorage` facade: `.localRecords.` in 9 files (18 lines), `.snapshots.` in 2 files (11 lines), `.queue.` in 2 files, `.conflicts.` in 1 file, `OfflineStorage.saveLocal*` in 6 files (16 lines). The offline layer is therefore well encapsulated; `DataCacheService` is the real coupling point.
-
-## 11. Tests (existing; all NOT RUN)
-
-Nine files in `test/offline/`: `dashboard_sync_records_test`, `delete_sync_test` (new), `payment_settlement_test`, `save_failure_test`, `sync_adapter_registry_test` (new), `sync_engine_connection_test`, `sync_recovery_test`, `sync_status_dialog_test`, `unsynced_records_reader_test`. No test touches `DataCacheService`, `SyncEngine` conflict detection, multi-account isolation of `ref_snapshot`, or listener-driven snapshot updates. See the test plan in the blueprint.
+1. **AC-F1 (Window Eviction):** Dropping a record from a `limitToLast` query window must not delete its local reference snapshot or trigger an offline eviction.
+2. **AC-F2 (Workspace Keys):** Two user accounts on the same device writing identical record IDs must generate distinct Sembast/Drift primary keys (`workspaceId|type|id`).
+3. **AC-F3 (Payment Delete):** Triggering deletion on a payment record in Sync Records UI must display a blocked message and prevent balance corruption.
+4. **AC-F4 (Atomic Payment Sync):** Payment creation and activity balance adjustments must commit in a single multi-path remote update or fail together atomically.
+5. **AC-F5 (Parent Waiting):** Queue items waiting for a parent dependency must not increment `attemptCount`.

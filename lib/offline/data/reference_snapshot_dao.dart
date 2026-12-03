@@ -29,6 +29,11 @@ class ReferenceSnapshotDao {
     required Map<String, Object?> data,
     DatabaseClient? client,
   }) async {
+    if (workspaceId.trim().isEmpty || !workspaceId.contains('|')) {
+      throw const OfflineScopeException.mismatch(
+        details: 'Invalid workspace ID for reference snapshot write',
+      );
+    }
     final canonical = ReferenceType.canonical(type);
     await _store.record(keyOf(canonical, recordId)).put(_c(client), {
       'workspaceId': workspaceId,

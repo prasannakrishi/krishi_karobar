@@ -206,6 +206,26 @@ class OfflineStorage {
 
   Database get database => local.database;
 
+  Future<void> putReferenceSnapshot({
+    required String workspaceId,
+    required String type,
+    required String recordId,
+    required Map<String, Object?> data,
+  }) async {
+    final info = await workspaces.current();
+    if (info != null && info.workspaceId != workspaceId) {
+      throw const OfflineScopeException.mismatch(
+        details: 'Workspace mismatch on reference snapshot write',
+      );
+    }
+    await snapshots.put(
+      workspaceId: workspaceId,
+      type: type,
+      recordId: recordId,
+      data: data,
+    );
+  }
+
   static bool get isAvailable => _instance != null;
 
   static OfflineStorage get instance {

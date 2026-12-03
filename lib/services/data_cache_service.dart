@@ -395,6 +395,8 @@ class DataCacheService extends GetxController {
   }) async {
     if (!Authz.canCachePath(path, actor: user)) return;
 
+    final isWindowed = limitToLast != null;
+
     try {
       final query = _firebaseService.getQuery(
         path,
@@ -430,6 +432,7 @@ class DataCacheService extends GetxController {
           (event) => _handleChildRemoved(
             cache: cache,
             snapshot: event.snapshot,
+            isWindowed: isWindowed,
           ),
           onError: (e) => debugPrint('DataCacheService $path onChildRemoved notice: $e'),
         ),
@@ -470,7 +473,14 @@ class DataCacheService extends GetxController {
   void _handleChildRemoved<T>({
     required RxMap<String, T> cache,
     required DataSnapshot snapshot,
+    bool isWindowed = false,
   }) {
+    if (isWindowed) {
+      // F1: Windowed queries (limitToLast 50/100): child_removed is query window eviction, NOT remote deletion.
+      // Never delete local reference snapshot or remove valid local records.
+      return;
+    }
+
     final id = snapshot.key?.trim();
 
     if (id == null || id.isEmpty) return;
