@@ -1,11 +1,15 @@
 import 'package:sembast/sembast.dart';
 import 'package:uuid/uuid.dart';
 
+import '../core/offline_keys.dart';
 import '../offline_constants.dart';
 import '../offline_models.dart';
 
 /// `sync_conflicts`: references and metadata only. The local and server
 /// values are loaded on demand for the comparison screen.
+///
+/// Rows are keyed `environment|owner|conflictId`; the `conflictId` field
+/// (what the UI passes around) stays the bare id.
 class SyncConflictDao {
   SyncConflictDao(this._db);
 
@@ -14,6 +18,9 @@ class SyncConflictDao {
       stringMapStoreFactory.store(OfflineStores.syncConflicts);
 
   DatabaseClient _c(DatabaseClient? client) => client ?? _db;
+
+  static String _key(SyncConflict conflict) =>
+      OfflineKeys.conflict(conflict.workspaceId, conflict.conflictId);
 
   /// Emits whenever the conflicts store changes (and once on subscription).
   Stream<void> changes() =>
@@ -41,7 +48,7 @@ class SyncConflictDao {
         conflictType: conflictType,
         detail: detail,
       );
-      await _store.record(updated.conflictId).put(_c(client), updated.toMap());
+      await _store.record(_key(updated)).put(_c(client), updated.toMap());
       return updated;
     }
 
@@ -56,7 +63,7 @@ class SyncConflictDao {
       detail: detail,
     );
 
-    await _store.record(conflict.conflictId).put(_c(client), conflict.toMap());
+    await _store.record(_key(conflict)).put(_c(client), conflict.toMap());
     return conflict;
   }
 
@@ -87,7 +94,9 @@ class SyncConflictDao {
     String conflictId, {
     DatabaseClient? client,
   }) async {
-    final value = await _store.record(conflictId).get(_c(client));
+    final value = await _store
+        .record(OfflineKeys.conflict(workspaceId, conflictId))
+        .get(_c(client));
     if (value == null) return null;
 
     final conflict = SyncConflict.fromMap(value);
@@ -137,7 +146,7 @@ class SyncConflictDao {
       resolution: resolution,
     );
 
-    await _store.record(conflictId).put(_c(client), resolved.toMap());
+    await _store.record(_key(resolved)).put(_c(client), resolved.toMap());
   }
 
   Future<int> deleteWorkspace(String workspaceId, {DatabaseClient? client}) {

@@ -43,7 +43,11 @@ class UnsyncedRecordRow {
 
   static const String notQueued = 'not_queued';
 
-  String get key => '$entityType|$recordId';
+  String get key => keyOf(entityType, recordId);
+
+  /// Row identity in the table (not a database key).
+  static String keyOf(String entityType, String recordId) =>
+      '$entityType|$recordId';
 }
 
 /// Read-only list of everything that is not yet synced: every queue entry
@@ -66,27 +70,34 @@ class UnsyncedRecordsReader {
       final records = await _storage.records.list(workspaceId);
       final openConflicts = await _storage.conflicts.listOpen(workspaceId);
 
-      final recordByKey = {for (final r in records) r.key: r};
+      String keyOf(String entityType, String recordId) =>
+          UnsyncedRecordRow.keyOf(entityType, recordId);
+
+      final recordByKey = {
+        for (final r in records) keyOf(r.entityType, r.recordId): r
+      };
       final conflictByKey = {
-        for (final c in openConflicts) LocalRecord.keyOf(c.entityType, c.recordId): c
+        for (final c in openConflicts) keyOf(c.entityType, c.recordId): c
+      };
+      final queuedKeys = {
+        for (final e in entries) keyOf(e.entityType, e.recordId)
       };
 
       for (final entry in entries) {
-        final record = recordByKey[entry.queueId];
-        final conflict = conflictByKey[entry.queueId];
-        final row = _fromEntry(entry, record, conflict);
+        final key = keyOf(entry.entityType, entry.recordId);
+        final row = _fromEntry(entry, recordByKey[key], conflictByKey[key]);
         rows[row.key] = row;
       }
 
       for (final record in records) {
-        if (rows.containsKey(record.key)) continue;
-        if (entries.any((e) => e.queueId == record.key)) continue;
-        final conflict = conflictByKey[record.key];
-        rows[record.key] = _fromOrphan(record, conflict);
+        final key = keyOf(record.entityType, record.recordId);
+        if (rows.containsKey(key)) continue;
+        if (queuedKeys.contains(key)) continue;
+        rows[key] = _fromOrphan(record, conflictByKey[key]);
       }
 
       for (final conflict in openConflicts) {
-        final key = LocalRecord.keyOf(conflict.entityType, conflict.recordId);
+        final key = keyOf(conflict.entityType, conflict.recordId);
         if (!rows.containsKey(key)) {
           rows[key] = _fromConflictOnly(conflict);
         }

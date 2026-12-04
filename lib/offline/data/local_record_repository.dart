@@ -127,7 +127,6 @@ class LocalRecordRepository {
 
     final saved = await _db.transaction((txn) async {
       await _requireWorkspace(txn, scope, writeType: type);
-      await _requireKeyFree(txn, scope, type, recordId);
 
       final existing = await _records.get(
         scope.workspaceId,
@@ -193,7 +192,6 @@ class LocalRecordRepository {
 
     final saved = await _db.transaction((txn) async {
       await _requireWorkspace(txn, scope, writeType: type);
-      await _requireKeyFree(txn, scope, type, recordId);
 
       final existing = await _records.get(
         scope.workspaceId,
@@ -305,7 +303,6 @@ class LocalRecordRepository {
     final saved = await _db.transaction((txn) async {
       await _requireWorkspace(txn, scope, writeType: SyncEntity.payment);
       await _requireWorkspace(txn, scope, writeType: SyncEntity.activity);
-      await _requireKeyFree(txn, scope, SyncEntity.payment, paymentId);
 
       final existingPayment = await _records.get(
         scope.workspaceId,
@@ -333,7 +330,6 @@ class LocalRecordRepository {
 
       for (final settlement in settlements) {
         final activityId = settlement.activityId;
-        await _requireKeyFree(txn, scope, SyncEntity.activity, activityId);
 
         final existing = await _records.get(
           scope.workspaceId,
@@ -429,7 +425,7 @@ class LocalRecordRepository {
       _requireText(record.entityType, 'entityType');
       _requireText(record.recordId, 'recordId');
       final type = SyncEntity.canonical(record.entityType);
-      if (!seen.add(LocalRecord.keyOf(type, record.recordId))) {
+      if (!seen.add('$type|${record.recordId}')) {
         throw OfflineDataException.invalid(
           message: 'The same record was given twice.',
           details: '$type/${record.recordId}',
@@ -443,7 +439,6 @@ class LocalRecordRepository {
 
       for (final (type, recordId, data) in prepared) {
         await _requireWorkspace(txn, scope, writeType: type);
-        await _requireKeyFree(txn, scope, type, recordId);
 
         final existing = await _records.get(
           scope.workspaceId,
@@ -1178,23 +1173,6 @@ class LocalRecordRepository {
     if (access != null && !access.canUseVehicle(record.vehicleId)) {
       throw OfflineScopeException.notAllowed(
         details: 'vehicle ${record.vehicleId}',
-      );
-    }
-  }
-
-  /// A record key is `entityType|recordId` for the whole database. Refuse
-  /// to write over a record that belongs to a different workspace.
-  Future<void> _requireKeyFree(
-    DatabaseClient client,
-    WorkspaceScope scope,
-    String type,
-    String recordId,
-  ) async {
-    final holder = await _records.workspaceOf(type, recordId, client: client);
-
-    if (holder != null && holder != scope.workspaceId) {
-      throw OfflineScopeException.mismatch(
-        details: '$type/$recordId belongs to $holder',
       );
     }
   }

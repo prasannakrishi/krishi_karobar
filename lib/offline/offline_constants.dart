@@ -9,6 +9,11 @@ class OfflineStores {
   static const String localSequences = 'local_sequences';
   static const String syncQueue = 'sync_queue';
   static const String syncConflicts = 'sync_conflicts';
+
+  /// Rows a schema migration could not safely re-key. Kept intact (the full
+  /// original value, its source store and key and the reason) and never
+  /// deleted by migration or workspace cleanup.
+  static const String migrationQuarantine = 'migration_quarantine';
 }
 
 class WorkspaceState {

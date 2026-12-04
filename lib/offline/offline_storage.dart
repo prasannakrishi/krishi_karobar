@@ -15,6 +15,7 @@ import 'core/workspace_scope.dart';
 import 'data/local_record_dao.dart';
 import 'data/local_record_repository.dart';
 import 'data/local_sequence_dao.dart';
+import 'data/migration_quarantine_dao.dart';
 import 'data/reference_snapshot_dao.dart';
 import 'data/sync_conflict_dao.dart';
 import 'data/sync_queue_dao.dart';
@@ -35,6 +36,7 @@ class OfflineStorage {
         conflicts = SyncConflictDao(local.database),
         sequences = LocalSequenceDao(local.database),
         snapshots = ReferenceSnapshotDao(local.database),
+        quarantine = MigrationQuarantineDao(local.database),
         records = LocalRecordDao(local.database) {
     workspaces = WorkspaceRepository(
       database: local.database,
@@ -65,6 +67,9 @@ class OfflineStorage {
   final SyncConflictDao conflicts;
   final LocalSequenceDao sequences;
   final ReferenceSnapshotDao snapshots;
+
+  /// Rows the v3 migration could not re-key safely (read-only, never wiped).
+  final MigrationQuarantineDao quarantine;
   final LocalRecordDao records;
   late final WorkspaceRepository workspaces;
   late final LocalRecordRepository localRecords;

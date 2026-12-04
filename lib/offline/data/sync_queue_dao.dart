@@ -26,7 +26,7 @@ class SyncQueueDao {
     DatabaseClient? client,
   }) async {
     final value = await _store
-        .record(LocalRecord.keyOf(entityType, recordId))
+        .record(LocalRecord.keyOf(workspaceId, entityType, recordId))
         .get(_c(client));
 
     if (value == null) return null;

@@ -29,6 +29,15 @@ class OfflineStorageException extends AppException {
           code: 'offline-migration-failed',
           details: details,
         );
+
+  const OfflineStorageException.downgradeRefused({Object? details})
+      : this(
+          'This offline database was created by a newer version of the app '
+          'and cannot be opened by this older version. Install the newer '
+          'version, or restore the backup made before the upgrade.',
+          code: 'offline-downgrade-refused',
+          details: details,
+        );
 }
 
 /// A local read/write was attempted outside the current workspace

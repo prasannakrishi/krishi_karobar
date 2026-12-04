@@ -1,3 +1,4 @@
+import 'core/offline_keys.dart';
 import 'core/workspace_access.dart';
 import 'core/workspace_scope.dart';
 import 'offline_constants.dart';
@@ -251,10 +252,15 @@ class LocalRecord {
 
   bool get isDeleted => deletedAt != null;
 
-  static String keyOf(String entityType, String recordId) =>
-      '$entityType|$recordId';
+  /// Sembast key: `environment|owner|entityType|recordId`.
+  static String keyOf(
+    String workspaceId,
+    String entityType,
+    String recordId,
+  ) =>
+      OfflineKeys.record(workspaceId, entityType, recordId);
 
-  String get key => keyOf(entityType, recordId);
+  String get key => keyOf(workspaceId, entityType, recordId);
 
   LocalRecord copyWith({
     Map<String, Object?>? data,
@@ -384,7 +390,7 @@ class SyncQueueEntry {
   /// retry must not claim (and burn) another number.
   final bool uidClaimed;
 
-  String get queueId => LocalRecord.keyOf(entityType, recordId);
+  String get queueId => LocalRecord.keyOf(workspaceId, entityType, recordId);
 
   SyncQueueEntry copyWith({
     String? operation,

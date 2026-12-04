@@ -6,9 +6,9 @@ import '../offline_models.dart';
 
 /// Raw access to `ops_records` - the only copy of pending business data.
 ///
-/// Workspace checks live in `LocalRecordRepository`; this DAO still filters
-/// every read by `workspaceId` so a key collision can never leak a record
-/// across workspaces.
+/// Keys are `environment|owner|entityType|recordId`, so the same record id in
+/// two workspaces is two separate rows. Workspace checks live in
+/// `LocalRecordRepository`; every query here still filters by `workspaceId`.
 class LocalRecordDao {
   LocalRecordDao(this._db);
 
@@ -25,27 +25,18 @@ class LocalRecordDao {
     DatabaseClient? client,
   }) async {
     final value = await _store
-        .record(LocalRecord.keyOf(SyncEntity.canonical(entityType), recordId))
+        .record(LocalRecord.keyOf(
+          workspaceId,
+          SyncEntity.canonical(entityType),
+          recordId,
+        ))
         .get(_c(client));
 
     if (value == null) return null;
 
+    // The key already names the workspace; the field is a second guard.
     final record = LocalRecord.fromMap(value);
     return record.workspaceId == workspaceId ? record : null;
-  }
-
-  /// Workspace that currently holds this record, whichever it is. Record
-  /// keys are `entityType|recordId` (not per workspace), so a writer must
-  /// know whether the key is already taken by another workspace.
-  Future<String?> workspaceOf(
-    String entityType,
-    String recordId, {
-    DatabaseClient? client,
-  }) async {
-    final value = await _store
-        .record(LocalRecord.keyOf(SyncEntity.canonical(entityType), recordId))
-        .get(_c(client));
-    return value?['workspaceId']?.toString();
   }
 
   /// Records of one workspace, oldest first. The optional filters run on

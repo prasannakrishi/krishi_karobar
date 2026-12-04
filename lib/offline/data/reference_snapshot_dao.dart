@@ -1,5 +1,6 @@
 import 'package:sembast/sembast.dart';
 
+import '../core/offline_keys.dart';
 import '../offline_constants.dart';
 import '../offline_exceptions.dart';
 import '../offline_models.dart';
@@ -17,10 +18,11 @@ class ReferenceSnapshotDao {
 
   DatabaseClient _c(DatabaseClient? client) => client ?? _db;
 
-  /// Keys use the canonical reference type, so `vehicles` (cache path) and
-  /// `vehicle` (engine) address the same snapshot.
-  static String keyOf(String type, String recordId) =>
-      '${ReferenceType.canonical(type)}|$recordId';
+  /// Keys are `environment|owner|type|recordId` with the canonical
+  /// reference type, so `vehicles` (cache path) and `vehicle` (engine)
+  /// address the same snapshot, and two workspaces never share one.
+  static String keyOf(String workspaceId, String type, String recordId) =>
+      OfflineKeys.record(workspaceId, ReferenceType.canonical(type), recordId);
 
   Future<void> put({
     required String workspaceId,
@@ -29,13 +31,8 @@ class ReferenceSnapshotDao {
     required Map<String, Object?> data,
     DatabaseClient? client,
   }) async {
-    if (workspaceId.trim().isEmpty || !workspaceId.contains('|')) {
-      throw const OfflineScopeException.mismatch(
-        details: 'Invalid workspace ID for reference snapshot write',
-      );
-    }
     final canonical = ReferenceType.canonical(type);
-    await _store.record(keyOf(canonical, recordId)).put(_c(client), {
+    await _store.record(keyOf(workspaceId, canonical, recordId)).put(_c(client), {
       'workspaceId': workspaceId,
       'type': canonical,
       'recordId': recordId,
@@ -95,8 +92,9 @@ class ReferenceSnapshotDao {
     String recordId, {
     DatabaseClient? client,
   }) async {
-    final value =
-        await _store.record(keyOf(type, recordId)).get(_c(client));
+    final value = await _store
+        .record(keyOf(workspaceId, type, recordId))
+        .get(_c(client));
 
     if (value == null || value['workspaceId'] != workspaceId) return null;
 
@@ -134,7 +132,7 @@ class ReferenceSnapshotDao {
     String recordId, {
     DatabaseClient? client,
   }) async {
-    final key = keyOf(type, recordId);
+    final key = keyOf(workspaceId, type, recordId);
     final c = _c(client);
     final value = await _store.record(key).get(c);
 
