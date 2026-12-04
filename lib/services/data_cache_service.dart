@@ -205,7 +205,9 @@ class DataCacheService extends GetxController {
           try {
             final u = UserModel.fromMap(data);
             users[u.id] = u;
-          } catch (_) {}
+          } catch (e) {
+            debugPrint('DataCacheService parse local user snapshot error: $e');
+          }
         }
 
         final localServices = await OfflineStorage.instance.snapshots.list(ns, 'services');
@@ -213,7 +215,9 @@ class DataCacheService extends GetxController {
           try {
             final s = ServiceModel.fromMap(data);
             services[s.id] = s;
-          } catch (_) {}
+          } catch (e) {
+            debugPrint('DataCacheService parse local service snapshot error: $e');
+          }
         }
 
         final localCustomers = await OfflineStorage.instance.snapshots.list(ns, 'customers');
@@ -221,7 +225,9 @@ class DataCacheService extends GetxController {
           try {
             final c = CustomerModel.fromMap(data);
             customers[c.id] = c;
-          } catch (_) {}
+          } catch (e) {
+            debugPrint('DataCacheService parse local customer snapshot error: $e');
+          }
         }
 
         final localActivities = await OfflineStorage.instance.snapshots.list(ns, 'activities');
@@ -229,7 +235,9 @@ class DataCacheService extends GetxController {
           try {
             final a = ActivityModel.fromMap(data);
             activities[a.id] = a;
-          } catch (_) {}
+          } catch (e) {
+            debugPrint('DataCacheService parse local activity snapshot error: $e');
+          }
         }
 
         final localPayments = await OfflineStorage.instance.snapshots.list(ns, 'payments');
@@ -237,7 +245,9 @@ class DataCacheService extends GetxController {
           try {
             final p = PaymentModel.fromMap(data);
             payments[p.id] = p;
-          } catch (_) {}
+          } catch (e) {
+            debugPrint('DataCacheService parse local payment snapshot error: $e');
+          }
         }
 
         final localExpenses = await OfflineStorage.instance.snapshots.list(ns, 'expenses');
@@ -245,7 +255,9 @@ class DataCacheService extends GetxController {
           try {
             final e = ExpenseModel.fromMap(data);
             expenses[e.id] = e;
-          } catch (_) {}
+          } catch (e) {
+            debugPrint('DataCacheService parse local expense snapshot error: $e');
+          }
         }
 
         final localCategories = await OfflineStorage.instance.snapshots.list(ns, 'expensecategories');
@@ -253,7 +265,9 @@ class DataCacheService extends GetxController {
           try {
             final cat = ExpenseCategoryModel.fromMap(data);
             expenseCategories[cat.id] = cat;
-          } catch (_) {}
+          } catch (e) {
+            debugPrint('DataCacheService parse local expense category snapshot error: $e');
+          }
         }
       } catch (e) {
         debugPrint('DataCacheService local snapshot load notice: $e');
@@ -555,18 +569,29 @@ class DataCacheService extends GetxController {
           // Unsynced local edit exists! Preserve local edit over older remote snapshot
           return;
         }
-      } catch (_) {}
+      } catch (e) {
+        // Could not prove there is no unsynced local edit: keep the cached
+        // copy instead of risking an overwrite of it by the remote value.
+        debugPrint('DataCacheService local edit check failed for $path/$id: $e');
+        return;
+      }
     }
 
     cache[id] = record;
 
     if (OfflineStorage.isAvailable && user != null && user.id.isNotEmpty) {
       try {
-        OfflineStorage.instance.snapshots.put(
-          workspaceId: OfflineStorage.snapshotNamespace(user.id),
-          type: path,
-          recordId: id,
-          data: data,
+        unawaited(
+          OfflineStorage.instance.snapshots
+              .put(
+                workspaceId: OfflineStorage.snapshotNamespace(user.id),
+                type: path,
+                recordId: id,
+                data: data,
+              )
+              .catchError((Object e) {
+            debugPrint('DataCacheService snapshot save notice: $e');
+          }),
         );
       } catch (e) {
         debugPrint('DataCacheService snapshot save notice: $e');

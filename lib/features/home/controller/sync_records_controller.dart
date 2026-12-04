@@ -15,6 +15,7 @@ import '../../../services/data_cache_service.dart';
 import '../../../services/services.dart';
 import '../../../utils/exceptions/app_exceptions.dart';
 import '../../../utils/helper/helpers.dart';
+import 'admin_reauth.dart';
 import 'sync_status_controller.dart';
 
 class SyncRecordsController extends GetxController {
@@ -662,41 +663,29 @@ class _AdminPasswordDialogState extends State<AdminPasswordDialog> {
   }
 
   Future<void> _verifyAndConfirm() async {
-    final password = _passwordController.text.trim();
-    if (password.isEmpty) {
-      setState(() => _errorMessage = 'Password is required.');
-      return;
-    }
-
     setState(() {
       _isLoading = true;
       _errorMessage = null;
     });
 
+    var verified = false;
     try {
       final user = FirebaseAuth.instance.currentUser;
-      final email = user?.email;
-
-      if (user != null && email != null && email.isNotEmpty) {
-        final credential = EmailAuthProvider.credential(email: email, password: password);
-        await user.reauthenticateWithCredential(credential);
-        Get.back(result: true);
-      } else {
-        // Local auth fallback for test/offline verification with Admin role
-        final currentUser = LoginController.loginUser;
-        if (currentUser.hasRole(UserRoles.admin) || currentUser.hasRole(UserRoles.superAdmin)) {
-          if (password.length >= 6) {
-            Get.back(result: true);
-            return;
-          }
-        }
-        setState(() => _errorMessage = 'Invalid admin password.');
-      }
-    } catch (e) {
-      setState(() => _errorMessage = 'Incorrect password. Try again.');
+      await AdminReauth.verify(
+        email: user?.email,
+        password: _passwordController.text,
+        reauthenticate: (email, password) => user!.reauthenticateWithCredential(
+          EmailAuthProvider.credential(email: email, password: password),
+        ),
+      );
+      verified = true;
+    } on AdminReauthException catch (e) {
+      if (mounted) setState(() => _errorMessage = e.message);
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
+
+    if (verified) Get.back(result: true);
   }
 
   @override
