@@ -469,22 +469,35 @@ class SyncRecordsController extends GetxController {
         final row = rows.firstWhereOrNull((r) => r.key == key);
         if (row == null) continue;
 
+        if (SyncEntity.canonical(row.entityType) == SyncEntity.payment) {
+          errorSnackBar(
+            title: 'Payment Deletion Blocked',
+            message: 'Payment records cannot be deleted directly to preserve financial settlement history.',
+          );
+          continue;
+        }
+
         if (row.conflictId != null) {
           await OfflineStorage.instance.conflicts.resolve(info.workspaceId, row.conflictId!, resolution: 'deleted');
         }
 
-        // A conflicted record's server copy may be a different record that
-        // shares its id, so only the local copy is dropped. Any other
-        // record that may exist on Firebase is tombstoned and removed there
-        // by the next sync, so it cannot come back after a relogin.
         final outcome = await OfflineStorage.instance.deleteLocalOnly(
           entityType: row.entityType,
           recordId: row.recordId,
-          purgeOnly: row.conflictId != null,
         );
-        if (outcome == LocalDeleteOutcome.tombstoned) queuedForServer++;
 
-        _removeFromDataCache(row.entityType, row.recordId);
+        if (outcome == LocalDeleteOutcome.restoredBase) {
+          final baseSnap = await OfflineStorage.instance.snapshots.get(
+            info.workspaceId,
+            row.entityType,
+            row.recordId,
+          );
+          if (baseSnap != null) {
+            _updateDataCache(row.entityType, row.recordId, baseSnap);
+          }
+        } else {
+          _removeFromDataCache(row.entityType, row.recordId);
+        }
       }
 
       clearSelection();

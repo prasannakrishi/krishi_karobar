@@ -526,28 +526,70 @@ class LocalRecordRepository {
     return deleted;
   }
 
-  /// Permanently removes a local record and its sync queue entry without
-  /// generating a delete tombstone or pushing a remote delete to Firebase.
-  Future<void> deleteLocalOnly(
+  /// Permanently removes a local record or cancels an unsynced update on a
+  /// synced base record without generating a remote delete tombstone.
+  Future<LocalDeleteOutcome> deleteLocalOnly(
     WorkspaceScope scope, {
     required String entityType,
     required String recordId,
   }) async {
     scope.validate();
     final canonical = SyncEntity.canonical(entityType);
+    if (canonical == SyncEntity.payment) {
+      throw const OfflineDataException.invalid(
+        message: 'Payment records cannot be deleted directly to preserve financial settlement history.',
+      );
+    }
     await _requireWorkspace(_db, scope);
 
-    await _db.transaction((txn) async {
+    return _db.transaction((txn) async {
+      final record = await _records.get(scope.workspaceId, canonical, recordId, client: txn);
+
+      if (record != null && !record.isNew) {
+        // Pending/Failed UPDATE on existing synced base record!
+        // Delete only the unsynced update queue operation and restore Sembast ops_records to base snapshot
+        await _queue.remove(scope.workspaceId, canonical, recordId, client: txn);
+        if (canonical == SyncEntity.activity) {
+          await _queue.remove(scope.workspaceId, SyncEntity.activityLocation, recordId, client: txn);
+        } else if (canonical == SyncEntity.expense) {
+          await _queue.remove(scope.workspaceId, SyncEntity.expenseLocation, recordId, client: txn);
+        }
+
+        final baseSnap = await _snapshots.get(scope.workspaceId, canonical, recordId, client: txn);
+        if (baseSnap != null) {
+          final restoredRecord = LocalRecord(
+            workspaceId: scope.workspaceId,
+            entityType: canonical,
+            recordId: recordId,
+            data: baseSnap,
+            isNew: false,
+            revision: 1,
+            createdAt: record.createdAt,
+            updatedAt: DateTime.now().toUtc(),
+          );
+          await _records.put(restoredRecord, client: txn);
+        } else {
+          await _records.delete(scope.workspaceId, canonical, recordId, client: txn);
+        }
+        return LocalDeleteOutcome.restoredBase;
+      }
+
+      // Pending/Failed CREATE: purge local record and queue entry completely
       await _records.delete(scope.workspaceId, canonical, recordId, client: txn);
       await _queue.remove(scope.workspaceId, canonical, recordId, client: txn);
+      await _snapshots.delete(scope.workspaceId, canonical, recordId, client: txn);
 
       if (canonical == SyncEntity.activity) {
         await _records.delete(scope.workspaceId, SyncEntity.activityLocation, recordId, client: txn);
         await _queue.remove(scope.workspaceId, SyncEntity.activityLocation, recordId, client: txn);
+        await _snapshots.delete(scope.workspaceId, SyncEntity.activityLocation, recordId, client: txn);
       } else if (canonical == SyncEntity.expense) {
         await _records.delete(scope.workspaceId, SyncEntity.expenseLocation, recordId, client: txn);
         await _queue.remove(scope.workspaceId, SyncEntity.expenseLocation, recordId, client: txn);
+        await _snapshots.delete(scope.workspaceId, SyncEntity.expenseLocation, recordId, client: txn);
       }
+
+      return LocalDeleteOutcome.purged;
     });
   }
 

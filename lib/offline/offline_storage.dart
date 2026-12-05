@@ -189,24 +189,11 @@ class OfflineStorage {
     final info = await workspaces.current();
     if (info == null) return null;
 
-    if (purgeOnly) {
-      await localRecords.deleteLocalOnly(
-        info.scope,
-        entityType: entityType,
-        recordId: recordId,
-      );
-      return LocalDeleteOutcome.purged;
-    }
-
-    final outcome = await localRecords.requestDelete(
+    return localRecords.deleteLocalOnly(
       info.scope,
       entityType: entityType,
       recordId: recordId,
     );
-    if (outcome == LocalDeleteOutcome.tombstoned) {
-      unawaited(syncEngine.syncNow());
-    }
-    return outcome;
   }
 
   Database get database => local.database;

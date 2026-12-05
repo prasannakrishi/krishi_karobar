@@ -35,7 +35,11 @@ class UAppScaffold extends StatelessWidget {
           backgroundColor: Colors.transparent,
           extendBodyBehindAppBar: extendBodyBehindAppBar,
           appBar: appBar,
-          body: body,
+          body: SafeArea(
+            top: false,
+            bottom: true,
+            child: body,
+          ),
           bottomNavigationBar: bottomNavigationBar,
           floatingActionButton: floatingActionButton,
         ),

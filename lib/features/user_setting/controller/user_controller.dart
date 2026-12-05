@@ -414,6 +414,9 @@ class UserController extends GetxController {
       final now = DateTime.now().toUtc();
 
       final updatedData = {
+        'id': user.id,
+        'uId': user.uId,
+        'nId': user.nId,
         'fullname': name,
         'phone': phone,
         'email': email.isEmpty ? null : email,
@@ -424,18 +427,21 @@ class UserController extends GetxController {
         'roles': newRoles,
         'userType': newUserType,
         'status': newStatus,
+        'createdAt': user.createdAt.toIso8601String(),
+        'createdBy': user.createdBy,
         'updatedAt': now.toIso8601String(),
         'updatedBy': LoginController.loginUser.id,
       };
 
+      final mergedUser = UserModel.fromMap({...user.toMap(), ...updatedData});
+
       await OfflineStorage.saveLocal(
         entityType: 'users',
         recordId: user.id,
-        data: updatedData,
+        data: mergedUser.toMap(),
         isNew: false,
       );
 
-      final mergedUser = UserModel.fromMap({...user.toMap(), ...updatedData});
       cache.users[user.id] = mergedUser;
       cache.users.refresh();
 

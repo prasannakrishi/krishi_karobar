@@ -239,6 +239,15 @@ class MonitorController extends GetxController {
 
       final cachedCurrent = cache.activities[currentActivityId.value];
 
+      // Do NOT clear currentActivityId or wipe form while user is reviewing stopped activity or confirming dialog
+      if (cachedCurrent != null &&
+          !cachedCurrent.isLive &&
+          !_isFinalizingActivity &&
+          !_saveConfirmationPending &&
+          timerController.state.value == TimerState.stopped) {
+        return;
+      }
+
       if (cachedCurrent != null && !cachedCurrent.isLive && !_isFinalizingActivity) {
         currentActivityId.value = '';
         timerController.reset();
@@ -1015,16 +1024,23 @@ class MonitorController extends GetxController {
 
     if (!_requireControl()) return;
 
+    _saveConfirmationPending = true;
     final confirmed = await _confirmDialog(
       title: hasLiveRecord ? 'Cancel Activity?' : 'Reset Activity?',
       message: hasLiveRecord
-          ? 'This will cancel the running activity for every viewer. '
-          'Continue?'
+          ? 'This will cancel the running activity for every viewer. Continue?'
           : 'This will discard the current activity data. Continue?',
       confirmLabel: hasLiveRecord ? 'Cancel Activity' : 'Reset',
     );
+    _saveConfirmationPending = false;
 
-    if (confirmed != true) return;
+    if (confirmed != true) {
+      debugPrint('[ACTIVITY_RESET_CANCEL]');
+      return;
+    }
+
+    debugPrint('[ACTIVITY_RESET_CONFIRM]');
+    debugPrint('[ACTIVITY_RESET_EXECUTION_STARTED]');
 
     _isFinalizingActivity = hasLiveRecord;
     final id = hasLiveRecord ? currentActivityId.value : null;
@@ -1041,8 +1057,7 @@ class MonitorController extends GetxController {
           'updatedAt': DateTime.now().toUtc().toIso8601String(),
         };
 
-        // A failed save aborts the cancel: the activity is still running in
-        // the local database, so the monitor must not show it as reset.
+        debugPrint('[ACTIVITY_RESET_LOCAL_WRITE_STARTED]');
         try {
           OfflineStorage.requireAvailable();
           final scope = OfflineStorage.currentScope(
@@ -1050,12 +1065,15 @@ class MonitorController extends GetxController {
           );
           await OfflineStorage.instance.localRecords.saveRecord(
             scope,
-            entityType: 'activities',
+            entityType: SyncEntity.activity,
             recordId: id,
             data: cancelData,
             isNew: false,
           );
+          debugPrint('[ACTIVITY_RESET_LOCAL_WRITE_SUCCESS]');
+          debugPrint('[ACTIVITY_RESET_QUEUE_CREATED]');
         } catch (e) {
+          debugPrint('[ACTIVITY_RESET_LOCAL_WRITE_FAILED] error=$e');
           debugPrint('MonitorController confirmReset local save failed: $e');
           resetAborted = true;
           showMessage(
@@ -1078,7 +1096,11 @@ class MonitorController extends GetxController {
           newValue: {'status': ActivityStatus.cancelled},
         );
       }
-      debugPrint('[ACTIVITY_RESET_SUCCESS] Monitor reset completed successfully.');
+      debugPrint('[ACTIVITY_RESET_COMPLETED]');
+      showMessage(
+        'Reset Complete',
+        hasLiveRecord ? 'Activity has been cancelled.' : 'Activity form has been reset.',
+      );
     } catch (e) {
       debugPrint('[ACTIVITY_RESET_FAILED] error=$e');
     } finally {

@@ -51,4 +51,26 @@ class CustomDecoration {
       ),
     );
   }
+
+  static Widget uMultilineTextField(
+    String label,
+    String value, {
+    int minLines = 1,
+    int maxLines = 5,
+  }) {
+    return TextFormField(
+      initialValue: value,
+      readOnly: true,
+      enableInteractiveSelection: true,
+      minLines: minLines,
+      maxLines: maxLines,
+      style: const TextStyle(
+        fontSize: 14,
+        fontWeight: FontWeight.w600,
+      ),
+      decoration: uInputDecoration(
+        labelText: label,
+      ),
+    );
+  }
 }

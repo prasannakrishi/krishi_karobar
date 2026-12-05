@@ -322,6 +322,10 @@ enum LocalDeleteOutcome {
   /// The record may exist on Firebase. A tombstone and a `delete` queue
   /// entry were written; the engine removes it remotely and then cleans up.
   tombstoned,
+
+  /// An unsynced update on a synced base record was cancelled; the unsynced update
+  /// operation was removed and the local record was restored to its synced base snapshot.
+  restoredBase,
 }
 
 enum SyncCompletion {
