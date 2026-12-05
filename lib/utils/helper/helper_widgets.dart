@@ -5,6 +5,8 @@ import 'package:iconsax/iconsax.dart';
 import '../constants/colors.dart';
 import 'nepali_date_time.dart';
 
+export '../../common/widgets/u_data_table.dart';
+
 
   Color? getColor(String value) {
     /// Define your product specific colors here and it will match the attribute colors and show specific 🟠🟡🟢🔵🟣🟤
@@ -301,112 +303,4 @@ import 'nepali_date_time.dart';
       ),
     );
   }
-
-  Widget uDataTable({
-    required List<Widget> columns,
-    required List<List<Widget>> rowValues,
-    int? selectedIndex,
-    void Function(int? index)? onRowSelect,
-    void Function(int index)? onRowLongPress,
-    void Function(int index, TapUpDetails details)? onRowSecondaryTap,
-  }) {
-    return SingleChildScrollView(
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: DataTable(
-          showCheckboxColumn: false,
-          columnSpacing: 2,
-          horizontalMargin: 0,
-          headingRowHeight: 25,
-          dataRowMaxHeight: 38.0,
-          dataRowMinHeight: 30.0,
-
-          columns: columns.map((c) => DataColumn(label: c)).toList(),
-          rows: List.generate(rowValues.length, (rowIndex) {
-            final selected = selectedIndex == rowIndex;
-            return DataRow(
-              selected: selected,
-              onSelectChanged: (v) {
-                if (onRowSelect != null) {
-                  onRowSelect(selected ? null : rowIndex);
-                }
-              },
-              cells: rowValues[rowIndex].map((widget) => DataCell(
-                GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onLongPress: onRowLongPress != null
-                      ? () => onRowLongPress(rowIndex)
-                      : null,
-                  onSecondaryTapUp: onRowSecondaryTap != null
-                      ? (details) => onRowSecondaryTap(rowIndex, details)
-                      : null,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(vertical: 2, horizontal: 1),
-                    child: widget,
-                  ),
-                ),
-              )).toList(),
-            );
-          }),
-        ),
-      ),
-    );
-  }
-
-
-class MarqueeWidget extends StatefulWidget {
-  final Widget child;
-  const MarqueeWidget({super.key, required this.child});
-
-  @override
-  State<MarqueeWidget> createState() => _MarqueeWidgetState();
-}
-
-class _MarqueeWidgetState extends State<MarqueeWidget> {
-  late ScrollController _scrollController;
-
-  @override
-  void initState() {
-    super.initState();
-    _scrollController = ScrollController();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _startScrolling());
-  }
-
-  @override
-  void dispose() {
-    _scrollController.dispose();
-    super.dispose();
-  }
-
-  void _startScrolling() async {
-    while (mounted && _scrollController.hasClients) {
-      await Future.delayed(const Duration(seconds: 2));
-      if (mounted && _scrollController.hasClients && _scrollController.position.maxScrollExtent > 0) {
-        await _scrollController.animateTo(
-          _scrollController.position.maxScrollExtent,
-          duration: const Duration(seconds: 3),
-          curve: Curves.linear,
-        );
-        await Future.delayed(const Duration(seconds: 1));
-        if (mounted && _scrollController.hasClients) {
-          await _scrollController.animateTo(
-            0.0,
-            duration: const Duration(milliseconds: 500),
-            curve: Curves.easeOut,
-          );
-        }
-      }
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      controller: _scrollController,
-      physics: const NeverScrollableScrollPhysics(),
-      child: widget.child,
-    );
-  }
-}
 

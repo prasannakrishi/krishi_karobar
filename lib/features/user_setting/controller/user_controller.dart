@@ -5,6 +5,7 @@ import '../../../models/models.dart';
 import '../../../services/services.dart';
 import '../../../utils/exceptions/app_exceptions.dart';
 import 'package:krishi_karobar/features/controllers.dart';
+import 'package:krishi_karobar/offline/offline_storage.dart';
 
 class UserController extends GetxController {
   static UserController get instance => Get.find<UserController>();
@@ -319,11 +320,15 @@ class UserController extends GetxController {
         createdBy: LoginController.loginUser.id,
       );
 
-      await firebaseService.saveRecord(
-        'users',
-        id,
-        user.toMap(),
+      await OfflineStorage.saveLocal(
+        entityType: 'users',
+        recordId: id,
+        data: user.toMap(),
+        isNew: true,
       );
+
+      cache.users[id] = user;
+      cache.users.refresh();
 
       await AuditService.instance.log(
         action: 'user_created',
@@ -409,6 +414,9 @@ class UserController extends GetxController {
       final now = DateTime.now().toUtc();
 
       final updatedData = {
+        'id': user.id,
+        'uId': user.uId,
+        'nId': user.nId,
         'fullname': name,
         'phone': phone,
         'email': email.isEmpty ? null : email,
@@ -419,15 +427,23 @@ class UserController extends GetxController {
         'roles': newRoles,
         'userType': newUserType,
         'status': newStatus,
+        'createdAt': user.createdAt.toIso8601String(),
+        'createdBy': user.createdBy,
         'updatedAt': now.toIso8601String(),
         'updatedBy': LoginController.loginUser.id,
       };
 
-      await firebaseService.updateRecord(
-        'users',
-        user.id,
-        updatedData,
+      final mergedUser = UserModel.fromMap({...user.toMap(), ...updatedData});
+
+      await OfflineStorage.saveLocal(
+        entityType: 'users',
+        recordId: user.id,
+        data: mergedUser.toMap(),
+        isNew: false,
       );
+
+      cache.users[user.id] = mergedUser;
+      cache.users.refresh();
 
       if (identityChanged) {
         await AuditService.instance.log(
@@ -491,8 +507,15 @@ class UserController extends GetxController {
 
     try {
       for (final id in ids) {
-        await firebaseService.deleteRecord('users', id);
+        await OfflineStorage.saveLocal(
+          entityType: 'users',
+          recordId: id,
+          data: {'status': 'inactive', 'isDeleted': true},
+          isNew: false,
+        );
+        cache.users.remove(id);
       }
+      cache.users.refresh();
 
       await Future<void>.delayed(const Duration(milliseconds: 300));
       loadUsers();

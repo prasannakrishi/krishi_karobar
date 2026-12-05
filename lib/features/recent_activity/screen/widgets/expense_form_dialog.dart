@@ -4,6 +4,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../../../models/models.dart';
 import '../../../../services/services.dart';
+import 'package:krishi_karobar/offline/offline_storage.dart';
 import 'package:krishi_karobar/utils/exceptions/app_exceptions.dart';
 import 'package:krishi_karobar/utils/theme/widget_themes/custom_decoration.dart';
 import 'package:krishi_karobar/utils/helper/nepali_date_time.dart';
@@ -84,6 +85,18 @@ class _ExpenseFormDialogState extends State<ExpenseFormDialog> {
     descriptionController = TextEditingController(text: exp?.description ?? '');
     referenceController = TextEditingController(text: exp?.referenceNo ?? '');
     selectedVehicleId = exp?.vehicleId;
+
+    if (exp == null && selectedVehicleId == null) {
+      final cache = DataCacheService.instance;
+      final currentUser = LoginController.loginUser;
+      final assignedVehicles = currentUser.hasAllVehicleAccess
+          ? cache.vehicles.values.toList()
+          : cache.vehicles.values.where((v) => v.ownerId == currentUser.id || currentUser.assignedVehicleIds.contains(v.id)).toList();
+      if (assignedVehicles.length == 1) {
+        selectedVehicleId = assignedVehicles.first.id;
+      }
+    }
+
     selectedActivityId = exp?.activityId;
     paymentMethod = exp?.paymentMethod ?? 'cash';
     selectedCreatedAt = exp?.createdAt ?? DateTime.now();
@@ -154,7 +167,6 @@ class _ExpenseFormDialogState extends State<ExpenseFormDialog> {
     final dueAmount = amount - paidAmount;
     final status = dueAmount <= 0 ? 'paid' : 'due';
 
-    final firebaseService = FirebaseService();
     final sequenceService = Get.find<SequenceService>();
     final user = LoginController.loginUser;
 
@@ -169,14 +181,6 @@ class _ExpenseFormDialogState extends State<ExpenseFormDialog> {
       final currentTime = DateTime.now();
       final id = widget.expense?.id ?? const Uuid().v4();
       final uId = widget.expense?.uId ?? await sequenceService.generateSequence('E');
-
-      // Capture GPS location at creation time for expense
-      ActivityLocationModel? expenseLoc;
-      try {
-        expenseLoc = await LocationService.instance.captureCurrentLocation();
-      } catch (e) {
-        debugPrint('Expense location capture notice: $e');
-      }
 
       final expense = ExpenseModel(
         id: id,
@@ -200,19 +204,22 @@ class _ExpenseFormDialogState extends State<ExpenseFormDialog> {
         updatedBy: user.id,
       );
 
-      await firebaseService.saveRecord('expenses', id, expense.toMap());
+      // 1. FIRST: Save Expense to Local Database (Sembast). A failure aborts:
+      // the outer catch shows the error, and the cache, the dialog and the
+      // success message are untouched.
+      OfflineStorage.requireAvailable();
+      await OfflineStorage.instance.localRecords.saveRecord(
+        OfflineStorage.currentScope(vehicleId: selectedVehicleId ?? ''),
+        entityType: 'expenses',
+        recordId: id,
+        data: expense.toMap(),
+        isNew: widget.expense == null,
+        baseUpdatedAt: widget.expense?.updatedAt.toUtc().toIso8601String(),
+      );
 
-      if (expenseLoc != null) {
-        await firebaseService.updateRecord(
-          'expense_locations',
-          id,
-          {
-            'id': id,
-            'location': expenseLoc.toMap(),
-            'updatedAt': currentTime.toUtc().toIso8601String(),
-          },
-        );
-      }
+      // 2. SECOND: Update In-Memory Cache for instant UI availability
+      DataCacheService.instance.expenses[id] = expense;
+      DataCacheService.instance.expenses.refresh();
 
       Get.back();
       Get.snackbar(

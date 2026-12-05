@@ -4,6 +4,7 @@ import 'package:uuid/uuid.dart';
 
 import 'package:krishi_karobar/features/authentication/controllers/login_controllers.dart';
 import 'package:krishi_karobar/models/models.dart';
+import 'package:krishi_karobar/offline/offline_storage.dart';
 import 'package:krishi_karobar/services/services.dart';
 import 'package:krishi_karobar/utils/exceptions/app_exceptions.dart';
 
@@ -168,11 +169,16 @@ class CustomerController extends GetxController {
           'updatedBy': user.id,
         };
 
-        await firebaseService.updateRecord(
-          'customers',
-          editingCustomer!.id,
-          updatedData,
+        await OfflineStorage.saveLocalOrThrow(
+          entityType: 'customers',
+          recordId: editingCustomer!.id,
+          data: updatedData,
+          isNew: false,
         );
+
+        final mergedCustomer = CustomerModel.fromMap({...editingCustomer!.toMap(), ...updatedData});
+        cache.customers[editingCustomer!.id] = mergedCustomer;
+        cache.customers.refresh();
 
         Get.back();
         Get.snackbar('Success', 'Customer updated successfully.');
@@ -194,7 +200,15 @@ class CustomerController extends GetxController {
           updatedBy: user.id,
         );
 
-        await firebaseService.saveRecord('customers', id, customer.toMap());
+        await OfflineStorage.saveLocalOrThrow(
+          entityType: 'customers',
+          recordId: id,
+          data: customer.toMap(),
+          isNew: true,
+        );
+
+        cache.customers[id] = customer;
+        cache.customers.refresh();
 
         Get.back();
         Get.snackbar('Success', 'Customer added successfully.');
@@ -243,8 +257,15 @@ class CustomerController extends GetxController {
       Authz.requirePermission(Permissions.customerDelete);
 
       for (final id in selectedCustomerIds.toList()) {
-        await firebaseService.deleteRecord('customers', id);
+        await OfflineStorage.saveLocalOrThrow(
+          entityType: 'customers',
+          recordId: id,
+          data: {'status': 'inactive', 'isDeleted': true},
+          isNew: false,
+        );
+        cache.customers.remove(id);
       }
+      cache.customers.refresh();
 
       clearSelection();
       Get.snackbar(

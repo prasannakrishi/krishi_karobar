@@ -4,6 +4,8 @@ import 'package:uuid/uuid.dart';
 
 import '../../../../models/models.dart';
 import '../../../../services/services.dart';
+import '../../../../offline/offline_storage.dart';
+import '../../../../offline/data/local_record_repository.dart';
 import '../../../../common/widgets/customer_search_field.dart';
 import '../../../../common/widgets/description_autocomplete.dart';
 import 'package:krishi_karobar/utils/exceptions/app_exceptions.dart';
@@ -11,6 +13,7 @@ import 'package:krishi_karobar/utils/theme/widget_themes/custom_decoration.dart'
 import 'package:krishi_karobar/utils/validators/validation.dart';
 import 'package:krishi_karobar/utils/helper/nepali_date_time.dart';
 import '../../../authentication/controllers/login_controllers.dart';
+import '../../controllers/activity_controller.dart';
 
 class ActivityFormDialog extends StatefulWidget {
   const ActivityFormDialog({super.key});
@@ -206,6 +209,26 @@ class _ActivityFormDialogState extends State<ActivityFormDialog> {
     );
 
     await firebaseService.saveRecord('customers', customer.id, customer.toMap());
+
+    // A failed local save aborts: the customer is neither cached nor linked
+    // to the activity, and _submit shows the error.
+    try {
+      OfflineStorage.requireAvailable();
+      await OfflineStorage.instance.localRecords.saveRecord(
+        OfflineStorage.currentScope(vehicleId: selectedVehicleId ?? ''),
+        entityType: 'customers',
+        recordId: customer.id,
+        data: customer.toMap(),
+        isNew: true,
+      );
+    } catch (e) {
+      debugPrint('ActivityFormDialog local customer save failed: $e');
+      throw OfflineStorage.asSaveFailure(e);
+    }
+
+    cache.customers[customer.id] = customer;
+    cache.customers.refresh();
+
     selectedCustomer = customer;
     return customer;
   }
@@ -240,7 +263,6 @@ class _ActivityFormDialogState extends State<ActivityFormDialog> {
     final dueAmount = amount - paidAmount - discount;
     final status = (paidAmount + discount) >= amount ? 'paid' : ((paidAmount + discount) > 0 ? 'partial' : 'due');
 
-    final firebaseService = FirebaseService();
     final sequenceService = Get.find<SequenceService>();
     final user = LoginController.loginUser;
 
@@ -294,10 +316,13 @@ class _ActivityFormDialogState extends State<ActivityFormDialog> {
         'activities/$id': activity.toMap(),
       };
 
+      String? paymentId;
+      PaymentModel? payment;
+
       if (paidAmount > 0 || discount > 0) {
-        final paymentId = const Uuid().v4();
+        paymentId = const Uuid().v4();
         final paymentUid = await SequenceService.instance.generateSequence('P');
-        final payment = PaymentModel(
+        payment = PaymentModel(
           id: paymentId,
           uId: paymentUid,
           customerId: customer.id,
@@ -321,7 +346,40 @@ class _ActivityFormDialogState extends State<ActivityFormDialog> {
         updates['payments/$paymentId'] = payment.toMap();
       }
 
-      await firebaseService.updateRecords(updates);
+      // 1. FIRST: Save Activity (and Payment if created) to the local Sembast
+      // database in ONE transaction. A failure aborts: the outer catch shows
+      // the error, and nothing is cached, saved or closed.
+      OfflineStorage.requireAvailable();
+      await OfflineStorage.instance.localRecords.saveNewRecords(
+        OfflineStorage.currentScope(vehicleId: selectedVehicleId ?? ''),
+        [
+          NewLocalRecord(
+            entityType: 'activities',
+            recordId: id,
+            data: activity.toMap(),
+          ),
+          if (paymentId != null && payment != null)
+            NewLocalRecord(
+              entityType: 'payments',
+              recordId: paymentId,
+              data: payment.toMap(),
+            ),
+        ],
+      );
+
+      // 2. SECOND: Update In-Memory Cache for instant UI refresh
+      DataCacheService.instance.activities[id] = activity;
+      DataCacheService.instance.activities.refresh();
+
+      if (paymentId != null && payment != null) {
+        DataCacheService.instance.payments[paymentId] = payment;
+        DataCacheService.instance.payments.refresh();
+      }
+
+      if (Get.isRegistered<ActivityController>()) {
+        Get.find<ActivityController>().applyLocalFilters();
+      }
+
       if (startLoc != null) {
         await LocationService.instance.saveStartLocation(id, startLoc);
       }

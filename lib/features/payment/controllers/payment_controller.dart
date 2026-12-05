@@ -3,8 +3,14 @@ import 'package:get/get.dart';
 import 'package:uuid/uuid.dart';
 import '../../../models/models.dart';
 import '../../../services/services.dart';
+import 'package:krishi_karobar/offline/offline_storage.dart';
+import 'package:krishi_karobar/offline/data/local_record_repository.dart';
+import 'package:krishi_karobar/offline/offline_constants.dart';
+import 'package:krishi_karobar/offline/offline_exceptions.dart';
 import '../../../utils/exceptions/app_exceptions.dart';
+import '../../../utils/helper/network_manager.dart';
 import '../../authentication/controllers/login_controllers.dart';
+import '../../recent_activity/controllers/activity_controller.dart';
 
 class PaymentController extends GetxController {
   static PaymentController get instance => Get.find();
@@ -21,6 +27,15 @@ class PaymentController extends GetxController {
   final descriptionController = TextEditingController();
 
   final customerActivities = <ActivityModel>[].obs;
+
+  /// Raw server copies of the activities loaded by the dues query, by id.
+  /// The base of an older activity that is not stored locally yet.
+  final Map<String, Map<String, Object?>> _serverActivityBase = {};
+
+  /// Id and number of the payment being attempted; kept across a failed save
+  /// so a retry reuses them and is never a second payment.
+  String? _attemptPaymentId;
+  String? _attemptPaymentUid;
   final selectedCustomer = Rxn<CustomerModel>();
 
   final isLoadingActivities = false.obs;
@@ -54,6 +69,8 @@ class PaymentController extends GetxController {
   Future<void> selectCustomer(String customerId) async {
     selectedCustomerId.value = customerId;
     selectedCustomer.value = cache.customers[customerId];
+    _attemptPaymentId = null;
+    _attemptPaymentUid = null;
 
     paymentAmountController.clear();
     discountController.clear();
@@ -65,50 +82,102 @@ class PaymentController extends GetxController {
 
   Future<void> _loadCustomerDues(String customerId) async {
     isLoadingActivities.value = true;
+    _serverActivityBase.clear();
 
     try {
-      final query = firebaseService.getQuery(
-        'activities',
-        orderByChild: 'customerId',
-        equalTo: customerId,
-      );
-
-      final snapshot = await query.get();
       final activities = <ActivityModel>[];
 
-      if (snapshot.exists && snapshot.value is Map) {
-        final data = Map<Object?, Object?>.from(snapshot.value as Map);
-
-        for (final entry in data.entries) {
-          if (entry.value is! Map) {
-            continue;
+      // 1. Load locally from Sembast and memory cache first (offline-first support)
+      if (OfflineStorage.isAvailable) {
+        final info = await OfflineStorage.instance.workspaces.current();
+        if (info != null) {
+          final localRecords = await OfflineStorage.instance.localRecords.listRecords(
+            info.scope,
+            entityType: 'activities',
+          );
+          for (final record in localRecords) {
+            if (record.isDeleted) continue;
+            try {
+              final activity = ActivityModel.fromMap(record.data);
+              if (activity.customerId == customerId) {
+                final paid = activity.paidAmount;
+                final due = activity.amount - paid;
+                if (due > 0) {
+                  activity.paidAmount = paid;
+                  activity.dueAmount = due;
+                  activities.add(activity);
+                  _serverActivityBase[activity.id] = record.data;
+                }
+              }
+            } catch (_) {}
           }
+        }
+      }
 
-          final activityData = Map<String, dynamic>.from(entry.value as Map);
-
-          activityData['id'] ??= entry.key?.toString();
-
-          final activity = ActivityModel.fromMap(activityData);
+      for (final activity in cache.activities.values) {
+        if (activity.customerId == customerId) {
           final paid = activity.paidAmount;
           final due = activity.amount - paid;
-
-          if (due <= 0) {
-            continue;
+          if (due > 0 && !activities.any((a) => a.id == activity.id)) {
+            activity.paidAmount = paid;
+            activity.dueAmount = due;
+            activities.add(activity);
+            _serverActivityBase[activity.id] = activity.toMap();
           }
+        }
+      }
 
-          activity.paidAmount = paid;
-          activity.dueAmount = due;
+      // 2. If online, fetch from Firebase to merge any newer server dues
+      if (Get.isRegistered<NetworkManager>() && await NetworkManager.instance.isConnected()) {
+        try {
+          final query = firebaseService.getQuery(
+            'activities',
+            orderByChild: 'customerId',
+            equalTo: customerId,
+          );
 
-          activities.add(activity);
+          final snapshot = await query.get();
+
+          if (snapshot.exists && snapshot.value is Map) {
+            final data = Map<Object?, Object?>.from(snapshot.value as Map);
+
+            for (final entry in data.entries) {
+              if (entry.value is! Map) {
+                continue;
+              }
+
+              final activityData = Map<String, dynamic>.from(entry.value as Map);
+              activityData['id'] ??= entry.key?.toString();
+
+              final activity = ActivityModel.fromMap(activityData);
+              final paid = activity.paidAmount;
+              final due = activity.amount - paid;
+
+              if (due <= 0) {
+                continue;
+              }
+
+              activity.paidAmount = paid;
+              activity.dueAmount = due;
+
+              if (!activities.any((a) => a.id == activity.id)) {
+                activities.add(activity);
+              }
+              _serverActivityBase[activity.id] =
+                  Map<String, Object?>.from(activityData);
+            }
+          }
+        } catch (netError) {
+          debugPrint('PaymentController: Network dues fetch notice (using local cache): $netError');
         }
       }
 
       activities.sort((a, b) => a.createdAt.compareTo(b.createdAt));
-
       customerActivities.assignAll(activities);
     } catch (error) {
       debugPrint('PaymentController: Failed to load dues: $error');
       customerActivities.clear();
+      _serverActivityBase.clear();
       _showError(AppException.messageOf(error));
     } finally {
       isLoadingActivities.value = false;
@@ -265,9 +334,37 @@ class PaymentController extends GetxController {
     isSaving.value = true;
 
     try {
+      // The payment lives only in the local database until it syncs, so every
+      // way the local save can fail is checked BEFORE a payment number is
+      // generated or anything is written.
+      final unavailable = OfflineStorage.unavailableReason;
+      if (unavailable != null) {
+        _showError('Payment was not saved. $unavailable');
+        return null;
+      }
+      final scope = OfflineStorage.currentScope();
+      await OfflineStorage.instance.requireWritable(
+        const [SyncEntity.payment, SyncEntity.activity],
+      );
+
+      // Only activities returned by this customer's dues query can be paid;
+      // they need not be in the latest-50 cache.
+      for (final allocation in allocations) {
+        final loaded = customerActivities.any(
+          (item) => item.id == allocation.activityId,
+        );
+        if (!loaded || _serverActivityBase[allocation.activityId] == null) {
+          _showError('An activity in this payment no longer exists.');
+          return null;
+        }
+      }
+
       final now = DateTime.now();
-      final paymentId = const Uuid().v4();
-      final paymentUid = await sequenceService.generateSequence('P');
+      // One id and number per attempt: a retry after a failed save reuses
+      // them, so the same money can never be collected under a new id.
+      final paymentId = _attemptPaymentId ??= const Uuid().v4();
+      final paymentUid =
+          _attemptPaymentUid ??= await sequenceService.generateSequence('P');
 
       final payment = PaymentModel(
         id: paymentId,
@@ -286,46 +383,35 @@ class PaymentController extends GetxController {
         createdAt: now,
       );
 
-      final updates = <String, dynamic>{'payments/$paymentId': payment.toMap()};
+      // Payment + every activity balance change in ONE local transaction.
+      // A failure rolls all of it back and propagates to the catch below:
+      // no success message and no cache update for an unsaved payment.
+      await OfflineStorage.instance.localRecords.savePaymentWithSettlements(
+        scope,
+        paymentId: paymentId,
+        payment: payment.toMap(),
+        settlements: [
+          for (final allocation in allocations)
+            ActivitySettlement(
+              activityId: allocation.activityId,
+              serverBase: _serverActivityBase[allocation.activityId],
+              buildPatch: (base) => _settlementPatch(base, allocation, now),
+            ),
+        ],
+      );
 
-      for (final allocation in allocations) {
-        final activityIndex = customerActivities.indexWhere(
-          (item) => item.id == allocation.activityId,
-        );
+      _attemptPaymentId = null;
+      _attemptPaymentUid = null;
 
-        if (activityIndex == -1) {
-          _showError('An activity in this payment no longer exists.');
-          return null;
-        }
-
-        final activity = customerActivities[activityIndex];
-        final oldPaid = activity.paidAmount;
-        final activityAmount = activity.amount;
-        final paidAmount = allocation.paidAmount;
-        final discountAmount = allocation.discount;
-        final newPaid = oldPaid + paidAmount + discountAmount;
-
-        if (newPaid > activityAmount) {
-          _showError('Payment exceeds activity amount.');
-          return null;
-        }
-
-        final newDue = activityAmount - newPaid;
-        final status = _paymentStatus(newPaid, activityAmount);
-        final activityPath = 'activities/${activity.id}';
-
-        updates['$activityPath/paidAmount'] = newPaid;
-        updates['$activityPath/discountAmount'] = discountAmount;
-        updates['$activityPath/dueAmount'] = newDue;
-        updates['$activityPath/status'] = status;
-        updates['$activityPath/paidAt'] = now.toUtc().toIso8601String();
-        updates['$activityPath/receivedBy'] = LoginController.loginUser.id;
-        updates['$activityPath/updatedAt'] = now.toUtc().toIso8601String();
-      }
-
-      await firebaseService.updateRecords(updates);
+      cache.payments[paymentId] = payment;
+      cache.payments.refresh();
 
       _refreshLocalActivities(allocations, now);
+      cache.activities.refresh();
+
+      if (Get.isRegistered<ActivityController>()) {
+        Get.find<ActivityController>().applyLocalFilters();
+      }
 
       Get.snackbar(
         'Payment Saved',
@@ -385,6 +471,41 @@ class PaymentController extends GetxController {
     cache.activities.refresh();
 
     customerActivities.removeWhere((activity) => _activityDue(activity) <= 0);
+  }
+
+  /// Balance change of one activity, computed against its authoritative base
+  /// (the local record, or the server copy) inside the repository
+  /// transaction. Throws to refuse an overpayment, which rolls the whole
+  /// payment back.
+  Map<String, Object?> _settlementPatch(
+    Map<String, Object?> base,
+    PaymentAllocationModel allocation,
+    DateTime now,
+  ) {
+    final activityAmount = _intOf(base['amount']);
+    final newPaid =
+        _intOf(base['paidAmount']) + allocation.paidAmount + allocation.discount;
+
+    if (newPaid > activityAmount) {
+      throw const OfflineDataException.invalid(
+        message: 'Payment exceeds activity amount.',
+      );
+    }
+
+    return {
+      'paidAmount': newPaid,
+      'discountAmount': _intOf(base['discountAmount']) + allocation.discount,
+      'dueAmount': activityAmount - newPaid,
+      'status': _paymentStatus(newPaid, activityAmount),
+      'paidAt': now.toUtc().toIso8601String(),
+      'receivedBy': LoginController.loginUser.id,
+      'updatedAt': now.toUtc().toIso8601String(),
+    };
+  }
+
+  int _intOf(Object? value) {
+    if (value is num) return value.toInt();
+    return int.tryParse(value?.toString() ?? '') ?? 0;
   }
 
   int _activityDue(ActivityModel activity) {

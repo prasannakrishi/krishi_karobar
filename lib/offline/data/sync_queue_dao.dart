@@ -14,6 +14,11 @@ class SyncQueueDao {
 
   DatabaseClient _c(DatabaseClient? client) => client ?? _db;
 
+  /// Emits whenever the queue store changes (and once on subscription).
+  /// Read-only: listeners only re-read; nothing here writes.
+  Stream<void> changes() =>
+      _store.query().onSnapshots(_db).map<void>((_) {});
+
   Future<SyncQueueEntry?> get(
     String workspaceId,
     String entityType,
@@ -21,7 +26,7 @@ class SyncQueueDao {
     DatabaseClient? client,
   }) async {
     final value = await _store
-        .record(LocalRecord.keyOf(entityType, recordId))
+        .record(LocalRecord.keyOf(workspaceId, entityType, recordId))
         .get(_c(client));
 
     if (value == null) return null;
@@ -49,17 +54,26 @@ class SyncQueueDao {
     return snapshots.map((s) => SyncQueueEntry.fromMap(s.value)).toList();
   }
 
-  /// Pending entries whose retry time has arrived, oldest first.
+  /// Pending/blocked/failed entries whose retry time has arrived (or all if ignoreBackoff).
   Future<List<SyncQueueEntry>> nextRunnable(
     String workspaceId,
     DateTime now, {
+    bool ignoreBackoff = false,
     DatabaseClient? client,
   }) async {
     final pending = await list(
       workspaceId,
-      statuses: const [QueueStatus.pending],
+      statuses: const [
+        QueueStatus.pending,
+        QueueStatus.blocked,
+        QueueStatus.failed,
+      ],
       client: client,
     );
+
+    if (ignoreBackoff) {
+      return pending;
+    }
 
     return pending
         .where((e) => e.nextAttemptAt == null || !e.nextAttemptAt!.isAfter(now))
@@ -128,6 +142,48 @@ class SyncQueueDao {
 
     final updated = existing.copyWith(
       status: QueueStatus.pending,
+      clearNextAttemptAt: true,
+    );
+    await _put(updated, client);
+    return updated;
+  }
+
+  /// Called inside the same transaction as a tombstone write. The entry's
+  /// operation becomes `delete`; an in-flight (`syncing`) or conflicted
+  /// entry keeps its status so it is not run twice or silently reopened.
+  Future<SyncQueueEntry> upsertForDelete({
+    required String workspaceId,
+    required String entityType,
+    required String recordId,
+    DatabaseClient? client,
+  }) async {
+    final existing = await get(
+      workspaceId,
+      entityType,
+      recordId,
+      client: client,
+    );
+
+    if (existing == null) {
+      final entry = SyncQueueEntry(
+        workspaceId: workspaceId,
+        entityType: entityType,
+        recordId: recordId,
+        operation: SyncOperation.delete,
+        status: QueueStatus.pending,
+        attemptCount: 0,
+        createdAt: DateTime.now().toUtc(),
+      );
+      await _put(entry, client);
+      return entry;
+    }
+
+    final keepStatus = existing.status == QueueStatus.syncing ||
+        existing.status == QueueStatus.conflict;
+
+    final updated = existing.copyWith(
+      operation: SyncOperation.delete,
+      status: keepStatus ? existing.status : QueueStatus.pending,
       clearNextAttemptAt: true,
     );
     await _put(updated, client);
