@@ -6,7 +6,6 @@ import '../../../../models/models.dart';
 import '../../../../utils/constants/enums.dart';
 import '../../../authentication/controllers/login_controllers.dart';
 import '../../controllers/monitor_controller.dart';
-import '../../controllers/timer_controller.dart';
 
 class ActivityForm extends StatelessWidget {
   const ActivityForm({super.key, required this.controller});
@@ -203,7 +202,7 @@ class _DescriptionAutocompleteState extends State<_DescriptionAutocomplete> {
         final query = textEditingValue.text.trim().toLowerCase();
 
         if (query.isEmpty) {
-          return suggestions;
+          return const Iterable<String>.empty();
         }
 
         return suggestions.where(
