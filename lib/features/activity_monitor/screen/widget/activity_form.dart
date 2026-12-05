@@ -3,7 +3,10 @@ import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 
 import '../../../../models/models.dart';
+import '../../../../utils/constants/enums.dart';
+import '../../../authentication/controllers/login_controllers.dart';
 import '../../controllers/monitor_controller.dart';
+import '../../controllers/timer_controller.dart';
 
 class ActivityForm extends StatelessWidget {
   const ActivityForm({super.key, required this.controller});
@@ -110,33 +113,46 @@ class ActivityForm extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 8),
           child: Obx(() {
-            final activity = controller.liveActivity;
-            if (activity == null) return const SizedBox.shrink();
+            final activity = controller.liveActivity ?? (controller.currentActivityId.value.isNotEmpty ? controller.cache.activities[controller.currentActivityId.value] : null);
+            final isStopped = controller.timerController.state.value == TimerState.stopped ||
+                (activity != null && activity.status == ActivityStatus.completed);
 
-            final isPaused = activity.status == ActivityStatus.paused;
+            if (activity == null && !isStopped) return const SizedBox.shrink();
+
+            final isPaused = activity?.status == ActivityStatus.paused;
+
+            final Color bannerColor = isStopped
+                ? Colors.red
+                : (isPaused ? Colors.orange : Colors.green);
+            final IconData bannerIcon = isStopped
+                ? Icons.stop_circle
+                : (isPaused ? Icons.pause_circle : Icons.play_circle);
+            final String bannerText = isStopped
+                ? 'STOPPED'
+                : (isPaused ? 'PAUSED' : 'RUNNING');
 
             return Padding(
               padding: const EdgeInsets.only(top: 10),
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                 decoration: BoxDecoration(
-                  color: (isPaused ? Colors.orange : Colors.green).withValues(alpha: 0.12),
+                  color: bannerColor.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(10),
                   border: Border.all(
-                    color: isPaused ? Colors.orange : Colors.green,
+                    color: bannerColor,
                   ),
                 ),
                 child: Row(
                   children: [
                     Icon(
-                      isPaused ? Icons.pause_circle : Icons.play_circle,
-                      color: isPaused ? Colors.orange : Colors.green,
+                      bannerIcon,
+                      color: bannerColor,
                     ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        '${isPaused ? 'PAUSED' : 'RUNNING'} · Started by '
-                            '${controller.startedByName(activity)}',
+                        '$bannerText · Started by '
+                            '${activity != null ? controller.startedByName(activity) : LoginController.loginUser.fullname}',
                         style: const TextStyle(fontWeight: FontWeight.w600),
                       ),
                     ),
