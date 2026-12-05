@@ -11,6 +11,7 @@ import '../offline/core/workspace_access_user.dart';
 import '../offline/core/workspace_scope.dart';
 import '../utils/constants/environment_config.dart';
 import '../utils/exceptions/app_exceptions.dart';
+import '../utils/helper/nepali_date_time.dart';
 import 'authorization_service.dart';
 import 'firebase_service.dart';
 
@@ -120,7 +121,6 @@ class DataCacheService extends GetxController {
         path: 'activities',
         cache: activities,
         fromMap: ActivityModel.fromMap,
-        limitToLast: 50,
       );
       _setupCache<PaymentModel>(
         user: user,
@@ -133,7 +133,6 @@ class DataCacheService extends GetxController {
         path: 'expenses',
         cache: expenses,
         fromMap: ExpenseModel.fromMap,
-        limitToLast: 100,
       );
       _setupCache<ExpenseCategoryModel>(
         user: user,
@@ -610,11 +609,17 @@ class DataCacheService extends GetxController {
     }
 
     if (record is ActivityModel) {
-      return Authz.canViewActivity(
+      if (!Authz.canViewActivity(
         record,
         vehicles[record.vehicleId],
         actor: user,
-      );
+      )) {
+        return false;
+      }
+      final isToday = isTodayDateTime(record.createdAt) || isTodayDateTime(record.startTime);
+      final hasDue = (record.amount - record.paidAmount) > 0;
+      final isLive = record.isLive;
+      return isToday || hasDue || isLive;
     }
 
     if (record is UserModel) {

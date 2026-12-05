@@ -99,6 +99,23 @@ class MonitorController extends GetxController {
   ActivityModel? get liveActivity => _liveActivity.value;
   final _liveActivity = Rxn<ActivityModel>();
 
+  bool isActivityStaleLive(ActivityModel activity) {
+    if (!activity.isLive) return false;
+    final currentUserId = LoginController.loginUser.id;
+    if (currentUserId.isNotEmpty &&
+        activity.createdBy != currentUserId &&
+        activity.startedByUserId != currentUserId) {
+      final now = DateTime.now().toUtc();
+      final lastActive = activity.updatedAt.isAfter(activity.createdAt)
+          ? activity.updatedAt
+          : (activity.startTime.isAfter(activity.createdAt) ? activity.startTime : activity.createdAt);
+      if (now.difference(lastActive.toUtc()) > const Duration(minutes: 2)) {
+        return true; // Stale remote activity (> 2 minutes without update/heartbeat)
+      }
+    }
+    return false;
+  }
+
   void _updateLiveActivity() {
     final vehicle = selectedVehicle.value;
     if (vehicle == null) {
@@ -110,6 +127,7 @@ class MonitorController extends GetxController {
         .where((a) =>
             a.vehicleId == vehicle.id &&
             a.isLive &&
+            !isActivityStaleLive(a) &&
             !_finalizingActivityIds.contains(a.id))
         .toList();
 
@@ -228,6 +246,7 @@ class MonitorController extends GetxController {
         .where((a) =>
             a.vehicleId == vehicle.id &&
             a.isLive &&
+            !isActivityStaleLive(a) &&
             !_finalizingActivityIds.contains(a.id))
         .toList();
     final live = matches.isEmpty ? null : matches.first;
@@ -524,7 +543,7 @@ class MonitorController extends GetxController {
     vehicleCollapsed.value = true;
 
     final liveMatches = cache.activities.values
-        .where((a) => a.vehicleId == resolvedVehicle.id && a.isLive)
+        .where((a) => a.vehicleId == resolvedVehicle.id && a.isLive && !isActivityStaleLive(a))
         .toList();
     final live = liveMatches.isEmpty ? null : liveMatches.first;
 
