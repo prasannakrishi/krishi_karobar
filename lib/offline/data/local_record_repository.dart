@@ -127,7 +127,6 @@ class LocalRecordRepository {
 
     final saved = await _db.transaction((txn) async {
       await _requireWorkspace(txn, scope, writeType: type);
-      await _requireKeyFree(txn, scope, type, recordId);
 
       final existing = await _records.get(
         scope.workspaceId,
@@ -193,7 +192,6 @@ class LocalRecordRepository {
 
     final saved = await _db.transaction((txn) async {
       await _requireWorkspace(txn, scope, writeType: type);
-      await _requireKeyFree(txn, scope, type, recordId);
 
       final existing = await _records.get(
         scope.workspaceId,
@@ -305,7 +303,6 @@ class LocalRecordRepository {
     final saved = await _db.transaction((txn) async {
       await _requireWorkspace(txn, scope, writeType: SyncEntity.payment);
       await _requireWorkspace(txn, scope, writeType: SyncEntity.activity);
-      await _requireKeyFree(txn, scope, SyncEntity.payment, paymentId);
 
       final existingPayment = await _records.get(
         scope.workspaceId,
@@ -333,7 +330,6 @@ class LocalRecordRepository {
 
       for (final settlement in settlements) {
         final activityId = settlement.activityId;
-        await _requireKeyFree(txn, scope, SyncEntity.activity, activityId);
 
         final existing = await _records.get(
           scope.workspaceId,
@@ -429,7 +425,7 @@ class LocalRecordRepository {
       _requireText(record.entityType, 'entityType');
       _requireText(record.recordId, 'recordId');
       final type = SyncEntity.canonical(record.entityType);
-      if (!seen.add(LocalRecord.keyOf(type, record.recordId))) {
+      if (!seen.add('$type|${record.recordId}')) {
         throw OfflineDataException.invalid(
           message: 'The same record was given twice.',
           details: '$type/${record.recordId}',
@@ -443,7 +439,6 @@ class LocalRecordRepository {
 
       for (final (type, recordId, data) in prepared) {
         await _requireWorkspace(txn, scope, writeType: type);
-        await _requireKeyFree(txn, scope, type, recordId);
 
         final existing = await _records.get(
           scope.workspaceId,
@@ -531,29 +526,282 @@ class LocalRecordRepository {
     return deleted;
   }
 
-  /// Permanently removes a local record and its sync queue entry without
-  /// generating a delete tombstone or pushing a remote delete to Firebase.
-  Future<void> deleteLocalOnly(
+  /// Permanently removes a local record or cancels an unsynced update on a
+  /// synced base record without generating a remote delete tombstone.
+  Future<LocalDeleteOutcome> deleteLocalOnly(
     WorkspaceScope scope, {
     required String entityType,
     required String recordId,
   }) async {
     scope.validate();
     final canonical = SyncEntity.canonical(entityType);
+    if (canonical == SyncEntity.payment) {
+      throw const OfflineDataException.invalid(
+        message: 'Payment records cannot be deleted directly to preserve financial settlement history.',
+      );
+    }
     await _requireWorkspace(_db, scope);
 
-    await _db.transaction((txn) async {
+    return _db.transaction((txn) async {
+      final record = await _records.get(scope.workspaceId, canonical, recordId, client: txn);
+
+      if (record != null && !record.isNew) {
+        // Pending/Failed UPDATE on existing synced base record!
+        // Delete only the unsynced update queue operation and restore Sembast ops_records to base snapshot
+        await _queue.remove(scope.workspaceId, canonical, recordId, client: txn);
+        if (canonical == SyncEntity.activity) {
+          await _queue.remove(scope.workspaceId, SyncEntity.activityLocation, recordId, client: txn);
+        } else if (canonical == SyncEntity.expense) {
+          await _queue.remove(scope.workspaceId, SyncEntity.expenseLocation, recordId, client: txn);
+        }
+
+        final baseSnap = await _snapshots.get(scope.workspaceId, canonical, recordId, client: txn);
+        if (baseSnap != null) {
+          final restoredRecord = LocalRecord(
+            workspaceId: scope.workspaceId,
+            entityType: canonical,
+            recordId: recordId,
+            data: baseSnap,
+            isNew: false,
+            revision: 1,
+            createdAt: record.createdAt,
+            updatedAt: DateTime.now().toUtc(),
+          );
+          await _records.put(restoredRecord, client: txn);
+        } else {
+          await _records.delete(scope.workspaceId, canonical, recordId, client: txn);
+        }
+        return LocalDeleteOutcome.restoredBase;
+      }
+
+      // Pending/Failed CREATE: purge local record and queue entry completely
       await _records.delete(scope.workspaceId, canonical, recordId, client: txn);
       await _queue.remove(scope.workspaceId, canonical, recordId, client: txn);
+      await _snapshots.delete(scope.workspaceId, canonical, recordId, client: txn);
 
       if (canonical == SyncEntity.activity) {
         await _records.delete(scope.workspaceId, SyncEntity.activityLocation, recordId, client: txn);
         await _queue.remove(scope.workspaceId, SyncEntity.activityLocation, recordId, client: txn);
+        await _snapshots.delete(scope.workspaceId, SyncEntity.activityLocation, recordId, client: txn);
       } else if (canonical == SyncEntity.expense) {
         await _records.delete(scope.workspaceId, SyncEntity.expenseLocation, recordId, client: txn);
         await _queue.remove(scope.workspaceId, SyncEntity.expenseLocation, recordId, client: txn);
+        await _snapshots.delete(scope.workspaceId, SyncEntity.expenseLocation, recordId, client: txn);
+      }
+
+      return LocalDeleteOutcome.purged;
+    });
+  }
+
+  /// Deletes a record the way a user means it: afterwards it must not come
+  /// back from Firebase, a snapshot or a cache refresh.
+  ///
+  /// * Never sent to Firebase (a pending create with no sync attempt, or no
+  ///   local record at all): removed locally with its queue entry and
+  ///   location document; nothing is sent ([LocalDeleteOutcome.purged]).
+  /// * Possibly on Firebase (already synced, edited, or a create that was
+  ///   attempted and may have landed): a tombstone and a `delete` queue
+  ///   entry are written for it and for its location document, and the
+  ///   engine removes them remotely before cleaning up
+  ///   ([LocalDeleteOutcome.tombstoned]). Repeating the call is a no-op.
+  Future<LocalDeleteOutcome> requestDelete(
+    WorkspaceScope scope, {
+    required String entityType,
+    required String recordId,
+  }) async {
+    scope.validate();
+    _requireText(entityType, 'entityType');
+    _requireText(recordId, 'recordId');
+    final type = SyncEntity.canonical(entityType);
+    final locationType = _locationTypeOf(type);
+
+    final outcome = await _db.transaction((txn) async {
+      await _requireWorkspace(txn, scope, writeType: type);
+
+      final record = await _records.get(
+        scope.workspaceId,
+        type,
+        recordId,
+        client: txn,
+      );
+      final entry = await _queue.get(
+        scope.workspaceId,
+        type,
+        recordId,
+        client: txn,
+      );
+
+      // A record that already synced has no local copy, only a server
+      // snapshot. That snapshot proves it exists on Firebase, so it must
+      // be deleted there, not just forgotten here.
+      final snapshot = record == null
+          ? await _snapshots.get(
+              scope.workspaceId,
+              type,
+              recordId,
+              client: txn,
+            )
+          : null;
+
+      final neverSent = record != null
+          ? (record.isNew &&
+              !record.isDeleted &&
+              (entry == null ||
+                  (entry.attemptCount == 0 && entry.lastAttemptAt == null)))
+          : snapshot == null;
+
+      if (neverSent) {
+        await _purgeIn(txn, scope, type, recordId, locationType);
+        return LocalDeleteOutcome.purged;
+      }
+
+      await _tombstoneIn(txn, scope, type, recordId, base: snapshot);
+      if (locationType != null) {
+        final locationBase = await _snapshots.get(
+          scope.workspaceId,
+          locationType,
+          recordId,
+          client: txn,
+        );
+        await _tombstoneIn(
+          txn,
+          scope,
+          locationType,
+          recordId,
+          base: locationBase,
+        );
+      }
+      return LocalDeleteOutcome.tombstoned;
+    });
+
+    if (outcome == LocalDeleteOutcome.tombstoned) onQueued?.call();
+    return outcome;
+  }
+
+  /// Finishes a synchronized delete. Call ONLY after the engine knows the
+  /// record is gone from Firebase (deleted and confirmed, or confirmed
+  /// absent). Removes the tombstone, its queue entry and the reference
+  /// snapshot ([referenceType]) so the record can not reappear after a
+  /// relogin or a cache reload. A record that is not a tombstone is never
+  /// touched. Repeating the call is safe.
+  Future<void> completeDelete(
+    WorkspaceScope scope, {
+    required String entityType,
+    required String recordId,
+    String? referenceType,
+  }) {
+    final type = SyncEntity.canonical(entityType);
+
+    return _db.transaction((txn) async {
+      await _requireWorkspace(txn, scope);
+
+      final record = await _records.get(
+        scope.workspaceId,
+        type,
+        recordId,
+        client: txn,
+      );
+
+      if (record != null && !record.isDeleted) return;
+
+      if (record != null) {
+        await _records.delete(scope.workspaceId, type, recordId, client: txn);
+      }
+      await _queue.remove(scope.workspaceId, type, recordId, client: txn);
+
+      if (referenceType != null) {
+        await _snapshots.delete(
+          scope.workspaceId,
+          referenceType,
+          recordId,
+          client: txn,
+        );
       }
     });
+  }
+
+  /// The location document that lives next to an activity / expense.
+  static String? _locationTypeOf(String type) {
+    if (type == SyncEntity.activity) return SyncEntity.activityLocation;
+    if (type == SyncEntity.expense) return SyncEntity.expenseLocation;
+    return null;
+  }
+
+  Future<void> _purgeIn(
+    DatabaseClient txn,
+    WorkspaceScope scope,
+    String type,
+    String recordId,
+    String? locationType,
+  ) async {
+    await _records.delete(scope.workspaceId, type, recordId, client: txn);
+    await _queue.remove(scope.workspaceId, type, recordId, client: txn);
+
+    if (locationType != null) {
+      await _records.delete(
+        scope.workspaceId,
+        locationType,
+        recordId,
+        client: txn,
+      );
+      await _queue.remove(
+        scope.workspaceId,
+        locationType,
+        recordId,
+        client: txn,
+      );
+    }
+  }
+
+  /// Tombstones one local record and queues its `delete`. An already
+  /// deleted one is left as it is. When there is no local record but a
+  /// server snapshot ([base]) the tombstone is built from it; with neither,
+  /// nothing is written.
+  Future<void> _tombstoneIn(
+    DatabaseClient txn,
+    WorkspaceScope scope,
+    String type,
+    String recordId, {
+    Map<String, Object?>? base,
+  }) async {
+    var existing = await _records.get(
+      scope.workspaceId,
+      type,
+      recordId,
+      client: txn,
+    );
+
+    if (existing == null && base != null) {
+      // Stored as a confirmed (not new) record, so the engine treats the
+      // delete as a delete of something that exists on Firebase.
+      existing = await _store(
+        txn,
+        scope,
+        type: type,
+        recordId: recordId,
+        existing: null,
+        data: {...base, 'id': recordId},
+        isNew: false,
+        baseUpdatedAt: base['updatedAt']?.toString(),
+      );
+    }
+    if (existing == null || existing.isDeleted) return;
+
+    final now = DateTime.now().toUtc();
+    await _records.put(
+      existing.copyWith(
+        deletedAt: now,
+        revision: existing.revision + 1,
+        updatedAt: now,
+      ),
+      client: txn,
+    );
+    await _queue.upsertForDelete(
+      workspaceId: scope.workspaceId,
+      entityType: type,
+      recordId: recordId,
+      client: txn,
+    );
   }
 
   /// One record, or `null`. A record of a vehicle the owner may not use is
@@ -967,23 +1215,6 @@ class LocalRecordRepository {
     if (access != null && !access.canUseVehicle(record.vehicleId)) {
       throw OfflineScopeException.notAllowed(
         details: 'vehicle ${record.vehicleId}',
-      );
-    }
-  }
-
-  /// A record key is `entityType|recordId` for the whole database. Refuse
-  /// to write over a record that belongs to a different workspace.
-  Future<void> _requireKeyFree(
-    DatabaseClient client,
-    WorkspaceScope scope,
-    String type,
-    String recordId,
-  ) async {
-    final holder = await _records.workspaceOf(type, recordId, client: client);
-
-    if (holder != null && holder != scope.workspaceId) {
-      throw OfflineScopeException.mismatch(
-        details: '$type/$recordId belongs to $holder',
       );
     }
   }

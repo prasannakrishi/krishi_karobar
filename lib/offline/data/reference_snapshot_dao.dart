@@ -1,5 +1,6 @@
 import 'package:sembast/sembast.dart';
 
+import '../core/offline_keys.dart';
 import '../offline_constants.dart';
 import '../offline_exceptions.dart';
 import '../offline_models.dart';
@@ -17,10 +18,11 @@ class ReferenceSnapshotDao {
 
   DatabaseClient _c(DatabaseClient? client) => client ?? _db;
 
-  /// Keys use the canonical reference type, so `vehicles` (cache path) and
-  /// `vehicle` (engine) address the same snapshot.
-  static String keyOf(String type, String recordId) =>
-      '${ReferenceType.canonical(type)}|$recordId';
+  /// Keys are `environment|owner|type|recordId` with the canonical
+  /// reference type, so `vehicles` (cache path) and `vehicle` (engine)
+  /// address the same snapshot, and two workspaces never share one.
+  static String keyOf(String workspaceId, String type, String recordId) =>
+      OfflineKeys.record(workspaceId, ReferenceType.canonical(type), recordId);
 
   Future<void> put({
     required String workspaceId,
@@ -30,7 +32,7 @@ class ReferenceSnapshotDao {
     DatabaseClient? client,
   }) async {
     final canonical = ReferenceType.canonical(type);
-    await _store.record(keyOf(canonical, recordId)).put(_c(client), {
+    await _store.record(keyOf(workspaceId, canonical, recordId)).put(_c(client), {
       'workspaceId': workspaceId,
       'type': canonical,
       'recordId': recordId,
@@ -90,8 +92,9 @@ class ReferenceSnapshotDao {
     String recordId, {
     DatabaseClient? client,
   }) async {
-    final value =
-        await _store.record(keyOf(type, recordId)).get(_c(client));
+    final value = await _store
+        .record(keyOf(workspaceId, type, recordId))
+        .get(_c(client));
 
     if (value == null || value['workspaceId'] != workspaceId) return null;
 
@@ -119,6 +122,23 @@ class ReferenceSnapshotDao {
         if (snapshot.value['data'] is Map)
           deepCopyMap(snapshot.value['data']! as Map),
     ];
+  }
+
+  /// Removes one snapshot. Nothing happens when it is absent or belongs to
+  /// another workspace, so a repeated cleanup is safe.
+  Future<void> delete(
+    String workspaceId,
+    String type,
+    String recordId, {
+    DatabaseClient? client,
+  }) async {
+    final key = keyOf(workspaceId, type, recordId);
+    final c = _c(client);
+    final value = await _store.record(key).get(c);
+
+    if (value == null || value['workspaceId'] != workspaceId) return;
+
+    await _store.record(key).delete(c);
   }
 
   Future<int> count(String workspaceId, {DatabaseClient? client}) {

@@ -39,6 +39,9 @@ class _MockGateway implements SyncRemoteGateway {
   @override
   Future<void> mergeRecord(String path, String id, Map<String, Object?> patch) async {}
 
+  @override
+  Future<void> deleteRecord(String path, String id) async {}
+
   Future<void> dispose() async {
     await _controller.close();
   }

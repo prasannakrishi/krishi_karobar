@@ -1,8 +1,12 @@
 import 'adapters/activity_sync_adapter.dart';
 import 'adapters/customer_sync_adapter.dart';
+import 'adapters/expense_category_sync_adapter.dart';
 import 'adapters/expense_sync_adapter.dart';
 import 'adapters/location_sync_adapter.dart';
 import 'adapters/payment_sync_adapter.dart';
+import 'adapters/service_sync_adapter.dart';
+import 'adapters/user_sync_adapter.dart';
+import 'adapters/vehicle_sync_adapter.dart';
 import 'sync_adapter.dart';
 
 /// Looks up the adapter for an entity type. A `user` (or any later)
@@ -14,6 +18,10 @@ class SyncAdapterRegistry {
 
   factory SyncAdapterRegistry.standard() {
     return SyncAdapterRegistry(const [
+      UserSyncAdapter(),
+      VehicleSyncAdapter(),
+      ServiceSyncAdapter(),
+      ExpenseCategorySyncAdapter(),
       CustomerSyncAdapter(),
       ActivitySyncAdapter(),
       LocationSyncAdapter.activity(),

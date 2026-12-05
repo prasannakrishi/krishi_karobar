@@ -84,6 +84,19 @@ DateTime nepalCalendarDayBoundary(
       .subtract(const Duration(milliseconds: 1));
 }
 
+/// Returns true if [dateTime] falls within the current NPT calendar day (Today).
+bool isTodayDateTime(DateTime dateTime) {
+  final nowNepali = toNepaliCalendar(DateTime.now());
+  final todayStart = nepalCalendarDayBoundary(
+    NepaliDateTime(nowNepali.year, nowNepali.month, nowNepali.day).toDateTime(),
+  );
+  final todayEnd = nepalCalendarDayBoundary(
+    NepaliDateTime(nowNepali.year, nowNepali.month, nowNepali.day).toDateTime(),
+    endOfDay: true,
+  );
+  return !dateTime.isBefore(todayStart) && !dateTime.isAfter(todayEnd);
+}
+
 /// Bikram Sambat equivalents of Flutter's [showDatePicker]/
 /// [showDateRangePicker]. This app only operates in Nepal, so every date
 /// picked anywhere in the app is picked on the BS calendar - never the

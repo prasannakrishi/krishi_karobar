@@ -8,12 +8,14 @@ import '../../../features/authentication/controllers/login_controllers.dart';
 import '../../../models/models.dart';
 import '../../../models/user_roles.dart';
 import '../../../offline/offline_constants.dart';
+import '../../../offline/offline_models.dart';
 import '../../../offline/offline_storage.dart';
 import '../../../offline/sync/unsynced_records_reader.dart';
 import '../../../services/data_cache_service.dart';
 import '../../../services/services.dart';
 import '../../../utils/exceptions/app_exceptions.dart';
 import '../../../utils/helper/helpers.dart';
+import 'admin_reauth.dart';
 import 'sync_status_controller.dart';
 
 class SyncRecordsController extends GetxController {
@@ -391,6 +393,14 @@ class SyncRecordsController extends GetxController {
       final model = VehicleModel.fromMap(data);
       cache.vehicles[recordId] = model;
       cache.vehicles.refresh();
+    } else if (canonical == SyncEntity.service) {
+      final model = ServiceModel.fromMap(data);
+      cache.services[recordId] = model;
+      cache.services.refresh();
+    } else if (canonical == SyncEntity.expenseCategory) {
+      final model = ExpenseCategoryModel.fromMap(data);
+      cache.expenseCategories[recordId] = model;
+      cache.expenseCategories.refresh();
     }
   }
 
@@ -415,6 +425,12 @@ class SyncRecordsController extends GetxController {
     } else if (canonical == 'vehicle' || canonical == 'vehicles') {
       cache.vehicles.remove(recordId);
       cache.vehicles.refresh();
+    } else if (canonical == SyncEntity.service) {
+      cache.services.remove(recordId);
+      cache.services.refresh();
+    } else if (canonical == SyncEntity.expenseCategory) {
+      cache.expenseCategories.remove(recordId);
+      cache.expenseCategories.refresh();
     }
   }
 
@@ -442,6 +458,7 @@ class SyncRecordsController extends GetxController {
     }
 
     isLoading.value = true;
+    var queuedForServer = 0;
     try {
       if (!OfflineStorage.isAvailable) return;
 
@@ -452,20 +469,45 @@ class SyncRecordsController extends GetxController {
         final row = rows.firstWhereOrNull((r) => r.key == key);
         if (row == null) continue;
 
+        if (SyncEntity.canonical(row.entityType) == SyncEntity.payment) {
+          errorSnackBar(
+            title: 'Payment Deletion Blocked',
+            message: 'Payment records cannot be deleted directly to preserve financial settlement history.',
+          );
+          continue;
+        }
+
         if (row.conflictId != null) {
           await OfflineStorage.instance.conflicts.resolve(info.workspaceId, row.conflictId!, resolution: 'deleted');
         }
 
-        await OfflineStorage.instance.deleteLocalOnly(
+        final outcome = await OfflineStorage.instance.deleteLocalOnly(
           entityType: row.entityType,
           recordId: row.recordId,
         );
 
-        _removeFromDataCache(row.entityType, row.recordId);
+        if (outcome == LocalDeleteOutcome.restoredBase) {
+          final baseSnap = await OfflineStorage.instance.snapshots.get(
+            info.workspaceId,
+            row.entityType,
+            row.recordId,
+          );
+          if (baseSnap != null) {
+            _updateDataCache(row.entityType, row.recordId, baseSnap);
+          }
+        } else {
+          _removeFromDataCache(row.entityType, row.recordId);
+        }
       }
 
       clearSelection();
-      successSnackBar(title: 'Success', message: '$count record${count > 1 ? 's' : ''} deleted locally.');
+      successSnackBar(
+        title: 'Success',
+        message: queuedForServer > 0
+            ? '$count record${count > 1 ? 's' : ''} deleted. '
+                '$queuedForServer will be removed from the server on the next sync.'
+            : '$count record${count > 1 ? 's' : ''} deleted locally.',
+      );
     } catch (e) {
       error.value = AppException.messageOf(e);
       errorSnackBar(title: 'Error', message: AppException.messageOf(e));
@@ -634,41 +676,29 @@ class _AdminPasswordDialogState extends State<AdminPasswordDialog> {
   }
 
   Future<void> _verifyAndConfirm() async {
-    final password = _passwordController.text.trim();
-    if (password.isEmpty) {
-      setState(() => _errorMessage = 'Password is required.');
-      return;
-    }
-
     setState(() {
       _isLoading = true;
       _errorMessage = null;
     });
 
+    var verified = false;
     try {
       final user = FirebaseAuth.instance.currentUser;
-      final email = user?.email;
-
-      if (user != null && email != null && email.isNotEmpty) {
-        final credential = EmailAuthProvider.credential(email: email, password: password);
-        await user.reauthenticateWithCredential(credential);
-        Get.back(result: true);
-      } else {
-        // Local auth fallback for test/offline verification with Admin role
-        final currentUser = LoginController.loginUser;
-        if (currentUser.hasRole(UserRoles.admin) || currentUser.hasRole(UserRoles.superAdmin)) {
-          if (password.length >= 6) {
-            Get.back(result: true);
-            return;
-          }
-        }
-        setState(() => _errorMessage = 'Invalid admin password.');
-      }
-    } catch (e) {
-      setState(() => _errorMessage = 'Incorrect password. Try again.');
+      await AdminReauth.verify(
+        email: user?.email,
+        password: _passwordController.text,
+        reauthenticate: (email, password) => user!.reauthenticateWithCredential(
+          EmailAuthProvider.credential(email: email, password: password),
+        ),
+      );
+      verified = true;
+    } on AdminReauthException catch (e) {
+      if (mounted) setState(() => _errorMessage = e.message);
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
+
+    if (verified) Get.back(result: true);
   }
 
   @override

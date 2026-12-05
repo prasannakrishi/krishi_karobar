@@ -8,6 +8,7 @@ import 'package:krishi_karobar/offline/data/local_record_repository.dart';
 import 'package:krishi_karobar/offline/offline_constants.dart';
 import 'package:krishi_karobar/offline/offline_exceptions.dart';
 import '../../../utils/exceptions/app_exceptions.dart';
+import '../../../utils/helper/network_manager.dart';
 import '../../authentication/controllers/login_controllers.dart';
 import '../../recent_activity/controllers/activity_controller.dart';
 
@@ -84,46 +85,94 @@ class PaymentController extends GetxController {
     _serverActivityBase.clear();
 
     try {
-      final query = firebaseService.getQuery(
-        'activities',
-        orderByChild: 'customerId',
-        equalTo: customerId,
-      );
-
-      final snapshot = await query.get();
       final activities = <ActivityModel>[];
 
-      if (snapshot.exists && snapshot.value is Map) {
-        final data = Map<Object?, Object?>.from(snapshot.value as Map);
-
-        for (final entry in data.entries) {
-          if (entry.value is! Map) {
-            continue;
+      // 1. Load locally from Sembast and memory cache first (offline-first support)
+      if (OfflineStorage.isAvailable) {
+        final info = await OfflineStorage.instance.workspaces.current();
+        if (info != null) {
+          final localRecords = await OfflineStorage.instance.localRecords.listRecords(
+            info.scope,
+            entityType: 'activities',
+          );
+          for (final record in localRecords) {
+            if (record.isDeleted) continue;
+            try {
+              final activity = ActivityModel.fromMap(record.data);
+              if (activity.customerId == customerId) {
+                final paid = activity.paidAmount;
+                final due = activity.amount - paid;
+                if (due > 0) {
+                  activity.paidAmount = paid;
+                  activity.dueAmount = due;
+                  activities.add(activity);
+                  _serverActivityBase[activity.id] = record.data;
+                }
+              }
+            } catch (_) {}
           }
+        }
+      }
 
-          final activityData = Map<String, dynamic>.from(entry.value as Map);
-
-          activityData['id'] ??= entry.key?.toString();
-
-          final activity = ActivityModel.fromMap(activityData);
+      for (final activity in cache.activities.values) {
+        if (activity.customerId == customerId) {
           final paid = activity.paidAmount;
           final due = activity.amount - paid;
-
-          if (due <= 0) {
-            continue;
+          if (due > 0 && !activities.any((a) => a.id == activity.id)) {
+            activity.paidAmount = paid;
+            activity.dueAmount = due;
+            activities.add(activity);
+            _serverActivityBase[activity.id] = activity.toMap();
           }
+        }
+      }
 
-          activity.paidAmount = paid;
-          activity.dueAmount = due;
+      // 2. If online, fetch from Firebase to merge any newer server dues
+      if (Get.isRegistered<NetworkManager>() && await NetworkManager.instance.isConnected()) {
+        try {
+          final query = firebaseService.getQuery(
+            'activities',
+            orderByChild: 'customerId',
+            equalTo: customerId,
+          );
 
-          activities.add(activity);
-          _serverActivityBase[activity.id] =
-              Map<String, Object?>.from(activityData);
+          final snapshot = await query.get();
+
+          if (snapshot.exists && snapshot.value is Map) {
+            final data = Map<Object?, Object?>.from(snapshot.value as Map);
+
+            for (final entry in data.entries) {
+              if (entry.value is! Map) {
+                continue;
+              }
+
+              final activityData = Map<String, dynamic>.from(entry.value as Map);
+              activityData['id'] ??= entry.key?.toString();
+
+              final activity = ActivityModel.fromMap(activityData);
+              final paid = activity.paidAmount;
+              final due = activity.amount - paid;
+
+              if (due <= 0) {
+                continue;
+              }
+
+              activity.paidAmount = paid;
+              activity.dueAmount = due;
+
+              if (!activities.any((a) => a.id == activity.id)) {
+                activities.add(activity);
+              }
+              _serverActivityBase[activity.id] =
+                  Map<String, Object?>.from(activityData);
+            }
+          }
+        } catch (netError) {
+          debugPrint('PaymentController: Network dues fetch notice (using local cache): $netError');
         }
       }
 
       activities.sort((a, b) => a.createdAt.compareTo(b.createdAt));
-
       customerActivities.assignAll(activities);
     } catch (error) {
       debugPrint('PaymentController: Failed to load dues: $error');

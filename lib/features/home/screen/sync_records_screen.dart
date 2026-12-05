@@ -337,17 +337,19 @@ class SyncRecordsScreen extends StatelessWidget {
     final isFailedTab = controller.currentTabIndex.value == 1;
     final isConflictTab = controller.currentTabIndex.value == 2;
 
-    return Card(
-      elevation: 3,
-      margin: const EdgeInsets.only(top: 6),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-      ),
-      color: const Color(0xFFFFF3E0),
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+    return SafeArea(
+      bottom: true,
+      child: Card(
+        elevation: 3,
+        margin: const EdgeInsets.only(top: 6),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+        ),
+        color: const Color(0xFFFFF3E0),
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -420,9 +422,11 @@ class SyncRecordsScreen extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             if (row.error != null && row.error!.isNotEmpty) ...[
-              CustomDecoration.uTextField(
+              CustomDecoration.uMultilineTextField(
                 isConflictTab ? 'Conflict Details' : 'Failure Reason',
                 row.error!,
+                minLines: 1,
+                maxLines: 5,
               ),
               const SizedBox(height: 8),
             ],
@@ -505,6 +509,6 @@ class SyncRecordsScreen extends StatelessWidget {
           ],
         ),
       ),
-    );
+    ),);
   }
 }

@@ -1,3 +1,4 @@
+import 'core/offline_keys.dart';
 import 'core/workspace_access.dart';
 import 'core/workspace_scope.dart';
 import 'offline_constants.dart';
@@ -251,10 +252,15 @@ class LocalRecord {
 
   bool get isDeleted => deletedAt != null;
 
-  static String keyOf(String entityType, String recordId) =>
-      '$entityType|$recordId';
+  /// Sembast key: `environment|owner|entityType|recordId`.
+  static String keyOf(
+    String workspaceId,
+    String entityType,
+    String recordId,
+  ) =>
+      OfflineKeys.record(workspaceId, entityType, recordId);
 
-  String get key => keyOf(entityType, recordId);
+  String get key => keyOf(workspaceId, entityType, recordId);
 
   LocalRecord copyWith({
     Map<String, Object?>? data,
@@ -305,6 +311,21 @@ class LocalRecord {
         'deletedAt': deletedAt == null ? null : _iso(deletedAt!),
         'isDeleted': isDeleted,
       };
+}
+
+/// What a user-requested delete did to a local record.
+enum LocalDeleteOutcome {
+  /// The record never reached Firebase, so it was removed locally and
+  /// nothing is sent.
+  purged,
+
+  /// The record may exist on Firebase. A tombstone and a `delete` queue
+  /// entry were written; the engine removes it remotely and then cleans up.
+  tombstoned,
+
+  /// An unsynced update on a synced base record was cancelled; the unsynced update
+  /// operation was removed and the local record was restored to its synced base snapshot.
+  restoredBase,
 }
 
 enum SyncCompletion {
@@ -373,7 +394,7 @@ class SyncQueueEntry {
   /// retry must not claim (and burn) another number.
   final bool uidClaimed;
 
-  String get queueId => LocalRecord.keyOf(entityType, recordId);
+  String get queueId => LocalRecord.keyOf(workspaceId, entityType, recordId);
 
   SyncQueueEntry copyWith({
     String? operation,

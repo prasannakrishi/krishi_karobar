@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:firebase_core/firebase_core.dart' show FirebaseException;
 import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/foundation.dart';
 import 'package:krishi_karobar/firebase_options.dart';
@@ -45,6 +46,11 @@ abstract class SyncRemoteGateway {
     String id,
     Map<String, Object?> patch,
   );
+
+  /// Removes `path/id`. Idempotent: deleting a record that does not exist
+  /// succeeds, so a retry after a lost acknowledgement is safe. A failure
+  /// (network, permission) is thrown and never reported as success.
+  Future<void> deleteRecord(String path, String id);
 }
 
 class FirebaseSyncRemoteGateway implements SyncRemoteGateway {
@@ -153,6 +159,25 @@ class FirebaseSyncRemoteGateway implements SyncRemoteGateway {
     Map<String, Object?> patch,
   ) async {
     await _service.updateRecord(path, id, patch).timeout(timeout);
+  }
+
+  @override
+  Future<void> deleteRecord(String path, String id) async {
+    _requireSegment(path, 'path');
+    _requireSegment(id, 'id');
+
+    try {
+      // `remove()` on an absent node succeeds, which makes it idempotent.
+      await _db.child('$path/$id').remove().timeout(timeout);
+    } on TimeoutException {
+      rethrow;
+    } on FirebaseException {
+      // Kept as-is so the engine can tell permission-denied (not retried)
+      // from a transient failure.
+      rethrow;
+    } catch (error) {
+      throw AppException.from(error);
+    }
   }
 
   void _requireSegment(String value, String name) {

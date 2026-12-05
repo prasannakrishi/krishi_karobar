@@ -11,6 +11,7 @@ import '../offline/core/workspace_access_user.dart';
 import '../offline/core/workspace_scope.dart';
 import '../utils/constants/environment_config.dart';
 import '../utils/exceptions/app_exceptions.dart';
+import '../utils/helper/nepali_date_time.dart';
 import 'authorization_service.dart';
 import 'firebase_service.dart';
 
@@ -120,7 +121,6 @@ class DataCacheService extends GetxController {
         path: 'activities',
         cache: activities,
         fromMap: ActivityModel.fromMap,
-        limitToLast: 50,
       );
       _setupCache<PaymentModel>(
         user: user,
@@ -133,7 +133,6 @@ class DataCacheService extends GetxController {
         path: 'expenses',
         cache: expenses,
         fromMap: ExpenseModel.fromMap,
-        limitToLast: 100,
       );
       _setupCache<ExpenseCategoryModel>(
         user: user,
@@ -205,7 +204,9 @@ class DataCacheService extends GetxController {
           try {
             final u = UserModel.fromMap(data);
             users[u.id] = u;
-          } catch (_) {}
+          } catch (e) {
+            debugPrint('DataCacheService parse local user snapshot error: $e');
+          }
         }
 
         final localServices = await OfflineStorage.instance.snapshots.list(ns, 'services');
@@ -213,7 +214,9 @@ class DataCacheService extends GetxController {
           try {
             final s = ServiceModel.fromMap(data);
             services[s.id] = s;
-          } catch (_) {}
+          } catch (e) {
+            debugPrint('DataCacheService parse local service snapshot error: $e');
+          }
         }
 
         final localCustomers = await OfflineStorage.instance.snapshots.list(ns, 'customers');
@@ -221,7 +224,9 @@ class DataCacheService extends GetxController {
           try {
             final c = CustomerModel.fromMap(data);
             customers[c.id] = c;
-          } catch (_) {}
+          } catch (e) {
+            debugPrint('DataCacheService parse local customer snapshot error: $e');
+          }
         }
 
         final localActivities = await OfflineStorage.instance.snapshots.list(ns, 'activities');
@@ -229,7 +234,9 @@ class DataCacheService extends GetxController {
           try {
             final a = ActivityModel.fromMap(data);
             activities[a.id] = a;
-          } catch (_) {}
+          } catch (e) {
+            debugPrint('DataCacheService parse local activity snapshot error: $e');
+          }
         }
 
         final localPayments = await OfflineStorage.instance.snapshots.list(ns, 'payments');
@@ -237,7 +244,9 @@ class DataCacheService extends GetxController {
           try {
             final p = PaymentModel.fromMap(data);
             payments[p.id] = p;
-          } catch (_) {}
+          } catch (e) {
+            debugPrint('DataCacheService parse local payment snapshot error: $e');
+          }
         }
 
         final localExpenses = await OfflineStorage.instance.snapshots.list(ns, 'expenses');
@@ -245,7 +254,9 @@ class DataCacheService extends GetxController {
           try {
             final e = ExpenseModel.fromMap(data);
             expenses[e.id] = e;
-          } catch (_) {}
+          } catch (e) {
+            debugPrint('DataCacheService parse local expense snapshot error: $e');
+          }
         }
 
         final localCategories = await OfflineStorage.instance.snapshots.list(ns, 'expensecategories');
@@ -253,10 +264,25 @@ class DataCacheService extends GetxController {
           try {
             final cat = ExpenseCategoryModel.fromMap(data);
             expenseCategories[cat.id] = cat;
-          } catch (_) {}
+          } catch (e) {
+            debugPrint('DataCacheService parse local expense category snapshot error: $e');
+          }
         }
       } catch (e) {
         debugPrint('DataCacheService local snapshot load notice: $e');
+      }
+
+      // 1b. A record deleted locally whose removal Firebase has not
+      // acknowledged yet still has its snapshot. It must not come back into
+      // the cache after a relogin or restart.
+      try {
+        final tombstones =
+            await OfflineStorage.instance.localRecords.dao.listTombstones(ns);
+        for (final tombstone in tombstones) {
+          _dropTombstonedFromCache(tombstone.entityType, tombstone.recordId);
+        }
+      } catch (e) {
+        debugPrint('DataCacheService tombstone filter notice: $e');
       }
 
       // 2. Load pending ops records on top of snapshots
@@ -296,6 +322,34 @@ class DataCacheService extends GetxController {
             } catch (e) {
               debugPrint('DataCacheService parse payment error: $e');
             }
+          } else if (type == SyncEntity.user) {
+            try {
+              final u = UserModel.fromMap(data);
+              users[u.id] = u;
+            } catch (e) {
+              debugPrint('DataCacheService parse user error: $e');
+            }
+          } else if (type == SyncEntity.vehicle) {
+            try {
+              final v = VehicleModel.fromMap(data);
+              if (Authz.canViewVehicle(v, actor: user)) vehicles[v.id] = v;
+            } catch (e) {
+              debugPrint('DataCacheService parse vehicle error: $e');
+            }
+          } else if (type == SyncEntity.service) {
+            try {
+              final s = ServiceModel.fromMap(data);
+              services[s.id] = s;
+            } catch (e) {
+              debugPrint('DataCacheService parse service error: $e');
+            }
+          } else if (type == SyncEntity.expenseCategory) {
+            try {
+              final cat = ExpenseCategoryModel.fromMap(data);
+              expenseCategories[cat.id] = cat;
+            } catch (e) {
+              debugPrint('DataCacheService parse expense category error: $e');
+            }
           }
         }
       } catch (e) {
@@ -315,6 +369,36 @@ class DataCacheService extends GetxController {
     }
   }
 
+  /// Removes a locally deleted record from the matching cache map.
+  void _dropTombstonedFromCache(String entityType, String recordId) {
+    switch (SyncEntity.canonical(entityType)) {
+      case SyncEntity.activity:
+        activities.remove(recordId);
+        break;
+      case SyncEntity.expense:
+        expenses.remove(recordId);
+        break;
+      case SyncEntity.payment:
+        payments.remove(recordId);
+        break;
+      case SyncEntity.customer:
+        customers.remove(recordId);
+        break;
+      case SyncEntity.user:
+        users.remove(recordId);
+        break;
+      case SyncEntity.vehicle:
+        vehicles.remove(recordId);
+        break;
+      case SyncEntity.service:
+        services.remove(recordId);
+        break;
+      case SyncEntity.expenseCategory:
+        expenseCategories.remove(recordId);
+        break;
+    }
+  }
+
   Future<void> _setupCache<T>({
     required UserModel user,
     required String path,
@@ -323,6 +407,8 @@ class DataCacheService extends GetxController {
     int? limitToLast,
   }) async {
     if (!Authz.canCachePath(path, actor: user)) return;
+
+    final isWindowed = limitToLast != null;
 
     try {
       final query = _firebaseService.getQuery(
@@ -359,6 +445,7 @@ class DataCacheService extends GetxController {
           (event) => _handleChildRemoved(
             cache: cache,
             snapshot: event.snapshot,
+            isWindowed: isWindowed,
           ),
           onError: (e) => debugPrint('DataCacheService $path onChildRemoved notice: $e'),
         ),
@@ -399,7 +486,14 @@ class DataCacheService extends GetxController {
   void _handleChildRemoved<T>({
     required RxMap<String, T> cache,
     required DataSnapshot snapshot,
+    bool isWindowed = false,
   }) {
+    if (isWindowed) {
+      // F1: Windowed queries (limitToLast 50/100): child_removed is query window eviction, NOT remote deletion.
+      // Never delete local reference snapshot or remove valid local records.
+      return;
+    }
+
     final id = snapshot.key?.trim();
 
     if (id == null || id.isEmpty) return;
@@ -474,18 +568,29 @@ class DataCacheService extends GetxController {
           // Unsynced local edit exists! Preserve local edit over older remote snapshot
           return;
         }
-      } catch (_) {}
+      } catch (e) {
+        // Could not prove there is no unsynced local edit: keep the cached
+        // copy instead of risking an overwrite of it by the remote value.
+        debugPrint('DataCacheService local edit check failed for $path/$id: $e');
+        return;
+      }
     }
 
     cache[id] = record;
 
     if (OfflineStorage.isAvailable && user != null && user.id.isNotEmpty) {
       try {
-        OfflineStorage.instance.snapshots.put(
-          workspaceId: OfflineStorage.snapshotNamespace(user.id),
-          type: path,
-          recordId: id,
-          data: data,
+        unawaited(
+          OfflineStorage.instance.snapshots
+              .put(
+                workspaceId: OfflineStorage.snapshotNamespace(user.id),
+                type: path,
+                recordId: id,
+                data: data,
+              )
+              .catchError((Object e) {
+            debugPrint('DataCacheService snapshot save notice: $e');
+          }),
         );
       } catch (e) {
         debugPrint('DataCacheService snapshot save notice: $e');
@@ -504,11 +609,17 @@ class DataCacheService extends GetxController {
     }
 
     if (record is ActivityModel) {
-      return Authz.canViewActivity(
+      if (!Authz.canViewActivity(
         record,
         vehicles[record.vehicleId],
         actor: user,
-      );
+      )) {
+        return false;
+      }
+      final isToday = isTodayDateTime(record.createdAt) || isTodayDateTime(record.startTime);
+      final hasDue = (record.amount - record.paidAmount) > 0;
+      final isLive = record.isLive;
+      return isToday || hasDue || isLive;
     }
 
     if (record is UserModel) {

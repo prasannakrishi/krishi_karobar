@@ -15,6 +15,7 @@ import 'core/workspace_scope.dart';
 import 'data/local_record_dao.dart';
 import 'data/local_record_repository.dart';
 import 'data/local_sequence_dao.dart';
+import 'data/migration_quarantine_dao.dart';
 import 'data/reference_snapshot_dao.dart';
 import 'data/sync_conflict_dao.dart';
 import 'data/sync_queue_dao.dart';
@@ -35,6 +36,7 @@ class OfflineStorage {
         conflicts = SyncConflictDao(local.database),
         sequences = LocalSequenceDao(local.database),
         snapshots = ReferenceSnapshotDao(local.database),
+        quarantine = MigrationQuarantineDao(local.database),
         records = LocalRecordDao(local.database) {
     workspaces = WorkspaceRepository(
       database: local.database,
@@ -65,6 +67,9 @@ class OfflineStorage {
   final SyncConflictDao conflicts;
   final LocalSequenceDao sequences;
   final ReferenceSnapshotDao snapshots;
+
+  /// Rows the v3 migration could not re-key safely (read-only, never wiped).
+  final MigrationQuarantineDao quarantine;
   final LocalRecordDao records;
   late final WorkspaceRepository workspaces;
   late final LocalRecordRepository localRecords;
@@ -163,13 +168,28 @@ class OfflineStorage {
     unawaited(syncEngine.syncNow());
   }
 
-  Future<void> deleteLocalOnly({
+  /// Deletes a record for the user.
+  ///
+  /// Despite the name (kept so existing callers are unchanged), a record
+  /// that may exist on Firebase is no longer just dropped from this device:
+  /// it is tombstoned and its remote deletion is queued, so it can not come
+  /// back after a relogin or a cache refresh. A record that never reached
+  /// Firebase is removed locally and nothing is sent.
+  ///
+  /// [purgeOnly] forces the old behaviour (local copy and queue entry only).
+  /// Use it for a conflicted record: its server copy may be a different
+  /// record that happens to share the id, which must not be deleted.
+  ///
+  /// Returns `null` when no workspace is open.
+  Future<LocalDeleteOutcome?> deleteLocalOnly({
     required String entityType,
     required String recordId,
+    bool purgeOnly = false,
   }) async {
     final info = await workspaces.current();
-    if (info == null) return;
-    await localRecords.deleteLocalOnly(
+    if (info == null) return null;
+
+    return localRecords.deleteLocalOnly(
       info.scope,
       entityType: entityType,
       recordId: recordId,
@@ -177,6 +197,26 @@ class OfflineStorage {
   }
 
   Database get database => local.database;
+
+  Future<void> putReferenceSnapshot({
+    required String workspaceId,
+    required String type,
+    required String recordId,
+    required Map<String, Object?> data,
+  }) async {
+    final info = await workspaces.current();
+    if (info != null && info.workspaceId != workspaceId) {
+      throw const OfflineScopeException.mismatch(
+        details: 'Workspace mismatch on reference snapshot write',
+      );
+    }
+    await snapshots.put(
+      workspaceId: workspaceId,
+      type: type,
+      recordId: recordId,
+      data: data,
+    );
+  }
 
   static bool get isAvailable => _instance != null;
 
