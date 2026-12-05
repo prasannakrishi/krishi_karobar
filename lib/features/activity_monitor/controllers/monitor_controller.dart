@@ -101,14 +101,21 @@ class MonitorController extends GetxController {
 
   bool isActivityStaleLive(ActivityModel activity) {
     if (!activity.isLive) return false;
+    final now = DateTime.now().toUtc();
+    final lastActive = activity.updatedAt.isAfter(activity.createdAt)
+        ? activity.updatedAt
+        : (activity.startTime.isAfter(activity.createdAt) ? activity.startTime : activity.createdAt);
+
+    // 1. Zombie / abandoned activity timeout (> 12 hours old or from a previous day)
+    if (now.difference(lastActive.toUtc()) > const Duration(hours: 12)) {
+      return true;
+    }
+
+    // 2. 2-minute presence timeout for remote clients observing another user's activity
     final currentUserId = LoginController.loginUser.id;
     if (currentUserId.isNotEmpty &&
         activity.createdBy != currentUserId &&
         activity.startedByUserId != currentUserId) {
-      final now = DateTime.now().toUtc();
-      final lastActive = activity.updatedAt.isAfter(activity.createdAt)
-          ? activity.updatedAt
-          : (activity.startTime.isAfter(activity.createdAt) ? activity.startTime : activity.createdAt);
       if (now.difference(lastActive.toUtc()) > const Duration(minutes: 2)) {
         return true; // Stale remote activity (> 2 minutes without update/heartbeat)
       }
