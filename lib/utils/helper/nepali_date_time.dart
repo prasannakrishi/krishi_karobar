@@ -23,10 +23,10 @@ NepaliDateTime toNepaliCalendar(DateTime dateTime) {
   return dateTime.toNepaliDateTime();
 }
 
-/// Full Nepali date, e.g. "5 Mangsir 2083".
+/// Full Nepali date in Year, Month, Date order, e.g. "2083 Mangsir 5".
 String formatNepaliDate(
     DateTime dateTime, {
-      String pattern = 'd MMMM yyyy',
+      String pattern = 'yyyy MMMM d',
     }) {
   return NepaliDateFormat(pattern).format(toNepaliCalendar(dateTime));
 }
@@ -41,10 +41,10 @@ String formatNepaliTime(
   return NepaliDateFormat(pattern).format(toNepaliCalendar(dateTime));
 }
 
-/// Combined date + time, e.g. "5 Mangsir 2083, 11:05 AM".
+/// Combined date + time in Year, Month, Date, Hour, Minute order, e.g. "2083 Mangsir 5, 11:05 AM".
 String formatNepaliDateTime(
     DateTime dateTime, {
-      String pattern = 'd MMMM yyyy, h:mm a',
+      String pattern = 'yyyy MMMM d, h:mm a',
     }) {
   return NepaliDateFormat(pattern).format(toNepaliCalendar(dateTime));
 }
