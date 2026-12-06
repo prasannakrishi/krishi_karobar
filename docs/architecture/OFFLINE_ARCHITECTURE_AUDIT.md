@@ -57,7 +57,7 @@ The final architecture decision for the **Krishi Karobar App** is to **retain Se
 
 1. **Stage 1 — Correctness & Safety Fixes (Completed)**
 2. **Stage 2 — Sembast Workspace Isolation & Key Hardening**
-3. **Stage 3 — Repository & Data Projection**
+3. **Stage 3 — Repository & Data Projection** (implemented, not validated)
 4. **Stage 4 — Remote Sync & Conflict Hardening**
 5. **Stage 5 — Cleanup & Performance Optimization**
 
@@ -69,3 +69,23 @@ The final architecture decision for the **Krishi Karobar App** is to **retain Se
 - **Display Sequence (`uId`):** Human-readable business sequence (`C$year-0001`, `$serviceCode$vehiclePart-$period$sequence`, etc.).
 - **Method Signature:** `generateActivityUid({required String serviceType, required String vehicleUId})` signature and behavior remain 100% untouched.
 - **Organization Ownership:** Customers are organization-wide (`organizationId` / `ownerUserId`), not vehicle-owned. Activities retain `customerId`, `organizationId`, `vehicleId`, and `supervisorId`.
+
+---
+
+## 7. Stage 3 Findings (verified against source, working tree on `bd0c02d`)
+
+**Status:** Implemented in working tree, NOT validated (no Flutter/Dart SDK in the authoring session; format, analyze, test, builds not run). Not committed.
+
+| Finding | Evidence | State |
+|:---|:---|:---|
+| `DataCacheService` read `localRecords.dao` and `snapshots` directly; `listAllForOwner` scanned all workspaces of an owner | `data_cache_service.dart` (before) | Fixed: reads go through `LocalRecordRepository.listRecords` (scope-validated) and `OfflineStorage.listReferenceSnapshots` |
+| `clearCache` skipped `expenses` and `expenseCategories` | `_clearData` (before) | Fixed (all 8 collections) |
+| Remote events ran concurrently and could write after logout | `_addToCache` awaited local store with no session check | Fixed: ordered queue + generation guard |
+| Remote delete left the reference snapshot (record returned after restart) | `_handleChildRemoved` | Fixed (snapshot removed only when no local row) |
+| Snapshot load ignored `Authz.canCachePath` and record scope | `_loadLocalSnapshotsAndOps` (before) | Fixed |
+| `vehicle_controller` wrote snapshots through the raw DAO | `setDefaultVehicle` | Fixed (`putReferenceSnapshot`) |
+| Controllers mutate the cache after saves (41 statements + 45 refresh calls, 9 files) | grep | Deferred (documented compatibility boundary) |
+| `sync_records_controller` (`queue.resetToPending` x3, `conflicts.resolve`, `snapshots.get`) / `home_controller` (`queue.changes`) use DAOs directly | grep | Deferred (Stage 4) |
+| No new import cycle: `data_cache_service` gained only `offline_models.dart`; no `lib/offline` file gained a `services/` import | static review | Verified by reading, not by analyzer |
+
+Documents that describe `119fbeb` are historical; the current claims above were checked against the working tree.

@@ -204,18 +204,43 @@ class OfflineStorage {
     required String recordId,
     required Map<String, Object?> data,
   }) async {
-    final info = await workspaces.current();
-    if (info != null && info.workspaceId != workspaceId) {
-      throw const OfflineScopeException.mismatch(
-        details: 'Workspace mismatch on reference snapshot write',
-      );
-    }
+    await _requireSnapshotWorkspace(workspaceId);
     await snapshots.put(
       workspaceId: workspaceId,
       type: type,
       recordId: recordId,
       data: data,
     );
+  }
+
+  /// Removes one reference snapshot (for example after Firebase confirmed
+  /// the record no longer exists). Absent snapshots are ignored.
+  Future<void> removeReferenceSnapshot({
+    required String workspaceId,
+    required String type,
+    required String recordId,
+  }) async {
+    await _requireSnapshotWorkspace(workspaceId);
+    await snapshots.delete(workspaceId, type, recordId);
+  }
+
+  /// Reference snapshots of [type] in [ownerUserId]'s namespace. Read-only;
+  /// the key already names environment and owner, so another owner's
+  /// snapshots are never returned.
+  Future<List<Map<String, Object?>>> listReferenceSnapshots({
+    required String ownerUserId,
+    required String type,
+  }) {
+    return snapshots.list(snapshotNamespace(ownerUserId), type);
+  }
+
+  Future<void> _requireSnapshotWorkspace(String workspaceId) async {
+    final info = await workspaces.current();
+    if (info != null && info.workspaceId != workspaceId) {
+      throw const OfflineScopeException.mismatch(
+        details: 'Workspace mismatch on reference snapshot access',
+      );
+    }
   }
 
   static bool get isAvailable => _instance != null;

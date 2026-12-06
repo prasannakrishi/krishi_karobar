@@ -37,7 +37,7 @@ $$\text{Key} = \text{workspaceId} \mid \text{entityType} \mid \text{recordId}$$
 
 1. **Stage 1 — Correctness & Safety Fixes (Completed)**
 2. **Stage 2 — Sembast Workspace Isolation & Key Hardening**
-3. **Stage 3 — Repository & Data Projection**
+3. **Stage 3 — Repository & Data Projection** (implemented, not validated)
 4. **Stage 4 — Remote Sync & Conflict Hardening**
 5. **Stage 5 — Cleanup & Performance Optimization**
 
@@ -51,3 +51,27 @@ $$\text{Key} = \text{workspaceId} \mid \text{entityType} \mid \text{recordId}$$
 - Activities retain `customerId`, `organizationId`, `vehicleId`, and `supervisorId`.
 - Vehicle assignment belongs to the Activity.
 - The exact method signature `generateActivityUid({required String serviceType, required String vehicleUId})` is 100% preserved.
+
+---
+
+## 5. Stage 3 Design: Repository & Data Projection
+
+**Status:** Implemented in working tree, NOT validated (no Flutter/Dart SDK in the authoring session; format, analyze, test, builds not run). Not committed.
+
+```text
+Controllers -> OfflineStorage / LocalRecordRepository -> DAOs -> Sembast
+                                                            |
+                          DataCacheService (read-only projection, Rx maps for the UI)
+                          ^ pending records + tombstones (repository, scope-validated)
+                          ^ reference snapshots (owner namespace, Authz-filtered)
+                          ^ remote events (only when no local row exists for the id)
+```
+
+- **Ownership:** Sembast owns business records. The cache holds derived in-memory copies and persists only reference snapshots (never pending data).
+- **Precedence:** pending local record > tombstone (hides) > remote event / snapshot.
+- **Workspace enforcement:** write scope = open workspace + role check; read scope = same, with `allowUnopenedWorkspace` only for startup reads (never for writes), still refusing another environment/owner.
+- **Session safety:** generation counter bumped on every clear; queued remote events are dropped, and a read that straddles a logout is discarded.
+- **UI compatibility:** observable maps, `getCache`, `getCachedRecord(s)`, `getRecordByValue`, `initializeForUser`, `clearCache` unchanged. Added: `refreshLocalProjection()`.
+- **Compatibility boundary (deferred):** controllers keep writing the cache after a successful repository save.
+- **Stage 4 dependencies:** sync-engine-owned snapshot writes; queue/conflict access behind repository APIs; conflict handling when a remote delete meets a pending edit.
+- **Tested / untested:** see `OFFLINE_MIGRATION_PLAN.md` Stage 3 section (tests written, none executed).

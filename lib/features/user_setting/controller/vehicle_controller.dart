@@ -294,18 +294,25 @@ class VehicleController extends GetxController {
 
         try {
           if (OfflineStorage.isAvailable) {
-            OfflineStorage.instance.snapshots.put(
-              workspaceId: OfflineStorage.snapshotNamespace(user.id),
-              type: 'users',
-              recordId: user.id,
-              data: user.toMap(),
-            );
-            OfflineStorage.instance.snapshots.put(
-              workspaceId: OfflineStorage.snapshotNamespace(user.id),
-              type: 'vehicles',
-              recordId: cachedVehicle.id,
-              data: cachedVehicle.toMap(),
-            );
+            void snapshotNotice(Object e) =>
+                debugPrint('VehicleController user snapshot notice: $e');
+
+            OfflineStorage.instance
+                .putReferenceSnapshot(
+                  workspaceId: OfflineStorage.snapshotNamespace(user.id),
+                  type: 'users',
+                  recordId: user.id,
+                  data: user.toMap(),
+                )
+                .catchError(snapshotNotice);
+            OfflineStorage.instance
+                .putReferenceSnapshot(
+                  workspaceId: OfflineStorage.snapshotNamespace(user.id),
+                  type: 'vehicles',
+                  recordId: cachedVehicle.id,
+                  data: cachedVehicle.toMap(),
+                )
+                .catchError(snapshotNotice);
           }
         } catch (e) {
           debugPrint('VehicleController user snapshot notice: $e');
