@@ -5,6 +5,7 @@ import 'package:nepali_utils/nepali_utils.dart';
 
 import '../../../models/models.dart';
 import '../../../features/authentication/controllers/login_controllers.dart';
+import '../../../features/home/controller/home_controller.dart';
 import '../../../features/user_setting/controller/vehicle_controller.dart';
 import '../../../services/data_cache_service.dart';
 import '../../../services/authorization_service.dart';
@@ -107,6 +108,17 @@ class ActivityController extends GetxController {
   }
 
   void _loadDefaultVehicle() {
+    if (Get.isRegistered<HomeController>()) {
+      final homeVId = Get.find<HomeController>().selectedVehicleId.value;
+      if (homeVId == 'all') {
+        selectedVehicleIds.clear();
+        return;
+      } else if (homeVId.isNotEmpty) {
+        selectedVehicleIds.assignAll([homeVId]);
+        return;
+      }
+    }
+
     if (Get.isRegistered<VehicleController>()) {
       final selected = VehicleController.instance.selectedVehicle.value;
       if (selected != null && selected.id.isNotEmpty) {
@@ -323,6 +335,14 @@ class ActivityController extends GetxController {
       if (exp.status == 'cancelled') return false;
       if (start != null && exp.createdAt.isBefore(start)) return false;
       if (end != null && exp.createdAt.isAfter(end)) return false;
+
+      if (selectedVehicleIds.isNotEmpty) {
+        if (exp.vehicleId == null ||
+            exp.vehicleId!.isEmpty ||
+            !selectedVehicleIds.contains(exp.vehicleId)) {
+          return false;
+        }
+      }
 
       if (typeFilter != 'All' && exp.expenseType != typeFilter) return false;
 

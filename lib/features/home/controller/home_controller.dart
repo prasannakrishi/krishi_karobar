@@ -118,6 +118,24 @@ class HomeController extends GetxController {
       }
     });
 
+    // Bi-directional sync with ActivityController vehicle filter
+    ever(selectedVehicleId, (vId) {
+      if (Get.isRegistered<ActivityController>()) {
+        final actCtrl = Get.find<ActivityController>();
+        if (vId == 'all') {
+          if (actCtrl.selectedVehicleIds.isNotEmpty) {
+            actCtrl.selectedVehicleIds.clear();
+            actCtrl.applyLocalFilters();
+          }
+        } else {
+          if (actCtrl.selectedVehicleIds.length != 1 || actCtrl.selectedVehicleIds.first != vId) {
+            actCtrl.selectedVehicleIds.assignAll([vId]);
+            actCtrl.applyLocalFilters();
+          }
+        }
+      }
+    });
+
     // Auto sync when online connectivity resumes
     if (Get.isRegistered<NetworkManager>()) {
       ever(NetworkManager.instance.connectionStatus, (status) {
@@ -263,6 +281,15 @@ class HomeController extends GetxController {
   void setSelectedVehicle(String? vehicleId) {
     if (vehicleId != null) {
       selectedVehicleId.value = vehicleId;
+      if (Get.isRegistered<ActivityController>()) {
+        final actCtrl = Get.find<ActivityController>();
+        if (vehicleId == 'all') {
+          actCtrl.selectedVehicleIds.clear();
+        } else {
+          actCtrl.selectedVehicleIds.assignAll([vehicleId]);
+        }
+        actCtrl.applyLocalFilters();
+      }
     }
   }
 
@@ -579,7 +606,7 @@ class HomeController extends GetxController {
   }
 
   String get currentNepaliDateFormatted {
-    return formatNepaliDate(DateTime.now(), pattern: 'yyyy MMMM d, EEEE');
+    return formatNepaliDateTime(DateTime.now(), pattern: 'yyyy MMMM d, h:mm a');
   }
 
   String get userInitial {
