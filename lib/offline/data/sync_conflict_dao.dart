@@ -33,6 +33,9 @@ class SyncConflictDao {
     required String recordId,
     required String conflictType,
     String? detail,
+    Map<String, Object?>? remoteData,
+    String? remoteUpdatedAt,
+    bool remoteDeleted = false,
     DatabaseClient? client,
   }) async {
     final existing = await findOpenFor(
@@ -46,6 +49,9 @@ class SyncConflictDao {
       final updated = existing.copyWith(
         conflictType: conflictType,
         detail: detail,
+        remoteData: remoteData,
+        remoteUpdatedAt: remoteUpdatedAt,
+        remoteDeleted: remoteDeleted,
       );
       await _store.record(_key(updated)).put(_c(client), updated.toMap());
       return updated;
@@ -60,6 +66,9 @@ class SyncConflictDao {
       status: ConflictStatus.open,
       detectedAt: DateTime.now().toUtc(),
       detail: detail,
+      remoteData: remoteData,
+      remoteUpdatedAt: remoteUpdatedAt,
+      remoteDeleted: remoteDeleted,
     );
 
     await _store.record(_key(conflict)).put(_c(client), conflict.toMap());

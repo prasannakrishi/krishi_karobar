@@ -135,6 +135,13 @@ class ConflictType {
   static const String paymentDueMismatch = 'payment_due_mismatch';
 
   static const String uidUnresolvable = 'uid_unresolvable';
+
+  /// A local delete met a server copy that another device changed after this
+  /// workspace loaded it. Nothing is deleted until the conflict is resolved.
+  static const String deleteVsUpdate = 'delete_vs_update';
+
+  /// A local update met a server copy that another device deleted.
+  static const String updateVsDelete = 'update_vs_delete';
 }
 
 class ConflictStatus {
@@ -166,6 +173,49 @@ class SyncErrorCategory {
   static const String network = 'network';
   static const String server = 'server';
   static const String unknown = 'unknown';
+
+  /// The record waits for (or is blocked by) a parent record.
+  static const String dependency = 'dependency';
+}
+
+/// Allowed queue status moves. The queue DAO refuses any other move, so a
+/// stale writer (a second tab, a late retry) can never reopen a conflicted
+/// entry or run an entry that is already in flight.
+class QueueTransitions {
+  QueueTransitions._();
+
+  static const Map<String, Set<String>> _allowed = {
+    QueueStatus.pending: {
+      QueueStatus.pending,
+      QueueStatus.syncing,
+      QueueStatus.blocked,
+      QueueStatus.failed,
+      QueueStatus.conflict,
+    },
+    QueueStatus.syncing: {
+      QueueStatus.pending,
+      QueueStatus.blocked,
+      QueueStatus.failed,
+      QueueStatus.conflict,
+    },
+    QueueStatus.blocked: {
+      QueueStatus.pending,
+      QueueStatus.syncing,
+      QueueStatus.blocked,
+      QueueStatus.failed,
+      QueueStatus.conflict,
+    },
+    QueueStatus.failed: {
+      QueueStatus.pending,
+      QueueStatus.syncing,
+      QueueStatus.conflict,
+    },
+    // Only an explicit resolution (or reset) leaves a conflict.
+    QueueStatus.conflict: {QueueStatus.pending},
+  };
+
+  static bool canMove(String from, String to) =>
+      _allowed[from]?.contains(to) ?? false;
 }
 
 /// Read-only reference data kept so the UI works offline.

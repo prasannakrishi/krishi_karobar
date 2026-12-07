@@ -1098,6 +1098,8 @@ class LocalRecordRepository {
     required String recordId,
     required String conflictType,
     String? detail,
+    Map<String, Object?>? remoteData,
+    bool remoteDeleted = false,
   }) {
     final type = SyncEntity.canonical(entityType);
 
@@ -1121,6 +1123,9 @@ class LocalRecordRepository {
         recordId: recordId,
         conflictType: conflictType,
         detail: detail,
+        remoteData: remoteData == null ? null : deepCopyMap(remoteData),
+        remoteUpdatedAt: remoteData?['updatedAt']?.toString(),
+        remoteDeleted: remoteDeleted,
         client: txn,
       );
 
@@ -1136,22 +1141,125 @@ class LocalRecordRepository {
     });
   }
 
-  /// Resolves an open conflict and resets its queue entry back to pending.
+  /// Resolves an open conflict. Nothing is lost silently: the local record
+  /// is kept for [ConflictResolution.keepLocal] / [ConflictResolution.merge]
+  /// and only discarded for [ConflictResolution.keepServer], which is an
+  /// explicit choice to take the server's state.
+  ///
+  /// * keep local / merge: the entry is retried on top of the server state
+  ///   the user has now seen. A server-side delete turns the record back
+  ///   into a create; a local delete against a changed server record is
+  ///   confirmed and runs against the new server state.
+  /// * keep server: the local record and its queue entry are removed. The
+  ///   conflict keeps the server copy, which also goes to the reference
+  ///   snapshot so the offline view shows it. A server-side delete just
+  ///   drops the local record and snapshot.
+  ///
+  /// The workspace must be open and its owner's access policy must allow
+  /// writing the entity (an unauthorized role can not resolve it).
   Future<void> resolveConflict(
     WorkspaceScope scope, {
     required String conflictId,
     required String resolution,
   }) {
     return _db.transaction((txn) async {
-      await _requireWorkspace(txn, scope);
-
       final conflict = await _conflicts.get(
         scope.workspaceId,
         conflictId,
         client: txn,
       );
 
-      if (conflict == null) return;
+      if (conflict == null) {
+        await _requireWorkspace(txn, scope);
+        return;
+      }
+      if (!conflict.isOpen) return;
+
+      await _requireWorkspace(txn, scope, writeType: conflict.entityType);
+
+      final type = conflict.entityType;
+      final record = await _records.get(
+        scope.workspaceId,
+        type,
+        conflict.recordId,
+        client: txn,
+      );
+
+      if (resolution == ConflictResolution.keepServer) {
+        if (record != null) {
+          await _records.delete(
+            scope.workspaceId,
+            type,
+            conflict.recordId,
+            client: txn,
+          );
+        }
+        await _queue.remove(
+          scope.workspaceId,
+          type,
+          conflict.recordId,
+          client: txn,
+        );
+        final referenceType = _referenceTypeOf(type);
+        if (referenceType != null) {
+          if (conflict.remoteDeleted || conflict.remoteData == null) {
+            if (conflict.remoteDeleted) {
+              await _snapshots.delete(
+                scope.workspaceId,
+                referenceType,
+                conflict.recordId,
+                client: txn,
+              );
+            }
+          } else {
+            await _snapshots.put(
+              workspaceId: scope.workspaceId,
+              type: referenceType,
+              recordId: conflict.recordId,
+              data: conflict.remoteData!,
+              client: txn,
+            );
+          }
+        }
+      } else if (record != null) {
+        if (conflict.remoteDeleted && !record.isDeleted) {
+          // The server copy is gone: keeping the local version re-creates it.
+          await _records.put(
+            record.copyWith(isNew: true, clearBaseUpdatedAt: true),
+            client: txn,
+          );
+          await _queue.resetToPending(
+            scope.workspaceId,
+            type,
+            conflict.recordId,
+            operation: SyncOperation.create,
+            resetAttempts: true,
+            client: txn,
+          );
+        } else {
+          if (conflict.remoteUpdatedAt != null) {
+            await _records.put(
+              record.copyWith(baseUpdatedAt: conflict.remoteUpdatedAt),
+              client: txn,
+            );
+          }
+          await _queue.resetToPending(
+            scope.workspaceId,
+            type,
+            conflict.recordId,
+            resetAttempts: true,
+            client: txn,
+          );
+        }
+      } else {
+        await _queue.resetToPending(
+          scope.workspaceId,
+          type,
+          conflict.recordId,
+          resetAttempts: true,
+          client: txn,
+        );
+      }
 
       await _conflicts.resolve(
         scope.workspaceId,
@@ -1159,15 +1267,30 @@ class LocalRecordRepository {
         resolution: resolution,
         client: txn,
       );
-
-      await _queue.resetToPending(
-        scope.workspaceId,
-        conflict.entityType,
-        conflict.recordId,
-        resetAttempts: true,
-        client: txn,
-      );
     });
+  }
+
+  static String? _referenceTypeOf(String type) {
+    switch (type) {
+      case SyncEntity.customer:
+        return ReferenceType.customer;
+      case SyncEntity.activity:
+        return ReferenceType.activity;
+      case SyncEntity.expense:
+        return ReferenceType.expense;
+      case SyncEntity.payment:
+        return ReferenceType.payment;
+      case SyncEntity.vehicle:
+        return ReferenceType.vehicle;
+      case SyncEntity.service:
+        return ReferenceType.service;
+      case SyncEntity.user:
+        return ReferenceType.user;
+      case SyncEntity.expenseCategory:
+        return ReferenceType.expenseCategory;
+      default:
+        return null;
+    }
   }
 
   /// Builds the stored record (index fields, owner type) and writes it with
