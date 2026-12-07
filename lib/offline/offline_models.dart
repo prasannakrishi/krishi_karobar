@@ -356,6 +356,9 @@ class SyncQueueEntry {
     this.lastError,
     this.lastErrorCategory,
     this.uidClaimed = false,
+    this.opId,
+    this.blockedBy,
+    this.sentPayloads,
   });
 
   factory SyncQueueEntry.fromMap(Map<String, Object?> map) {
@@ -372,6 +375,9 @@ class SyncQueueEntry {
       lastError: map['lastError']?.toString(),
       lastErrorCategory: map['lastErrorCategory']?.toString(),
       uidClaimed: map['uidClaimed'] == true,
+      opId: map['opId']?.toString(),
+      blockedBy: map['blockedBy']?.toString(),
+      sentPayloads: map['sentPayloads']?.toString(),
     );
   }
 
@@ -391,6 +397,20 @@ class SyncQueueEntry {
   /// retry must not claim (and burn) another number.
   final bool uidClaimed;
 
+  /// Stable identity of this queued operation. It survives every retry and
+  /// is replaced only when the operation itself changes (create -> delete).
+  /// Entries written before Stage 4 have none.
+  final String? opId;
+
+  /// `entityType/recordId` of the parent this entry waits for (blocked only).
+  final String? blockedBy;
+
+  /// JSON list (newest last, at most three) of the create payloads sent so
+  /// far. If Firebase holds exactly one of them, an earlier attempt landed
+  /// and only its acknowledgement was lost, so the retry is not an id
+  /// conflict.
+  final String? sentPayloads;
+
   String get queueId => LocalRecord.keyOf(workspaceId, entityType, recordId);
 
   SyncQueueEntry copyWith({
@@ -404,6 +424,10 @@ class SyncQueueEntry {
     String? lastErrorCategory,
     bool clearError = false,
     bool? uidClaimed,
+    String? opId,
+    String? blockedBy,
+    bool clearBlockedBy = false,
+    String? sentPayloads,
   }) {
     return SyncQueueEntry(
       workspaceId: workspaceId,
@@ -422,6 +446,11 @@ class SyncQueueEntry {
           ? null
           : (lastErrorCategory ?? this.lastErrorCategory),
       uidClaimed: uidClaimed ?? this.uidClaimed,
+      opId: opId ?? this.opId,
+      blockedBy: (clearBlockedBy || clearError)
+          ? null
+          : (blockedBy ?? this.blockedBy),
+      sentPayloads: sentPayloads ?? this.sentPayloads,
     );
   }
 
@@ -439,6 +468,9 @@ class SyncQueueEntry {
     'lastError': lastError,
     'lastErrorCategory': lastErrorCategory,
     'uidClaimed': uidClaimed,
+    'opId': opId,
+    'blockedBy': blockedBy,
+    'sentPayloads': sentPayloads,
   };
 }
 
@@ -458,6 +490,10 @@ class SyncConflict {
     this.resolvedAt,
     this.resolution,
     this.detail,
+    this.localData,
+    this.remoteData,
+    this.remoteUpdatedAt,
+    this.remoteDeleted = false,
   });
 
   factory SyncConflict.fromMap(Map<String, Object?> map) {
@@ -472,6 +508,14 @@ class SyncConflict {
       resolvedAt: _timeOrNull(map['resolvedAt']),
       resolution: map['resolution']?.toString(),
       detail: map['detail']?.toString(),
+      localData: map['localData'] is Map
+          ? deepCopyMap(map['localData'] as Map)
+          : null,
+      remoteData: map['remoteData'] is Map
+          ? deepCopyMap(map['remoteData'] as Map)
+          : null,
+      remoteUpdatedAt: map['remoteUpdatedAt']?.toString(),
+      remoteDeleted: map['remoteDeleted'] == true,
     );
   }
 
@@ -488,6 +532,21 @@ class SyncConflict {
   /// Short human-readable note (never a copy of the record).
   final String? detail;
 
+  /// The local version at detection time. Kept on the conflict itself, so
+  /// "keep server" (which removes the local record) never erases the only
+  /// copy of what the user typed.
+  final Map<String, Object?>? localData;
+
+  /// The server copy seen when the conflict was detected.
+  final Map<String, Object?>? remoteData;
+
+  /// `updatedAt` of [remoteData]. Keeping the local version means the user
+  /// has seen this server state, so it becomes the record's new base.
+  final String? remoteUpdatedAt;
+
+  /// The server copy no longer exists (another device deleted it).
+  final bool remoteDeleted;
+
   bool get isOpen => status == ConflictStatus.open;
 
   SyncConflict copyWith({
@@ -496,6 +555,10 @@ class SyncConflict {
     DateTime? resolvedAt,
     String? resolution,
     String? detail,
+    Map<String, Object?>? localData,
+    Map<String, Object?>? remoteData,
+    String? remoteUpdatedAt,
+    bool? remoteDeleted,
   }) {
     return SyncConflict(
       conflictId: conflictId,
@@ -508,6 +571,10 @@ class SyncConflict {
       resolvedAt: resolvedAt ?? this.resolvedAt,
       resolution: resolution ?? this.resolution,
       detail: detail ?? this.detail,
+      localData: localData ?? this.localData,
+      remoteData: remoteData ?? this.remoteData,
+      remoteUpdatedAt: remoteUpdatedAt ?? this.remoteUpdatedAt,
+      remoteDeleted: remoteDeleted ?? this.remoteDeleted,
     );
   }
 
@@ -522,6 +589,10 @@ class SyncConflict {
     'resolvedAt': resolvedAt == null ? null : _iso(resolvedAt!),
     'resolution': resolution,
     'detail': detail,
+    'localData': localData,
+    'remoteData': remoteData,
+    'remoteUpdatedAt': remoteUpdatedAt,
+    'remoteDeleted': remoteDeleted,
   };
 }
 

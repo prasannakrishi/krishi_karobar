@@ -1,4 +1,7 @@
+import 'dart:convert';
+
 import 'package:sembast/sembast.dart';
+import 'package:uuid/uuid.dart';
 
 import '../offline_constants.dart';
 import '../offline_models.dart';
@@ -53,7 +56,11 @@ class SyncQueueDao {
     return snapshots.map((s) => SyncQueueEntry.fromMap(s.value)).toList();
   }
 
-  /// Pending/blocked/failed entries whose retry time has arrived (or all if ignoreBackoff).
+  /// Entries the engine may run now: `pending` and `blocked` (a blocked
+  /// entry is re-checked every pass, so it runs as soon as its parent
+  /// finished) whose retry time has arrived. `failed` entries are permanent
+  /// until the user retries them, so they only run on a manual sync
+  /// ([ignoreBackoff]); an automatic run never retries them.
   Future<List<SyncQueueEntry>> nextRunnable(
     String workspaceId,
     DateTime now, {
@@ -62,10 +69,10 @@ class SyncQueueDao {
   }) async {
     final pending = await list(
       workspaceId,
-      statuses: const [
+      statuses: [
         QueueStatus.pending,
         QueueStatus.blocked,
-        QueueStatus.failed,
+        if (ignoreBackoff) QueueStatus.failed,
       ],
       client: client,
     );
@@ -129,6 +136,7 @@ class SyncQueueDao {
         status: QueueStatus.pending,
         attemptCount: 0,
         createdAt: DateTime.now().toUtc(),
+        opId: const Uuid().v4(),
       );
       await _put(entry, client);
       return entry;
@@ -143,6 +151,7 @@ class SyncQueueDao {
     final updated = existing.copyWith(
       status: QueueStatus.pending,
       clearNextAttemptAt: true,
+      clearBlockedBy: true,
     );
     await _put(updated, client);
     return updated;
@@ -173,6 +182,7 @@ class SyncQueueDao {
         status: QueueStatus.pending,
         attemptCount: 0,
         createdAt: DateTime.now().toUtc(),
+        opId: const Uuid().v4(),
       );
       await _put(entry, client);
       return entry;
@@ -186,28 +196,53 @@ class SyncQueueDao {
       operation: SyncOperation.delete,
       status: keepStatus ? existing.status : QueueStatus.pending,
       clearNextAttemptAt: true,
+      clearBlockedBy: true,
+      // A different operation is a different identity.
+      opId: existing.operation == SyncOperation.delete
+          ? existing.opId
+          : const Uuid().v4(),
     );
     await _put(updated, client);
     return updated;
   }
 
-  Future<void> markSyncing(
+  /// Claims an entry for this run: `pending`/`blocked`/`failed`, or a
+  /// `syncing` entry whose [lease] ran out (its worker died). Returns false
+  /// when another worker holds a live claim or the entry is conflicted or
+  /// gone, so two runs (two tabs, a late retry) never process one entry.
+  Future<bool> markSyncing(
     String workspaceId,
     String entityType,
     String recordId, {
+    Duration? lease,
     DatabaseClient? client,
   }) {
-    return _update(workspaceId, entityType, recordId, client, (entry) {
-      return entry.copyWith(
-        status: QueueStatus.syncing,
-        lastAttemptAt: DateTime.now().toUtc(),
-        clearNextAttemptAt: true,
-      );
-    });
+    final now = DateTime.now().toUtc();
+    return _update(
+      workspaceId,
+      entityType,
+      recordId,
+      client,
+      (entry) {
+        return entry.copyWith(
+          status: QueueStatus.syncing,
+          lastAttemptAt: now,
+          clearNextAttemptAt: true,
+          clearBlockedBy: true,
+        );
+      },
+      guard: (entry) {
+        if (entry.status == QueueStatus.syncing) {
+          return lease != null && _leaseExpired(entry, now, lease);
+        }
+        return QueueTransitions.canMove(entry.status, QueueStatus.syncing);
+      },
+    );
   }
 
   /// Retryable failure (network/server): stays pending, runs again after
-  /// [retryAfter]. The attempt counter increments.
+  /// [retryAfter]. The attempt counter increments unless [countAttempt] is
+  /// false (a paused run, e.g. sign-in expired, must not burn the budget).
   Future<void> markRetryLater(
     String workspaceId,
     String entityType,
@@ -215,19 +250,21 @@ class SyncQueueDao {
     required String category,
     required String message,
     required Duration retryAfter,
+    bool countAttempt = true,
     DatabaseClient? client,
   }) {
     return _update(workspaceId, entityType, recordId, client, (entry) {
       final now = DateTime.now().toUtc();
       return entry.copyWith(
         status: QueueStatus.pending,
-        attemptCount: entry.attemptCount + 1,
+        attemptCount: entry.attemptCount + (countAttempt ? 1 : 0),
         lastAttemptAt: now,
         nextAttemptAt: now.add(retryAfter),
         lastError: message,
         lastErrorCategory: category,
+        clearBlockedBy: true,
       );
-    });
+    }, guard: _notConflicted);
   }
 
   /// Non-retryable failure (permission/validation) or retries exhausted:
@@ -248,20 +285,73 @@ class SyncQueueDao {
         clearNextAttemptAt: true,
         lastError: message,
         lastErrorCategory: category,
+        clearBlockedBy: true,
       );
-    });
+    }, guard: _notConflicted);
   }
 
+  /// The entry waits for a parent ([blockedBy] = `entityType/recordId`). It
+  /// does not consume an attempt: waiting is not a failure. It is re-checked
+  /// on every run, so it proceeds as soon as the parent is synced.
   Future<void> markBlocked(
     String workspaceId,
     String entityType,
     String recordId, {
     required String message,
+    String? blockedBy,
+    Duration? retryAfter,
     DatabaseClient? client,
   }) {
     return _update(workspaceId, entityType, recordId, client, (entry) {
-      return entry.copyWith(status: QueueStatus.blocked, lastError: message);
+      final now = DateTime.now().toUtc();
+      return entry.copyWith(
+        status: QueueStatus.blocked,
+        lastAttemptAt: now,
+        nextAttemptAt: retryAfter == null ? null : now.add(retryAfter),
+        clearNextAttemptAt: retryAfter == null,
+        lastError: message,
+        lastErrorCategory: SyncErrorCategory.dependency,
+        blockedBy: blockedBy,
+      );
+    }, guard: _notConflicted);
+  }
+
+  /// Remembers the create payload about to be sent (see
+  /// [SyncQueueEntry.sentPayloads]); keeps the three most recent distinct
+  /// payloads.
+  Future<void> recordAttemptPayload(
+    String workspaceId,
+    String entityType,
+    String recordId,
+    Map<String, Object?> payload, {
+    DatabaseClient? client,
+  }) {
+    final encoded = jsonEncode(payload);
+    return _update(workspaceId, entityType, recordId, client, (entry) {
+      final history = decodeSentPayloads(
+        entry.sentPayloads,
+      ).map((p) => jsonEncode(p)).toList();
+      if (history.isEmpty || history.last != encoded) history.add(encoded);
+      final kept = history.length > 3
+          ? history.sublist(history.length - 3)
+          : history;
+      return entry.copyWith(sentPayloads: '[${kept.join(',')}]');
     });
+  }
+
+  /// Decodes [SyncQueueEntry.sentPayloads]; anything unreadable is ignored.
+  static List<Map<String, Object?>> decodeSentPayloads(String? raw) {
+    if (raw == null || raw.isEmpty) return const [];
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! List) return const [];
+      return [
+        for (final item in decoded)
+          if (item is Map) deepCopyMap(item),
+      ];
+    } catch (_) {
+      return const [];
+    }
   }
 
   Future<void> markConflict(
@@ -357,6 +447,64 @@ class SyncQueueDao {
     return stuck.length;
   }
 
+  /// Gives a claim back without counting an attempt: used when the worker
+  /// that holds it is shut down (logout, account switch) before finishing.
+  /// Only a `syncing` entry moves; a result already recorded is kept.
+  Future<bool> releaseClaim(
+    String workspaceId,
+    String entityType,
+    String recordId, {
+    DatabaseClient? client,
+  }) {
+    return _update(
+      workspaceId,
+      entityType,
+      recordId,
+      client,
+      (entry) => entry.copyWith(status: QueueStatus.pending),
+      guard: (entry) => entry.status == QueueStatus.syncing,
+    );
+  }
+
+  /// Puts `syncing` entries whose [lease] ran out back to pending. Their
+  /// worker stopped without reporting (app killed, database error inside a
+  /// failure handler); a live worker keeps its entry because every claim is
+  /// stamped with `lastAttemptAt`. Returns how many entries were reset.
+  Future<int> resetStaleSyncing(
+    String workspaceId, {
+    required Duration lease,
+    DateTime? now,
+    DatabaseClient? client,
+  }) async {
+    final at = (now ?? DateTime.now()).toUtc();
+
+    Future<int> run(DatabaseClient c) async {
+      final stuck = await list(
+        workspaceId,
+        statuses: const [QueueStatus.syncing],
+        client: c,
+      );
+      var reset = 0;
+      for (final entry in stuck) {
+        if (!_leaseExpired(entry, at, lease)) continue;
+        await _put(
+          entry.copyWith(
+            status: QueueStatus.pending,
+            clearNextAttemptAt: true,
+            lastError: 'The previous sync run stopped before finishing.',
+            lastErrorCategory: SyncErrorCategory.unknown,
+          ),
+          c,
+        );
+        reset++;
+      }
+      return reset;
+    }
+
+    if (client != null) return run(client);
+    return _db.transaction(run);
+  }
+
   Future<void> remove(
     String workspaceId,
     String entityType,
@@ -386,22 +534,39 @@ class SyncQueueDao {
     await _store.record(entry.queueId).put(_c(client), entry.toMap());
   }
 
-  Future<void> _update(
+  static bool _leaseExpired(
+    SyncQueueEntry entry,
+    DateTime now,
+    Duration lease,
+  ) {
+    final last = entry.lastAttemptAt;
+    return last == null || now.difference(last) >= lease;
+  }
+
+  static bool _notConflicted(SyncQueueEntry entry) =>
+      entry.status != QueueStatus.conflict;
+
+  /// Read-modify-write in one transaction. Returns whether the change was
+  /// applied: false when the entry is gone or [guard] refused it.
+  Future<bool> _update(
     String workspaceId,
     String entityType,
     String recordId,
     DatabaseClient? client,
-    SyncQueueEntry Function(SyncQueueEntry entry) change,
-  ) async {
-    final existing = await get(
-      workspaceId,
-      entityType,
-      recordId,
-      client: client,
-    );
+    SyncQueueEntry Function(SyncQueueEntry entry) change, {
+    bool Function(SyncQueueEntry entry)? guard,
+  }) async {
+    Future<bool> run(DatabaseClient c) async {
+      final existing = await get(workspaceId, entityType, recordId, client: c);
 
-    if (existing == null) return;
+      if (existing == null) return false;
+      if (guard != null && !guard(existing)) return false;
 
-    await _put(change(existing), client);
+      await _put(change(existing), c);
+      return true;
+    }
+
+    if (client != null) return run(client);
+    return _db.transaction(run);
   }
 }
