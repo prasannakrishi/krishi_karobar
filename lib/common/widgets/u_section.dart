@@ -49,10 +49,7 @@ class USection extends StatelessWidget {
               ],
             ),
             if (trailing != null)
-              GestureDetector(
-                onTap: onTrailingTap,
-                child: trailing,
-              ),
+              GestureDetector(onTap: onTrailingTap, child: trailing),
           ],
         ),
         const SizedBox(height: 10),

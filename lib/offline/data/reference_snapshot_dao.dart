@@ -13,8 +13,8 @@ class ReferenceSnapshotDao {
   ReferenceSnapshotDao(this._db);
 
   final Database _db;
-  final StoreRef<String, Map<String, Object?>> _store =
-      stringMapStoreFactory.store(OfflineStores.refSnapshot);
+  final StoreRef<String, Map<String, Object?>> _store = stringMapStoreFactory
+      .store(OfflineStores.refSnapshot);
 
   DatabaseClient _c(DatabaseClient? client) => client ?? _db;
 
@@ -32,13 +32,15 @@ class ReferenceSnapshotDao {
     DatabaseClient? client,
   }) async {
     final canonical = ReferenceType.canonical(type);
-    await _store.record(keyOf(workspaceId, canonical, recordId)).put(_c(client), {
-      'workspaceId': workspaceId,
-      'type': canonical,
-      'recordId': recordId,
-      'data': deepCopyMap(data),
-      'loadedAt': nowUtcIso(),
-    });
+    await _store
+        .record(keyOf(workspaceId, canonical, recordId))
+        .put(_c(client), {
+          'workspaceId': workspaceId,
+          'type': canonical,
+          'recordId': recordId,
+          'data': deepCopyMap(data),
+          'loadedAt': nowUtcIso(),
+        });
   }
 
   /// Replaces every snapshot of [type] for the workspace. Each record must

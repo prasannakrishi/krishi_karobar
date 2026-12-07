@@ -59,10 +59,18 @@ void main() {
       scope,
       entityType: SyncEntity.customer,
       recordId: 'c1',
-      data: {'id': 'c1', 'name': 'Ram', 'updatedAt': '2026-10-31T00:00:00.000Z'},
+      data: {
+        'id': 'c1',
+        'name': 'Ram',
+        'updatedAt': '2026-10-31T00:00:00.000Z',
+      },
       isNew: true,
     );
-    await storage.queue.markSyncing(scope.workspaceId, SyncEntity.customer, 'c1');
+    await storage.queue.markSyncing(
+      scope.workspaceId,
+      SyncEntity.customer,
+      'c1',
+    );
 
     gateway = _FakeGateway();
     engine = SyncEngine(
@@ -79,31 +87,37 @@ void main() {
     await db.close();
   });
 
-  Future<String?> status() async =>
-      (await storage.queue.get(scope.workspaceId, SyncEntity.customer, 'c1'))
-          ?.status;
+  Future<String?> status() async => (await storage.queue.get(
+    scope.workspaceId,
+    SyncEntity.customer,
+    'c1',
+  ))?.status;
 
-  test('repeated activation does not reset entries of a sync that is in flight',
-      () async {
-    gateway.hold = Completer<bool>();
-    final running = engine.syncNow(); // in flight, waiting on the connection
+  test(
+    'repeated activation does not reset entries of a sync that is in flight',
+    () async {
+      gateway.hold = Completer<bool>();
+      final running = engine.syncNow(); // in flight, waiting on the connection
 
-    expect(await engine.recoverInterruptedEntries(scope.workspaceId), 0);
-    expect(await engine.recoverInterruptedEntries(scope.workspaceId), 0);
-    expect(await status(), QueueStatus.syncing);
+      expect(await engine.recoverInterruptedEntries(scope.workspaceId), 0);
+      expect(await engine.recoverInterruptedEntries(scope.workspaceId), 0);
+      expect(await status(), QueueStatus.syncing);
 
-    gateway.hold!.complete(false);
-    await running;
-  });
+      gateway.hold!.complete(false);
+      await running;
+    },
+  );
 
-  test('an entry left syncing by an interrupted run is reset once nothing is in flight',
-      () async {
-    expect(await status(), QueueStatus.syncing);
+  test(
+    'an entry left syncing by an interrupted run is reset once nothing is in flight',
+    () async {
+      expect(await status(), QueueStatus.syncing);
 
-    expect(await engine.recoverInterruptedEntries(scope.workspaceId), 1);
-    expect(await status(), QueueStatus.pending);
+      expect(await engine.recoverInterruptedEntries(scope.workspaceId), 1);
+      expect(await status(), QueueStatus.pending);
 
-    // Nothing left to reset on a repeated activation.
-    expect(await engine.recoverInterruptedEntries(scope.workspaceId), 0);
-  });
+      // Nothing left to reset on a repeated activation.
+      expect(await engine.recoverInterruptedEntries(scope.workspaceId), 0);
+    },
+  );
 }

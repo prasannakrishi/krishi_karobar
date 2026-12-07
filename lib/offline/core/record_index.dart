@@ -34,8 +34,9 @@ class LocalRecordIndex {
       vehicleId = scopeVehicleId;
     }
 
-    final customerId =
-        canonical == SyncEntity.customer ? recordId : text(data['customerId']);
+    final customerId = canonical == SyncEntity.customer
+        ? recordId
+        : text(data['customerId']);
 
     return RecordIndexFields(
       vehicleId: vehicleId,

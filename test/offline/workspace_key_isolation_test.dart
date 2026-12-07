@@ -49,10 +49,14 @@ void main() {
     await records.put(_record(_a, 'c1', name: 'from A'));
     await records.put(_record(_b, 'c1', name: 'from B'));
 
-    expect((await records.get(_a, SyncEntity.customer, 'c1'))!.data['name'],
-        'from A');
-    expect((await records.get(_b, SyncEntity.customer, 'c1'))!.data['name'],
-        'from B');
+    expect(
+      (await records.get(_a, SyncEntity.customer, 'c1'))!.data['name'],
+      'from A',
+    );
+    expect(
+      (await records.get(_b, SyncEntity.customer, 'c1'))!.data['name'],
+      'from B',
+    );
     expect(await records.count(_a), 1);
     expect(await records.count(_b), 1);
   });
@@ -115,28 +119,30 @@ void main() {
     expect(entry.queueId, 'dev|user-a|customer|c1');
   });
 
-  test('reference snapshots of two workspaces do not overwrite each other',
-      () async {
-    await snapshots.put(
-      workspaceId: _a,
-      type: 'customers',
-      recordId: 'c1',
-      data: {'id': 'c1', 'name': 'A'},
-    );
-    await snapshots.put(
-      workspaceId: _b,
-      type: 'customers',
-      recordId: 'c1',
-      data: {'id': 'c1', 'name': 'B'},
-    );
+  test(
+    'reference snapshots of two workspaces do not overwrite each other',
+    () async {
+      await snapshots.put(
+        workspaceId: _a,
+        type: 'customers',
+        recordId: 'c1',
+        data: {'id': 'c1', 'name': 'A'},
+      );
+      await snapshots.put(
+        workspaceId: _b,
+        type: 'customers',
+        recordId: 'c1',
+        data: {'id': 'c1', 'name': 'B'},
+      );
 
-    expect((await snapshots.get(_a, 'customer', 'c1'))!['name'], 'A');
-    expect((await snapshots.get(_b, 'customer', 'c1'))!['name'], 'B');
+      expect((await snapshots.get(_a, 'customer', 'c1'))!['name'], 'A');
+      expect((await snapshots.get(_b, 'customer', 'c1'))!['name'], 'B');
 
-    await snapshots.delete(_a, 'customer', 'c1');
-    expect(await snapshots.get(_a, 'customer', 'c1'), isNull);
-    expect(await snapshots.get(_b, 'customer', 'c1'), isNotNull);
-  });
+      await snapshots.delete(_a, 'customer', 'c1');
+      expect(await snapshots.get(_a, 'customer', 'c1'), isNull);
+      expect(await snapshots.get(_b, 'customer', 'c1'), isNotNull);
+    },
+  );
 
   test('a snapshot write with a malformed workspace id is refused', () async {
     for (final bad in ['', 'dev', 'dev|u|v', 'dev| ']) {
@@ -154,36 +160,44 @@ void main() {
     expect(await snapshots.count(_a), 0);
   });
 
-  test('conflicts are keyed per workspace and resolve only in their own',
-      () async {
-    final ca = await conflicts.open(
-      workspaceId: _a,
-      entityType: SyncEntity.customer,
-      recordId: 'c1',
-      conflictType: ConflictType.idConflict,
-    );
-    final cb = await conflicts.open(
-      workspaceId: _b,
-      entityType: SyncEntity.customer,
-      recordId: 'c1',
-      conflictType: ConflictType.idConflict,
-    );
+  test(
+    'conflicts are keyed per workspace and resolve only in their own',
+    () async {
+      final ca = await conflicts.open(
+        workspaceId: _a,
+        entityType: SyncEntity.customer,
+        recordId: 'c1',
+        conflictType: ConflictType.idConflict,
+      );
+      final cb = await conflicts.open(
+        workspaceId: _b,
+        entityType: SyncEntity.customer,
+        recordId: 'c1',
+        conflictType: ConflictType.idConflict,
+      );
 
-    expect(await conflicts.countOpen(_a), 1);
-    expect(await conflicts.countOpen(_b), 1);
+      expect(await conflicts.countOpen(_a), 1);
+      expect(await conflicts.countOpen(_b), 1);
 
-    // B cannot resolve or read A's conflict by its bare id.
-    expect(await conflicts.get(_b, ca.conflictId), isNull);
-    await conflicts.resolve(_b, ca.conflictId,
-        resolution: ConflictResolution.keepLocal);
-    expect(await conflicts.countOpen(_a), 1);
+      // B cannot resolve or read A's conflict by its bare id.
+      expect(await conflicts.get(_b, ca.conflictId), isNull);
+      await conflicts.resolve(
+        _b,
+        ca.conflictId,
+        resolution: ConflictResolution.keepLocal,
+      );
+      expect(await conflicts.countOpen(_a), 1);
 
-    await conflicts.resolve(_a, ca.conflictId,
-        resolution: ConflictResolution.keepLocal);
-    expect(await conflicts.countOpen(_a), 0);
-    expect(await conflicts.countOpen(_b), 1);
-    expect(await conflicts.get(_b, cb.conflictId), isNotNull);
-  });
+      await conflicts.resolve(
+        _a,
+        ca.conflictId,
+        resolution: ConflictResolution.keepLocal,
+      );
+      expect(await conflicts.countOpen(_a), 0);
+      expect(await conflicts.countOpen(_b), 1);
+      expect(await conflicts.get(_b, cb.conflictId), isNotNull);
+    },
+  );
 
   test('raw store keys are workspace scoped', () async {
     await records.put(_record(_a, 'c1'));

@@ -6,9 +6,7 @@ class PaymentHistoryBinding extends Bindings {
   @override
   void dependencies() {
     if (!Get.isRegistered<PaymentHistoryController>()) {
-      Get.lazyPut<PaymentHistoryController>(
-            () => PaymentHistoryController(),
-      );
+      Get.lazyPut<PaymentHistoryController>(() => PaymentHistoryController());
     }
   }
 }

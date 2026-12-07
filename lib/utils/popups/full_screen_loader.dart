@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -19,9 +18,7 @@ class UFullScreenLoader {
       builder: (_) => PopScope(
         canPop: false,
         child: Container(
-          color: isDarkMode(Get.context!)
-              ? UColors.dark
-              : UColors.white,
+          color: isDarkMode(Get.context!) ? UColors.dark : UColors.white,
           width: double.infinity,
           height: double.infinity,
           child: Center(
@@ -30,10 +27,7 @@ class UFullScreenLoader {
               children: [
                 const CircularProgressIndicator(),
                 const SizedBox(height: 20),
-                Text(
-                  text,
-                  style: Theme.of(Get.context!).textTheme.bodyMedium,
-                ),
+                Text(text, style: Theme.of(Get.context!).textTheme.bodyMedium),
               ],
             ),
           ),
@@ -47,7 +41,10 @@ class UFullScreenLoader {
   }
 
   /// Convenience wrapper for starting loader
-  static void startLoading({String text = 'Loading...', String animation = ''}) {
+  static void startLoading({
+    String text = 'Loading...',
+    String animation = '',
+  }) {
     openLoadingDialog(text, animation);
   }
 

@@ -130,15 +130,16 @@ class LocationService {
       final url = Uri.parse(
         'https://nominatim.openstreetmap.org/reverse?format=json&lat=$latitude&lon=$longitude&zoom=14&addressdetails=1',
       );
-      final response = await http.get(url, headers: {
-        'User-Agent': 'KrishiKarobarApp/1.0',
-      }).timeout(const Duration(seconds: 4));
+      final response = await http
+          .get(url, headers: {'User-Agent': 'KrishiKarobarApp/1.0'})
+          .timeout(const Duration(seconds: 4));
 
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
         if (data is Map && data['address'] is Map) {
           final address = Map<String, dynamic>.from(data['address'] as Map);
-          final placeName = address['suburb'] ??
+          final placeName =
+              address['suburb'] ??
               address['village'] ??
               address['town'] ??
               address['city_district'] ??

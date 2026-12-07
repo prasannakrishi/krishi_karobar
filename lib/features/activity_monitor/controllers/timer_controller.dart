@@ -110,7 +110,9 @@ class TimerController extends GetxController {
 
     _updateElapsed();
 
-    if (elapsedMilliseconds.value <= 0 && startTime != null && endTime != null) {
+    if (elapsedMilliseconds.value <= 0 &&
+        startTime != null &&
+        endTime != null) {
       final diff = endTime!.difference(startTime!);
       if (diff > Duration.zero) {
         accumulated = diff;

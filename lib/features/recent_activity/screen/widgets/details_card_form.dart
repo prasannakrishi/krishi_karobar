@@ -21,8 +21,7 @@ class DetailsCardForm extends StatefulWidget {
   final ActivityController controller;
 
   @override
-  State<DetailsCardForm> createState() =>
-      _DetailsCardFormState();
+  State<DetailsCardForm> createState() => _DetailsCardFormState();
 }
 
 class _DetailsCardFormState extends State<DetailsCardForm> {
@@ -63,8 +62,12 @@ class _DetailsCardFormState extends State<DetailsCardForm> {
 
     if (startLoc == null) {
       try {
-        final locData = await LocationService.instance.getActivityLocations(widget.entry.id);
-        if (locData != null && locData['startLocation'] != null && locData['startLocation'] is Map) {
+        final locData = await LocationService.instance.getActivityLocations(
+          widget.entry.id,
+        );
+        if (locData != null &&
+            locData['startLocation'] != null &&
+            locData['startLocation'] is Map) {
           startLoc = ActivityLocationModel.fromMap(
             Map<String, dynamic>.from(locData['startLocation'] as Map),
           );
@@ -101,18 +104,11 @@ class _DetailsCardFormState extends State<DetailsCardForm> {
       return;
     }
 
-    await widget.controller.updateDescription(
-      widget.entry,
-      value,
-    );
+    await widget.controller.updateDescription(widget.entry, value);
   }
 
   void _openPayment() {
-    Get.dialog(
-      PaymentDialog(
-        customerId: widget.entry.customerId,
-      ),
-    );
+    Get.dialog(PaymentDialog(customerId: widget.entry.customerId));
   }
 
   void _openBill() {
@@ -121,8 +117,11 @@ class _DetailsCardFormState extends State<DetailsCardForm> {
 
     // 1. Search cache.payments for all PaymentModel containing activity.id
     final matchingPayments = cache.payments.values
-        .where((payment) =>
-            payment.allocations.any((alloc) => alloc.activityId == activity.id))
+        .where(
+          (payment) => payment.allocations.any(
+            (alloc) => alloc.activityId == activity.id,
+          ),
+        )
         .toList();
 
     matchingPayments.sort((a, b) => b.paidAt.compareTo(a.paidAt));
@@ -142,7 +141,9 @@ class _DetailsCardFormState extends State<DetailsCardForm> {
               return ListTile(
                 leading: const Icon(Icons.receipt_long, color: Colors.teal),
                 title: Text('Receipt #${payment.uId}'),
-                subtitle: Text('Amount: रु ${payment.amount} • ${formatNepaliDateTimeShort(payment.paidAt)}'),
+                subtitle: Text(
+                  'Amount: रु ${payment.amount} • ${formatNepaliDateTimeShort(payment.paidAt)}',
+                ),
                 onTap: () {
                   Get.back();
                   Get.dialog(PaymentSlip(payment: payment));
@@ -166,7 +167,10 @@ class _DetailsCardFormState extends State<DetailsCardForm> {
     Get.dialog(PaymentSlip(payment: syntheticPayment));
   }
 
-  PaymentModel _createSyntheticPayment(ActivityModel activity, DataCacheService cache) {
+  PaymentModel _createSyntheticPayment(
+    ActivityModel activity,
+    DataCacheService cache,
+  ) {
     final sameTimeActivities = cache.activities.values.where((a) {
       if (a.customerId != activity.customerId) return false;
       if (a.paidAmount <= 0 && a.discountAmount <= 0) return false;
@@ -221,27 +225,32 @@ class _DetailsCardFormState extends State<DetailsCardForm> {
   Widget build(BuildContext context) {
     final cache = DataCacheService.instance;
 
-    final vehicle =cache.vehicles[widget.entry.vehicleId];
+    final vehicle = cache.vehicles[widget.entry.vehicleId];
 
-    final customer =cache.customers[widget.entry.customerId];
+    final customer = cache.customers[widget.entry.customerId];
 
-    final service =cache.services[widget.entry.serviceId];
+    final service = cache.services[widget.entry.serviceId];
 
     return Card(
       elevation: 3,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-      ),
-      color: const Color.fromARGB(255,228,247,248),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      color: const Color.fromARGB(255, 228, 247, 248),
       child: Padding(
         padding: const EdgeInsets.all(10),
         child: Column(
-          crossAxisAlignment:
-          CrossAxisAlignment.stretch,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _buildBasicInfo(vehicle?.number ?? '-',customer?.name ?? '-',customer?.uId ?? ''),
+            _buildBasicInfo(
+              vehicle?.number ?? '-',
+              customer?.name ?? '-',
+              customer?.uId ?? '',
+            ),
             const SizedBox(height: 8),
-            _buildServiceInfo(customer?.address ?? '',service?.name ?? '-', widget.entry.rate),
+            _buildServiceInfo(
+              customer?.address ?? '',
+              service?.name ?? '-',
+              widget.entry.rate,
+            ),
             const SizedBox(height: 8),
             _buildTimeInfo(),
             const SizedBox(height: 8),
@@ -258,35 +267,51 @@ class _DetailsCardFormState extends State<DetailsCardForm> {
     );
   }
 
-  Widget _buildBasicInfo(String vehicleNumber,String customerName, String customerUId) {
+  Widget _buildBasicInfo(
+    String vehicleNumber,
+    String customerName,
+    String customerUId,
+  ) {
     return Row(
       children: [
         Flexible(
           flex: 1,
-          child: CustomDecoration.uTextField('Vehicle Number',vehicleNumber),
+          child: CustomDecoration.uTextField('Vehicle Number', vehicleNumber),
         ),
         const SizedBox(width: 5),
         Flexible(
           flex: 2,
-          child: CustomDecoration.uTextField('Customer Name', "$customerName  ($customerUId)"),
+          child: CustomDecoration.uTextField(
+            'Customer Name',
+            "$customerName  ($customerUId)",
+          ),
         ),
       ],
     );
   }
 
-  Widget _buildServiceInfo(String customerAddress,String serviceName,int rate) {
+  Widget _buildServiceInfo(
+    String customerAddress,
+    String serviceName,
+    int rate,
+  ) {
     return Row(
       children: [
         Expanded(
-          child: CustomDecoration.uTextField('Customer Address',customerAddress),
+          child: CustomDecoration.uTextField(
+            'Customer Address',
+            customerAddress,
+          ),
         ),
         const SizedBox(width: 5),
         Expanded(
-          child: CustomDecoration.uTextField('Service Type',serviceName),
+          child: CustomDecoration.uTextField('Service Type', serviceName),
         ),
         const SizedBox(width: 5),
         Expanded(
-          child: CustomDecoration.uTextField('Rate / Hour','रु ${rate.toStringAsFixed(0)}',
+          child: CustomDecoration.uTextField(
+            'Rate / Hour',
+            'रु ${rate.toStringAsFixed(0)}',
           ),
         ),
       ],
@@ -299,20 +324,21 @@ class _DetailsCardFormState extends State<DetailsCardForm> {
         Expanded(
           child: CustomDecoration.uTextField(
             'Start Time',
-            _formatTime(widget.entry.startTime)
+            _formatTime(widget.entry.startTime),
           ),
         ),
         const SizedBox(width: 5),
         Expanded(
           child: CustomDecoration.uTextField(
             'End Time',
-            _formatTime(widget.entry.endTime)
+            _formatTime(widget.entry.endTime),
           ),
         ),
         const SizedBox(width: 5),
         Expanded(
-          child: CustomDecoration.uTextField('Duration',
-            widget.controller.secondsToHHMMSS(widget.entry.duration)
+          child: CustomDecoration.uTextField(
+            'Duration',
+            widget.controller.secondsToHHMMSS(widget.entry.duration),
           ),
         ),
       ],
@@ -355,7 +381,8 @@ class _DetailsCardFormState extends State<DetailsCardForm> {
 
   Widget _buildPaymentButton() {
     final hasDue = widget.entry.dueAmount > 0;
-    final hasPaid = widget.entry.paidAmount > 0 || widget.entry.discountAmount > 0;
+    final hasPaid =
+        widget.entry.paidAmount > 0 || widget.entry.discountAmount > 0;
 
     if (hasDue && hasPaid) {
       return Row(
@@ -398,20 +425,14 @@ class _DetailsCardFormState extends State<DetailsCardForm> {
     return SizedBox(
       height: 48,
       child: ElevatedButton.icon(
-        onPressed: hasDue
-            ? _openPayment
-            : (hasPaid ? _openBill : null),
+        onPressed: hasDue ? _openPayment : (hasPaid ? _openBill : null),
         icon: Icon(hasDue ? Icons.payments : Icons.receipt_long, size: 20),
-        label: Text(
-          hasDue ? 'Collect Customer Payment' : 'View Bill',
-        ),
+        label: Text(hasDue ? 'Collect Customer Payment' : 'View Bill'),
         style: ElevatedButton.styleFrom(
           padding: EdgeInsets.zero,
           minimumSize: const Size(double.infinity, 48),
           alignment: Alignment.center,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(8),
-          ),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
         ),
       ),
     );
@@ -425,11 +446,10 @@ class _DetailsCardFormState extends State<DetailsCardForm> {
       maxLines: 1,
       decoration: CustomDecoration.uInputDecoration(
         labelText: 'Description',
-        fillColor: const Color.fromARGB(73,249,251,250),
+        fillColor: const Color.fromARGB(73, 249, 251, 250),
       ),
       onFieldSubmitted: (_) => _saveDescription(),
-      onTapOutside: (_) =>
-          _descriptionFocusNode.unfocus(),
+      onTapOutside: (_) => _descriptionFocusNode.unfocus(),
     );
   }
 
@@ -437,7 +457,8 @@ class _DetailsCardFormState extends State<DetailsCardForm> {
     final startLoc = widget.entry.startLocation;
     final isAdmin = Authz.canViewActivityGps();
 
-    final locationText = _placeName ??
+    final locationText =
+        _placeName ??
         (startLoc != null
             ? '${startLoc.latitude.toStringAsFixed(4)}, ${startLoc.longitude.toStringAsFixed(4)} (Fetching place name...)'
             : 'Location not captured');
@@ -520,10 +541,7 @@ class _DetailsCardFormState extends State<DetailsCardForm> {
           Expanded(
             child: Text(
               locationText,
-              style: TextStyle(
-                fontSize: 12,
-                color: Colors.grey.shade800,
-              ),
+              style: TextStyle(fontSize: 12, color: Colors.grey.shade800),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),

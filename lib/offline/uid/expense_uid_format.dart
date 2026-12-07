@@ -62,7 +62,8 @@ class ExpenseUidFormat {
 
     if (code.isEmpty || !_vehicleCodePattern.hasMatch(code)) {
       throw ExpenseUidException.invalid(
-        message: 'The vehicle code "$vehicleCode" cannot be used in an '
+        message:
+            'The vehicle code "$vehicleCode" cannot be used in an '
             'Expense uId.',
       );
     }
@@ -81,13 +82,15 @@ class ExpenseUidFormat {
   /// is not a `V...` vehicle uId, so a bad value never produces a wrong
   /// code silently.
   static String vehicleCodeFromVehicleUId(String vehicleUId) {
-    final match =
-        RegExp(r'^V[A-Z]*\d-(\d+)$').firstMatch(vehicleUId.trim().toUpperCase());
+    final match = RegExp(
+      r'^V[A-Z]*\d-(\d+)$',
+    ).firstMatch(vehicleUId.trim().toUpperCase());
     final serial = match == null ? null : int.tryParse(match.group(1)!);
 
     if (serial == null || serial < 1) {
       throw ExpenseUidException.invalid(
-        message: 'The vehicle uId "$vehicleUId" cannot be turned into an '
+        message:
+            'The vehicle uId "$vehicleUId" cannot be turned into an '
             'Expense vehicle code.',
       );
     }

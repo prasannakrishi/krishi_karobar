@@ -46,7 +46,9 @@ class FirebaseService {
       return true;
     } catch (error) {
       if (_isNetworkError(error)) {
-        debugPrint('FirebaseService: Offline mode - saved locally [$recordPath]');
+        debugPrint(
+          'FirebaseService: Offline mode - saved locally [$recordPath]',
+        );
         return true;
       }
       throw _mapError('saving', recordPath, error);
@@ -68,7 +70,9 @@ class FirebaseService {
       return true;
     } catch (error) {
       if (_isNetworkError(error)) {
-        debugPrint('FirebaseService: Offline mode - set value locally [$cleanPath]');
+        debugPrint(
+          'FirebaseService: Offline mode - set value locally [$cleanPath]',
+        );
         return true;
       }
       throw _mapError('setting value', cleanPath, error);
@@ -94,7 +98,9 @@ class FirebaseService {
       return true;
     } catch (error) {
       if (_isNetworkError(error)) {
-        debugPrint('FirebaseService: Offline mode - updated locally [$recordPath]');
+        debugPrint(
+          'FirebaseService: Offline mode - updated locally [$recordPath]',
+        );
         return true;
       }
       throw _mapError('updating', recordPath, error);
@@ -114,7 +120,9 @@ class FirebaseService {
       return true;
     } catch (error) {
       if (_isNetworkError(error)) {
-        debugPrint('FirebaseService: Offline mode - updated multiple records locally');
+        debugPrint(
+          'FirebaseService: Offline mode - updated multiple records locally',
+        );
         return true;
       }
       throw _mapError('updating multiple records', null, error);
@@ -203,7 +211,9 @@ class FirebaseService {
       return true;
     } catch (error) {
       if (_isNetworkError(error)) {
-        debugPrint('FirebaseService: Offline mode - deleted locally [$recordPath]');
+        debugPrint(
+          'FirebaseService: Offline mode - deleted locally [$recordPath]',
+        );
         return true;
       }
       throw _mapError('deleting', recordPath, error);
@@ -236,16 +246,17 @@ class FirebaseService {
 
   bool _isNetworkError(Object error) {
     final msg = error.toString().toLowerCase();
-    if (msg.contains('permission-denied') || msg.contains('permission denied')) {
+    if (msg.contains('permission-denied') ||
+        msg.contains('permission denied')) {
       return false;
     }
     return msg.contains('socket') ||
-           msg.contains('network') ||
-           msg.contains('timeout') ||
-           msg.contains('disconnected') ||
-           msg.contains('unavailable') ||
-           msg.contains('failed host lookup') ||
-           msg.contains('network-request-failed');
+        msg.contains('network') ||
+        msg.contains('timeout') ||
+        msg.contains('disconnected') ||
+        msg.contains('unavailable') ||
+        msg.contains('failed host lookup') ||
+        msg.contains('network-request-failed');
   }
 
   String? _cleanPath(String path) {
@@ -281,11 +292,7 @@ class FirebaseService {
   }
 
   AppException _mapError(String operation, String? path, Object error) {
-    final mapped = AppException.from(
-      error,
-      operation: operation,
-      path: path,
-    );
+    final mapped = AppException.from(error, operation: operation, path: path);
 
     _logError(operation, path, mapped);
 

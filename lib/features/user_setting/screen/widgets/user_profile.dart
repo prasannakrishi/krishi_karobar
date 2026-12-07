@@ -5,9 +5,7 @@ import '../../../authentication/controllers/login_controllers.dart';
 import '../profile_screen.dart';
 
 class UserProfile extends StatelessWidget {
-  const UserProfile({
-    super.key,
-  });
+  const UserProfile({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -27,7 +25,7 @@ class UserProfile extends StatelessWidget {
                       child: Icon(Iconsax.user, size: 30),
                     ),
                   ),
-                  const SizedBox(width: 10,),
+                  const SizedBox(width: 10),
                   Expanded(
                     flex: 2,
                     child: Column(
@@ -40,7 +38,6 @@ class UserProfile extends StatelessWidget {
                           style: Theme.of(context).textTheme.headlineSmall,
                         ),
                         const SizedBox(height: 5),
-
                       ],
                     ),
                   ),
@@ -52,17 +49,16 @@ class UserProfile extends StatelessWidget {
                         IconButton(
                           icon: const Icon(Iconsax.edit),
                           onPressed: () => Get.to(() => const ProfileScreen()),
-                        )
+                        ),
                       ],
                     ),
                   ),
                 ],
               ),
-            ]
-          )
-        ]
-      )
+            ],
+          ),
+        ],
+      ),
     );
   }
 }
-

@@ -111,11 +111,19 @@ class _ActivityFormDialogState extends State<ActivityFormDialog> {
 
   List<VehicleModel> get availableVehicles {
     final user = LoginController.loginUser;
-    final assignedIds = user.assignedVehicleIds.map((id) => id.trim()).where((id) => id.isNotEmpty).toList();
-    if (user.hasRole(UserRoles.admin) || user.hasRole(UserRoles.superAdmin) || user.hasRole(UserRoles.manager) || assignedIds.isEmpty) {
+    final assignedIds = user.assignedVehicleIds
+        .map((id) => id.trim())
+        .where((id) => id.isNotEmpty)
+        .toList();
+    if (user.hasRole(UserRoles.admin) ||
+        user.hasRole(UserRoles.superAdmin) ||
+        user.hasRole(UserRoles.manager) ||
+        assignedIds.isEmpty) {
       return cache.vehicles.values.where((v) => v.isActive).toList();
     }
-    return cache.vehicles.values.where((v) => v.isActive && assignedIds.contains(v.id)).toList();
+    return cache.vehicles.values
+        .where((v) => v.isActive && assignedIds.contains(v.id))
+        .toList();
   }
 
   List<ServiceModel> get supportedServices {
@@ -133,7 +141,8 @@ class _ActivityFormDialogState extends State<ActivityFormDialog> {
       final defaultVehicle = vehicles.first;
       selectedVehicleId = defaultVehicle.id;
 
-      if (defaultVehicle.serviceId != null && defaultVehicle.serviceId!.isNotEmpty) {
+      if (defaultVehicle.serviceId != null &&
+          defaultVehicle.serviceId!.isNotEmpty) {
         final s = cache.services[defaultVehicle.serviceId];
         if (s != null && defaultVehicle.supportServiceIds.contains(s.id)) {
           selectedServiceId = s.id;
@@ -208,7 +217,11 @@ class _ActivityFormDialogState extends State<ActivityFormDialog> {
       updatedBy: LoginController.loginUser.id,
     );
 
-    await firebaseService.saveRecord('customers', customer.id, customer.toMap());
+    await firebaseService.saveRecord(
+      'customers',
+      customer.id,
+      customer.toMap(),
+    );
 
     // A failed local save aborts: the customer is neither cached nor linked
     // to the activity, and _submit shows the error.
@@ -238,8 +251,14 @@ class _ActivityFormDialogState extends State<ActivityFormDialog> {
 
     if (!_formKey.currentState!.validate()) return;
 
-    if (customerNameController.text.trim().isEmpty || selectedVehicleId == null || selectedServiceId == null) {
-      Get.snackbar('Error', 'Please enter Customer Name and select Vehicle and Service.', snackPosition: SnackPosition.BOTTOM);
+    if (customerNameController.text.trim().isEmpty ||
+        selectedVehicleId == null ||
+        selectedServiceId == null) {
+      Get.snackbar(
+        'Error',
+        'Please enter Customer Name and select Vehicle and Service.',
+        snackPosition: SnackPosition.BOTTOM,
+      );
       return;
     }
 
@@ -252,7 +271,11 @@ class _ActivityFormDialogState extends State<ActivityFormDialog> {
     final description = descriptionController.text.trim();
 
     if ((paidAmount + discount) > amount) {
-      Get.snackbar('Error', 'Paid amount + discount cannot exceed total amount.', snackPosition: SnackPosition.BOTTOM);
+      Get.snackbar(
+        'Error',
+        'Paid amount + discount cannot exceed total amount.',
+        snackPosition: SnackPosition.BOTTOM,
+      );
       return;
     }
 
@@ -261,7 +284,9 @@ class _ActivityFormDialogState extends State<ActivityFormDialog> {
     });
 
     final dueAmount = amount - paidAmount - discount;
-    final status = (paidAmount + discount) >= amount ? 'paid' : ((paidAmount + discount) > 0 ? 'partial' : 'due');
+    final status = (paidAmount + discount) >= amount
+        ? 'paid'
+        : ((paidAmount + discount) > 0 ? 'partial' : 'due');
 
     final sequenceService = Get.find<SequenceService>();
     final user = LoginController.loginUser;
@@ -312,9 +337,7 @@ class _ActivityFormDialogState extends State<ActivityFormDialog> {
         updatedAt: currentTime,
       );
 
-      final updates = <String, dynamic>{
-        'activities/$id': activity.toMap(),
-      };
+      final updates = <String, dynamic>{'activities/$id': activity.toMap()};
 
       String? paymentId;
       PaymentModel? payment;
@@ -397,7 +420,11 @@ class _ActivityFormDialogState extends State<ActivityFormDialog> {
           isLoading = false;
         });
       }
-      Get.snackbar('Error', AppException.messageOf(e), snackPosition: SnackPosition.BOTTOM);
+      Get.snackbar(
+        'Error',
+        AppException.messageOf(e),
+        snackPosition: SnackPosition.BOTTOM,
+      );
     }
   }
 
@@ -457,9 +484,13 @@ class _ActivityFormDialogState extends State<ActivityFormDialog> {
                     ),
                     const SizedBox(width: 6),
                     IconButton(
-                      tooltip: showNewCustomerFields ? 'Hide Customer Details' : 'Add New Customer (Address & Phone)',
+                      tooltip: showNewCustomerFields
+                          ? 'Hide Customer Details'
+                          : 'Add New Customer (Address & Phone)',
                       icon: Icon(
-                        showNewCustomerFields ? Icons.remove_circle_outline : Icons.add_circle_outline,
+                        showNewCustomerFields
+                            ? Icons.remove_circle_outline
+                            : Icons.add_circle_outline,
                         color: Colors.green,
                         size: 28,
                       ),
@@ -481,7 +512,9 @@ class _ActivityFormDialogState extends State<ActivityFormDialog> {
                         child: TextFormField(
                           controller: customerAddressController,
                           textCapitalization: TextCapitalization.words,
-                          decoration: CustomDecoration.uInputDecoration(labelText: 'Address'),
+                          decoration: CustomDecoration.uInputDecoration(
+                            labelText: 'Address',
+                          ),
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -490,7 +523,9 @@ class _ActivityFormDialogState extends State<ActivityFormDialog> {
                           controller: customerPhoneController,
                           keyboardType: TextInputType.phone,
                           validator: UValidator.validatePhoneNumber,
-                          decoration: CustomDecoration.uInputDecoration(labelText: 'Phone Number'),
+                          decoration: CustomDecoration.uInputDecoration(
+                            labelText: 'Phone Number',
+                          ),
                         ),
                       ),
                     ],
@@ -503,61 +538,86 @@ class _ActivityFormDialogState extends State<ActivityFormDialog> {
                     Expanded(
                       child: vehicles.length > 1
                           ? DropdownButtonFormField<String>(
-                        initialValue: selectedVehicleId,
-                        isExpanded: true,
-                        decoration: CustomDecoration.uInputDecoration(labelText: 'Vehicle'),
-                        items: vehicles.map((v) => DropdownMenuItem(value: v.id, child: Text(v.number))).toList(),
-                        onChanged: (val) {
-                          setState(() {
-                            selectedVehicleId = val;
-                            if (val != null) {
-                              final v = cache.vehicles[val];
-                              if (v != null && v.serviceId != null) {
-                                selectedServiceId = v.serviceId;
-                                final s = cache.services[v.serviceId];
-                                if (s != null) {
-                                  rateController.text = s.rate.toString();
-                                  _recalculateAmount();
-                                }
-                              } else {
-                                selectedServiceId = null;
-                              }
-                            }
-                          });
-                        },
-                        validator: (v) => v == null ? 'Required' : null,
-                      )
+                              initialValue: selectedVehicleId,
+                              isExpanded: true,
+                              decoration: CustomDecoration.uInputDecoration(
+                                labelText: 'Vehicle',
+                              ),
+                              items: vehicles
+                                  .map(
+                                    (v) => DropdownMenuItem(
+                                      value: v.id,
+                                      child: Text(v.number),
+                                    ),
+                                  )
+                                  .toList(),
+                              onChanged: (val) {
+                                setState(() {
+                                  selectedVehicleId = val;
+                                  if (val != null) {
+                                    final v = cache.vehicles[val];
+                                    if (v != null && v.serviceId != null) {
+                                      selectedServiceId = v.serviceId;
+                                      final s = cache.services[v.serviceId];
+                                      if (s != null) {
+                                        rateController.text = s.rate.toString();
+                                        _recalculateAmount();
+                                      }
+                                    } else {
+                                      selectedServiceId = null;
+                                    }
+                                  }
+                                });
+                              },
+                              validator: (v) => v == null ? 'Required' : null,
+                            )
                           : CustomDecoration.uTextField(
-                        'Vehicle',
-                        vehicles.isNotEmpty ? vehicles.first.number : 'No Vehicle Assigned',
-                      ),
+                              'Vehicle',
+                              vehicles.isNotEmpty
+                                  ? vehicles.first.number
+                                  : 'No Vehicle Assigned',
+                            ),
                     ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: supported.length > 1
                           ? DropdownButtonFormField<String>(
-                        initialValue: supported.any((s) => s.id == selectedServiceId) ? selectedServiceId : null,
-                        isExpanded: true,
-                        decoration: CustomDecoration.uInputDecoration(labelText: 'Service'),
-                        items: supported.map((s) => DropdownMenuItem(value: s.id, child: Text(s.name))).toList(),
-                        onChanged: (val) {
-                          setState(() {
-                            selectedServiceId = val;
-                            if (val != null) {
-                              final s = cache.services[val];
-                              if (s != null) {
-                                rateController.text = s.rate.toString();
-                                _recalculateAmount();
-                              }
-                            }
-                          });
-                        },
-                        validator: (v) => v == null ? 'Required' : null,
-                      )
+                              initialValue:
+                                  supported.any(
+                                    (s) => s.id == selectedServiceId,
+                                  )
+                                  ? selectedServiceId
+                                  : null,
+                              isExpanded: true,
+                              decoration: CustomDecoration.uInputDecoration(
+                                labelText: 'Service',
+                              ),
+                              items: supported
+                                  .map(
+                                    (s) => DropdownMenuItem(
+                                      value: s.id,
+                                      child: Text(s.name),
+                                    ),
+                                  )
+                                  .toList(),
+                              onChanged: (val) {
+                                setState(() {
+                                  selectedServiceId = val;
+                                  if (val != null) {
+                                    final s = cache.services[val];
+                                    if (s != null) {
+                                      rateController.text = s.rate.toString();
+                                      _recalculateAmount();
+                                    }
+                                  }
+                                });
+                              },
+                              validator: (v) => v == null ? 'Required' : null,
+                            )
                           : CustomDecoration.uTextField(
-                        'Service',
-                        supported.isNotEmpty ? supported.first.name : '-',
-                      ),
+                              'Service',
+                              supported.isNotEmpty ? supported.first.name : '-',
+                            ),
                     ),
                   ],
                 ),
@@ -573,12 +633,17 @@ class _ActivityFormDialogState extends State<ActivityFormDialog> {
                           TextFormField(
                             controller: durationMinutesController,
                             keyboardType: TextInputType.number,
-                            decoration: CustomDecoration.uInputDecoration(labelText: 'Duration (Min)'),
+                            decoration: CustomDecoration.uInputDecoration(
+                              labelText: 'Duration (Min)',
+                            ),
                             onChanged: (_) {
                               _recalculateAmount();
                               setState(() {});
                             },
-                            validator: (v) => v == null || int.tryParse(v) == null ? 'Invalid' : null,
+                            validator: (v) =>
+                                v == null || int.tryParse(v) == null
+                                ? 'Invalid'
+                                : null,
                           ),
                         ],
                       ),
@@ -588,9 +653,14 @@ class _ActivityFormDialogState extends State<ActivityFormDialog> {
                       child: TextFormField(
                         controller: rateController,
                         keyboardType: TextInputType.number,
-                        decoration: CustomDecoration.uInputDecoration(labelText: 'Rate (रु/Hr)', prefixText: 'रु '),
+                        decoration: CustomDecoration.uInputDecoration(
+                          labelText: 'Rate (रु/Hr)',
+                          prefixText: 'रु ',
+                        ),
                         onChanged: (_) => _recalculateAmount(),
-                        validator: (v) => v == null || int.tryParse(v) == null ? 'Invalid' : null,
+                        validator: (v) => v == null || int.tryParse(v) == null
+                            ? 'Invalid'
+                            : null,
                       ),
                     ),
                   ],
@@ -605,8 +675,13 @@ class _ActivityFormDialogState extends State<ActivityFormDialog> {
                       child: TextFormField(
                         controller: amountController,
                         keyboardType: TextInputType.number,
-                        decoration: CustomDecoration.uInputDecoration(labelText: 'Amount', prefixText: 'रु '),
-                        validator: (v) => v == null || int.tryParse(v) == null ? 'Invalid' : null,
+                        decoration: CustomDecoration.uInputDecoration(
+                          labelText: 'Amount',
+                          prefixText: 'रु ',
+                        ),
+                        validator: (v) => v == null || int.tryParse(v) == null
+                            ? 'Invalid'
+                            : null,
                       ),
                     ),
                     const SizedBox(width: 6),
@@ -619,7 +694,11 @@ class _ActivityFormDialogState extends State<ActivityFormDialog> {
                           labelText: 'Paid',
                           prefixText: 'रु ',
                           suffixIcon: IconButton(
-                            icon: const Icon(Icons.done_all, color: Colors.green, size: 18),
+                            icon: const Icon(
+                              Icons.done_all,
+                              color: Colors.green,
+                              size: 18,
+                            ),
                             tooltip: 'Pay Full Amount',
                             onPressed: () {
                               paidAmountController.text = amountController.text;
@@ -634,10 +713,15 @@ class _ActivityFormDialogState extends State<ActivityFormDialog> {
                       child: TextFormField(
                         controller: discountController,
                         keyboardType: TextInputType.number,
-                        decoration: CustomDecoration.uInputDecoration(labelText: 'Disc', prefixText: 'रु '),
+                        decoration: CustomDecoration.uInputDecoration(
+                          labelText: 'Disc',
+                          prefixText: 'रु ',
+                        ),
                         onChanged: (_) {
-                          final amount = int.tryParse(amountController.text.trim()) ?? 0;
-                          final discount = int.tryParse(discountController.text.trim()) ?? 0;
+                          final amount =
+                              int.tryParse(amountController.text.trim()) ?? 0;
+                          final discount =
+                              int.tryParse(discountController.text.trim()) ?? 0;
                           final newPaid = amount - discount;
                           if (newPaid >= 0) {
                             paidAmountController.text = newPaid.toString();
@@ -653,7 +737,9 @@ class _ActivityFormDialogState extends State<ActivityFormDialog> {
                 DescriptionAutocomplete(
                   controller: descriptionController,
                   recentDescriptions: recentDescriptions,
-                  decoration: CustomDecoration.uInputDecoration(labelText: 'Description / Notes'),
+                  decoration: CustomDecoration.uInputDecoration(
+                    labelText: 'Description / Notes',
+                  ),
                   maxLines: 1,
                 ),
                 const SizedBox(height: 12),

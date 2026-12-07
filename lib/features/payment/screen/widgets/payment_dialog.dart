@@ -161,7 +161,8 @@ class _PaymentDialogState extends State<PaymentDialog> {
                 110,
               ),
               _buildCell(
-                Text(secondsToHHMMSS(controller.totalDuration.toInt()),
+                Text(
+                  secondsToHHMMSS(controller.totalDuration.toInt()),
                   style: const TextStyle(
                     fontWeight: FontWeight.bold,
                     color: Colors.red,

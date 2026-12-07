@@ -41,11 +41,7 @@ class RecordComparator {
       final server = actual?[entry.key];
       if (!sameValue(entry.value, server)) {
         result.add(
-          FieldDifference(
-            field: entry.key,
-            local: entry.value,
-            server: server,
-          ),
+          FieldDifference(field: entry.key, local: entry.value, server: server),
         );
       }
     }
@@ -58,8 +54,11 @@ class RecordComparator {
     required Map<String, Object?>? actual,
     Iterable<String> ignore = const [],
   }) {
-    return differences(expected: expected, actual: actual, ignore: ignore)
-        .isEmpty;
+    return differences(
+      expected: expected,
+      actual: actual,
+      ignore: ignore,
+    ).isEmpty;
   }
 
   static bool sameValue(Object? a, Object? b) {

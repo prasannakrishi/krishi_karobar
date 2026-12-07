@@ -68,10 +68,7 @@ class UserRoles {
 
   /// Filters out any role not legal for [userType] - last line of defense
   /// against invalid userType+role combinations (e.g. External + Admin).
-  static List<String> sanitizeForUserType(
-      List<String> roles,
-      String userType,
-      ) {
+  static List<String> sanitizeForUserType(List<String> roles, String userType) {
     final allowed = rolesFor(userType);
     return roles.where(allowed.contains).toSet().toList();
   }

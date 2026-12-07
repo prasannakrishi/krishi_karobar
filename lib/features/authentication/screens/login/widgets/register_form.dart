@@ -18,12 +18,7 @@ class URegisterForm extends StatelessWidget {
     return Column(
       children: [
         const SizedBox(height: USizes.md),
-        _field(
-          controller.name,
-          'Full Name',
-          Iconsax.user,
-          required: true,
-        ),
+        _field(controller.name, 'Full Name', Iconsax.user, required: true),
         _field(
           controller.address,
           'Full Address',
@@ -36,11 +31,11 @@ class URegisterForm extends StatelessWidget {
   }
 
   Widget _field(
-      TextEditingController controller,
-      String label,
-      IconData icon, {
-        bool required = false,
-      }) {
+    TextEditingController controller,
+    String label,
+    IconData icon, {
+    bool required = false,
+  }) {
     return Padding(
       padding: const EdgeInsets.only(top: USizes.md),
       child: TextFormField(
@@ -67,7 +62,7 @@ class URegisterForm extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(top: USizes.md),
       child: Obx(
-            () => TextFormField(
+        () => TextFormField(
           controller: controller.confirmpassword,
           obscureText: controller.hideConfirmPassword.value,
           decoration: CustomDecoration.uInputDecoration(

@@ -64,60 +64,101 @@ class Permissions {
 class _RolePermissions {
   static const Map<String, Set<String>> matrix = {
     UserRoles.superAdmin: {
-      Permissions.userView, Permissions.userCreate, Permissions.userEdit,
-      Permissions.userDelete, Permissions.userActivate,
-      Permissions.userDeactivate, Permissions.userAssignRole,
-      Permissions.vehicleView, Permissions.vehicleCreate,
-      Permissions.vehicleEdit, Permissions.vehicleDelete,
-      Permissions.vehicleActivate, Permissions.vehicleDeactivate,
-      Permissions.serviceView, Permissions.serviceCreate,
-      Permissions.serviceEdit, Permissions.serviceDelete,
-      Permissions.serviceActivate, Permissions.serviceDeactivate,
-      Permissions.customerView, Permissions.customerCreate,
-      Permissions.customerEdit, Permissions.customerDelete,
-      Permissions.activityView, Permissions.activityCreate,
-      Permissions.activityEdit, Permissions.activityStart,
-      Permissions.activityComplete, Permissions.activityCancel,
+      Permissions.userView,
+      Permissions.userCreate,
+      Permissions.userEdit,
+      Permissions.userDelete,
+      Permissions.userActivate,
+      Permissions.userDeactivate,
+      Permissions.userAssignRole,
+      Permissions.vehicleView,
+      Permissions.vehicleCreate,
+      Permissions.vehicleEdit,
+      Permissions.vehicleDelete,
+      Permissions.vehicleActivate,
+      Permissions.vehicleDeactivate,
+      Permissions.serviceView,
+      Permissions.serviceCreate,
+      Permissions.serviceEdit,
+      Permissions.serviceDelete,
+      Permissions.serviceActivate,
+      Permissions.serviceDeactivate,
+      Permissions.customerView,
+      Permissions.customerCreate,
+      Permissions.customerEdit,
+      Permissions.customerDelete,
+      Permissions.activityView,
+      Permissions.activityCreate,
+      Permissions.activityEdit,
+      Permissions.activityStart,
+      Permissions.activityComplete,
+      Permissions.activityCancel,
       Permissions.activityViewGps,
-      Permissions.settingsView, Permissions.settingsEdit,
+      Permissions.settingsView,
+      Permissions.settingsEdit,
       Permissions.auditView,
       Permissions.paymentCreate,
-      Permissions.expenseView, Permissions.expenseCreate,
-      Permissions.expenseEdit, Permissions.expenseDelete,
+      Permissions.expenseView,
+      Permissions.expenseCreate,
+      Permissions.expenseEdit,
+      Permissions.expenseDelete,
     },
     UserRoles.admin: {
-      Permissions.userView, Permissions.userCreate, Permissions.userEdit,
-      Permissions.userActivate, Permissions.userDeactivate,
-      Permissions.vehicleView, Permissions.vehicleCreate,
-      Permissions.vehicleEdit, Permissions.vehicleActivate,
+      Permissions.userView,
+      Permissions.userCreate,
+      Permissions.userEdit,
+      Permissions.userActivate,
+      Permissions.userDeactivate,
+      Permissions.vehicleView,
+      Permissions.vehicleCreate,
+      Permissions.vehicleEdit,
+      Permissions.vehicleActivate,
       Permissions.vehicleDeactivate,
-      Permissions.serviceView, Permissions.serviceCreate,
-      Permissions.serviceEdit, Permissions.serviceActivate,
+      Permissions.serviceView,
+      Permissions.serviceCreate,
+      Permissions.serviceEdit,
+      Permissions.serviceActivate,
       Permissions.serviceDeactivate,
-      Permissions.customerView, Permissions.customerCreate,
-      Permissions.customerEdit, Permissions.customerDelete,
-      Permissions.activityView, Permissions.activityCreate,
-      Permissions.activityEdit, Permissions.activityStart,
-      Permissions.activityComplete, Permissions.activityCancel,
+      Permissions.customerView,
+      Permissions.customerCreate,
+      Permissions.customerEdit,
+      Permissions.customerDelete,
+      Permissions.activityView,
+      Permissions.activityCreate,
+      Permissions.activityEdit,
+      Permissions.activityStart,
+      Permissions.activityComplete,
+      Permissions.activityCancel,
       Permissions.activityViewGps,
-      Permissions.settingsView, Permissions.settingsEdit,
+      Permissions.settingsView,
+      Permissions.settingsEdit,
       Permissions.paymentCreate,
-      Permissions.expenseView, Permissions.expenseCreate,
-      Permissions.expenseEdit, Permissions.expenseDelete,
+      Permissions.expenseView,
+      Permissions.expenseCreate,
+      Permissions.expenseEdit,
+      Permissions.expenseDelete,
     },
     UserRoles.manager: {
       Permissions.userView,
-      Permissions.vehicleView, Permissions.vehicleEdit,
-      Permissions.serviceView, Permissions.serviceCreate,
+      Permissions.vehicleView,
+      Permissions.vehicleEdit,
+      Permissions.serviceView,
+      Permissions.serviceCreate,
       Permissions.serviceEdit,
-      Permissions.customerView, Permissions.customerCreate,
-      Permissions.customerEdit, Permissions.customerDelete,
-      Permissions.activityView, Permissions.activityCreate,
-      Permissions.activityEdit, Permissions.activityStart,
-      Permissions.activityComplete, Permissions.activityCancel,
+      Permissions.customerView,
+      Permissions.customerCreate,
+      Permissions.customerEdit,
+      Permissions.customerDelete,
+      Permissions.activityView,
+      Permissions.activityCreate,
+      Permissions.activityEdit,
+      Permissions.activityStart,
+      Permissions.activityComplete,
+      Permissions.activityCancel,
       Permissions.settingsView,
       Permissions.paymentCreate,
-      Permissions.expenseView, Permissions.expenseCreate,
+      Permissions.expenseView,
+      Permissions.expenseCreate,
       Permissions.expenseEdit,
     },
     UserRoles.accountant: {
@@ -133,21 +174,29 @@ class _RolePermissions {
       Permissions.userView,
       Permissions.vehicleView,
       Permissions.serviceView,
-      Permissions.activityView, Permissions.activityStart,
+      Permissions.activityView,
+      Permissions.activityStart,
       Permissions.activityCreate,
-      Permissions.activityEdit, Permissions.activityComplete, Permissions.activityCancel,
+      Permissions.activityEdit,
+      Permissions.activityComplete,
+      Permissions.activityCancel,
       Permissions.paymentCreate,
-      Permissions.expenseView, Permissions.expenseCreate,
+      Permissions.expenseView,
+      Permissions.expenseCreate,
     },
     UserRoles.driver: {
       Permissions.userView,
       Permissions.vehicleView,
       Permissions.serviceView,
-      Permissions.activityView, Permissions.activityStart,
+      Permissions.activityView,
+      Permissions.activityStart,
       Permissions.activityCreate,
-      Permissions.activityEdit, Permissions.activityComplete, Permissions.activityCancel,
+      Permissions.activityEdit,
+      Permissions.activityComplete,
+      Permissions.activityCancel,
       Permissions.paymentCreate,
-      Permissions.expenseView, Permissions.expenseCreate,
+      Permissions.expenseView,
+      Permissions.expenseCreate,
     },
     UserRoles.vehicleOwner: {
       Permissions.vehicleView,
@@ -296,10 +345,10 @@ class Authz {
   /// Record-scope guard. [allowed] is the outcome of the matching `can*`
   /// check; [recordType]/[recordId] are debug-only context.
   static void requireRecordAccess(
-      bool allowed, {
-        String? recordType,
-        String? recordId,
-      }) {
+    bool allowed, {
+    String? recordType,
+    String? recordId,
+  }) {
     if (allowed) return;
 
     throw RecordAccessException(
@@ -308,10 +357,10 @@ class Authz {
   }
 
   static void requireVehicleAccess(
-      VehicleModel vehicle, {
-        String permission = Permissions.vehicleView,
-        UserModel? actor,
-      }) {
+    VehicleModel vehicle, {
+    String permission = Permissions.vehicleView,
+    UserModel? actor,
+  }) {
     requirePermission(permission, actor: actor);
 
     requireRecordAccess(
@@ -322,10 +371,10 @@ class Authz {
   }
 
   static void requireActivityAccess(
-      ActivityModel activity, {
-        VehicleModel? vehicle,
-        UserModel? actor,
-      }) {
+    ActivityModel activity, {
+    VehicleModel? vehicle,
+    UserModel? actor,
+  }) {
     requirePermission(Permissions.activityView, actor: actor);
 
     requireRecordAccess(
@@ -337,9 +386,9 @@ class Authz {
 
   /// Only the user who started an activity may control it.
   static void requireActivityControl(
-      ActivityModel activity, {
-        UserModel? actor,
-      }) {
+    ActivityModel activity, {
+    UserModel? actor,
+  }) {
     requireActiveUser(actor: actor);
 
     requireRecordAccess(
@@ -394,10 +443,10 @@ class Authz {
   /// Drivers/Vehicle Owners may only act on activities tied to a vehicle
   /// they're scoped to; everyone else with the base permission can proceed.
   static bool canManageActivity(
-      String permission, {
-        String? vehicleId,
-        UserModel? actor,
-      }) {
+    String permission, {
+    String? vehicleId,
+    UserModel? actor,
+  }) {
     if (!can(permission, actor: actor)) return false;
     if (vehicleId == null) return true;
 
@@ -449,10 +498,10 @@ class Authz {
   /// Anyone with activity.view + the normal vehicle data-scope check can see
   /// a running/paused Activity live - this does NOT grant control.
   static bool canViewActivity(
-      ActivityModel activity,
-      VehicleModel? vehicle, {
-        UserModel? actor,
-      }) {
+    ActivityModel activity,
+    VehicleModel? vehicle, {
+    UserModel? actor,
+  }) {
     if (!can(Permissions.activityView, actor: actor)) return false;
 
     final user = _resolve(actor);
@@ -469,10 +518,7 @@ class Authz {
         user.assignedVehicleIds.contains(activity.vehicleId);
   }
 
-  static bool canEditActivity(
-      ActivityModel activity, {
-        UserModel? actor,
-      }) {
+  static bool canEditActivity(ActivityModel activity, {UserModel? actor}) {
     if (!can(Permissions.activityEdit, actor: actor)) return false;
 
     return canManageActivity(
@@ -508,8 +554,8 @@ class Authz {
 
     switch (path.trim().toLowerCase()) {
       case 'users':
-      // Always loaded, but filtered per record: a session without
-      // user.view only keeps itself and the people on its vehicles.
+        // Always loaded, but filtered per record: a session without
+        // user.view only keeps itself and the people on its vehicles.
         return true;
       case 'vehicles':
         return can(Permissions.vehicleView, actor: user);

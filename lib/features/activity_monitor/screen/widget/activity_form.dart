@@ -23,16 +23,18 @@ class ActivityForm extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 8), // समान padding
           child: Row(
             children: [
-              Expanded(
-                child: _ServiceSelector(controller: controller),
-              ),
+              Expanded(child: _ServiceSelector(controller: controller)),
               const SizedBox(width: 10),
               Expanded(
                 child: TextFormField(
                   controller: controller.rate,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
                   inputFormatters: [
-                    FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,2}')),
+                    FilteringTextInputFormatter.allow(
+                      RegExp(r'^\d*\.?\d{0,2}'),
+                    ),
                   ],
                   decoration: const InputDecoration(
                     labelText: 'Rate / Hour',
@@ -61,7 +63,10 @@ class ActivityForm extends StatelessWidget {
                   controller: timer.startTimeController,
                   readOnly: true,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w900),
+                  style: const TextStyle(
+                    fontSize: 28,
+                    fontWeight: FontWeight.w900,
+                  ),
                   decoration: const InputDecoration(
                     labelText: 'Start Time',
                     contentPadding: EdgeInsets.all(8),
@@ -74,7 +79,10 @@ class ActivityForm extends StatelessWidget {
                   controller: timer.endTimeController,
                   readOnly: true,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w900),
+                  style: const TextStyle(
+                    fontSize: 28,
+                    fontWeight: FontWeight.w900,
+                  ),
                   decoration: const InputDecoration(
                     labelText: 'End Time',
                     contentPadding: EdgeInsets.all(8),
@@ -89,7 +97,7 @@ class ActivityForm extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 8),
           child: Obx(
-                () => Row(
+            () => Row(
               children: [
                 Expanded(
                   child: _InfoCard(
@@ -112,9 +120,17 @@ class ActivityForm extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 8),
           child: Obx(() {
-            final activity = controller.liveActivity ?? (controller.currentActivityId.value.isNotEmpty ? controller.cache.activities[controller.currentActivityId.value] : null);
-            final isStopped = controller.timerController.state.value == TimerState.stopped ||
-                (activity != null && activity.status == ActivityStatus.completed);
+            final activity =
+                controller.liveActivity ??
+                (controller.currentActivityId.value.isNotEmpty
+                    ? controller.cache.activities[controller
+                          .currentActivityId
+                          .value]
+                    : null);
+            final isStopped =
+                controller.timerController.state.value == TimerState.stopped ||
+                (activity != null &&
+                    activity.status == ActivityStatus.completed);
 
             if (activity == null && !isStopped) return const SizedBox.shrink();
 
@@ -133,25 +149,23 @@ class ActivityForm extends StatelessWidget {
             return Padding(
               padding: const EdgeInsets.only(top: 10),
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
                 decoration: BoxDecoration(
                   color: bannerColor.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(
-                    color: bannerColor,
-                  ),
+                  border: Border.all(color: bannerColor),
                 ),
                 child: Row(
                   children: [
-                    Icon(
-                      bannerIcon,
-                      color: bannerColor,
-                    ),
+                    Icon(bannerIcon, color: bannerColor),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
                         '$bannerText · Started by '
-                            '${activity != null ? controller.startedByName(activity) : LoginController.loginUser.fullname}',
+                        '${activity != null ? controller.startedByName(activity) : LoginController.loginUser.fullname}',
                         style: const TextStyle(fontWeight: FontWeight.w600),
                       ),
                     ),
@@ -163,7 +177,6 @@ class ActivityForm extends StatelessWidget {
         ),
       ],
     );
-
   }
 }
 
@@ -205,9 +218,7 @@ class _DescriptionAutocompleteState extends State<_DescriptionAutocomplete> {
           return const Iterable<String>.empty();
         }
 
-        return suggestions.where(
-          (desc) => desc.toLowerCase().contains(query),
-        );
+        return suggestions.where((desc) => desc.toLowerCase().contains(query));
       },
       onSelected: (String selection) {
         widget.controller.description.text = selection;
@@ -217,43 +228,43 @@ class _DescriptionAutocompleteState extends State<_DescriptionAutocomplete> {
       },
       fieldViewBuilder:
           (context, textEditingController, focusNode, onFieldSubmitted) {
-        return TextFormField(
-          controller: textEditingController,
-          focusNode: focusNode,
-          maxLines: 1,
-          decoration: InputDecoration(
-            labelText: 'Description',
-            hintText: 'Type or select previous description',
-            suffixIcon: PopupMenuButton<String>(
-              icon: const Icon(Icons.arrow_drop_down),
-              tooltip: 'Previous Descriptions',
-              onSelected: (String value) {
-                widget.controller.description.text = value;
-                widget.controller.description.selection =
-                    TextSelection.collapsed(offset: value.length);
-              },
-              itemBuilder: (BuildContext context) {
-                final suggestions = widget.controller.recentDescriptions;
-                if (suggestions.isEmpty) {
-                  return const [
-                    PopupMenuItem<String>(
-                      enabled: false,
-                      child: Text('No previous descriptions found'),
-                    ),
-                  ];
-                }
-                return suggestions.map((desc) {
-                  return PopupMenuItem<String>(
-                    value: desc,
-                    child: Text(desc),
-                  );
-                }).toList();
-              },
-            ),
-          ),
-          onFieldSubmitted: (_) => onFieldSubmitted(),
-        );
-      },
+            return TextFormField(
+              controller: textEditingController,
+              focusNode: focusNode,
+              maxLines: 1,
+              decoration: InputDecoration(
+                labelText: 'Description',
+                hintText: 'Type or select previous description',
+                suffixIcon: PopupMenuButton<String>(
+                  icon: const Icon(Icons.arrow_drop_down),
+                  tooltip: 'Previous Descriptions',
+                  onSelected: (String value) {
+                    widget.controller.description.text = value;
+                    widget.controller.description.selection =
+                        TextSelection.collapsed(offset: value.length);
+                  },
+                  itemBuilder: (BuildContext context) {
+                    final suggestions = widget.controller.recentDescriptions;
+                    if (suggestions.isEmpty) {
+                      return const [
+                        PopupMenuItem<String>(
+                          enabled: false,
+                          child: Text('No previous descriptions found'),
+                        ),
+                      ];
+                    }
+                    return suggestions.map((desc) {
+                      return PopupMenuItem<String>(
+                        value: desc,
+                        child: Text(desc),
+                      );
+                    }).toList();
+                  },
+                ),
+              ),
+              onFieldSubmitted: (_) => onFieldSubmitted(),
+            );
+          },
       optionsViewBuilder: (context, onSelected, options) {
         return Align(
           alignment: Alignment.topLeft,
@@ -292,23 +303,30 @@ class _ServiceSelector extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Obx(() => DropdownButtonFormField<ServiceModel>(
-          initialValue: controller.selectedService.value,
-          isExpanded: true,
-          decoration: const InputDecoration(labelText: 'Service'),
-          hint: Text(controller.selectedVehicle.value == null
+    return Obx(
+      () => DropdownButtonFormField<ServiceModel>(
+        initialValue: controller.selectedService.value,
+        isExpanded: true,
+        decoration: const InputDecoration(labelText: 'Service'),
+        hint: Text(
+          controller.selectedVehicle.value == null
               ? 'Select vehicle first'
-              : 'Select service'),
-          items: controller.supportedServices
-              .map((s) => DropdownMenuItem(value: s, child: Text(s.name))).toList(),
-          onChanged: controller.selectedVehicle.value == null ||
-                  (controller.liveActivity != null && !controller.isController)? null
-              : (service) {
-                  if (service != null) {
-                    controller.selectService(service);
-                  }
-                },
-        ));
+              : 'Select service',
+        ),
+        items: controller.supportedServices
+            .map((s) => DropdownMenuItem(value: s, child: Text(s.name)))
+            .toList(),
+        onChanged:
+            controller.selectedVehicle.value == null ||
+                (controller.liveActivity != null && !controller.isController)
+            ? null
+            : (service) {
+                if (service != null) {
+                  controller.selectService(service);
+                }
+              },
+      ),
+    );
   }
 }
 
@@ -316,10 +334,7 @@ class _InfoCard extends StatelessWidget {
   final String title;
   final String value;
 
-  const _InfoCard({
-    required this.title,
-    required this.value,
-  });
+  const _InfoCard({required this.title, required this.value});
 
   @override
   Widget build(BuildContext context) {

@@ -50,9 +50,9 @@ class VehicleModel {
 
     final serviceIds = rawServiceIds is List
         ? rawServiceIds
-        .map((item) => item.toString())
-        .where((id) => id.isNotEmpty)
-        .toList()
+              .map((item) => item.toString())
+              .where((id) => id.isNotEmpty)
+              .toList()
         : <String>[];
 
     return VehicleModel(

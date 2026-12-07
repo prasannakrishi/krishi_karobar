@@ -40,8 +40,8 @@ class UserModel {
     this.createdBy,
     this.updatedAt,
     this.updatedBy,
-  })  : assignedVehicleIds = assignedVehicleIds ?? [],
-        roles = _normalizeRoles(roles ?? []);
+  }) : assignedVehicleIds = assignedVehicleIds ?? [],
+       roles = _normalizeRoles(roles ?? []);
 
   static List<String> _normalizeRoles(List<String> roles) {
     return roles
@@ -102,12 +102,12 @@ class UserModel {
     final rawVehicleIds = map['assignedVehicleIds'];
     final assignedVehicleIds = rawVehicleIds is List
         ? rawVehicleIds
-            .map((v) => v.toString())
-            .where((v) => v.isNotEmpty)
-            .toList()
+              .map((v) => v.toString())
+              .where((v) => v.isNotEmpty)
+              .toList()
         : (map['assignedVehicleId']?.toString().isNotEmpty ?? false)
-            ? [map['assignedVehicleId'].toString()]
-            : <String>[];
+        ? [map['assignedVehicleId'].toString()]
+        : <String>[];
 
     final id = toStringValue(map['id'] ?? map['guid']).trim();
 
@@ -125,8 +125,11 @@ class UserModel {
       fullname: toStringValue(map['fullname']),
       phone: toStringValue(map['phone']),
       email: map['email']?.toString(),
-      permanentAddress: map['permanentAddress']?.toString() ?? map['address']?.toString(),
-      recentVehicleIds: map['recentVehicleIds']?.toString() ?? map['recentVehicleId']?.toString(),
+      permanentAddress:
+          map['permanentAddress']?.toString() ?? map['address']?.toString(),
+      recentVehicleIds:
+          map['recentVehicleIds']?.toString() ??
+          map['recentVehicleId']?.toString(),
       assignedVehicleIds: assignedVehicleIds,
       roles: userType == UserTypes.guest ? [] : roles,
       userType: userType,

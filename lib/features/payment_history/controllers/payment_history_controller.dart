@@ -28,25 +28,20 @@ class PaymentHistoryController extends GetxController {
   List<CustomerModel> get customers {
     final list = cache.customers.values.toList();
 
-    list.sort(
-          (a, b) => a.name.toLowerCase().compareTo(
-        b.name.toLowerCase(),
-      ),
-    );
+    list.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
 
     return list;
   }
 
   int get totalCollected {
-    return filteredPayments.fold(0,(sum, payment) => sum + payment.amount);
+    return filteredPayments.fold(0, (sum, payment) => sum + payment.amount);
   }
 
   int get paymentCount => filteredPayments.length;
 
   int get cashTotal => _totalByMethod('cash');
 
-  int get bankTransferTotal =>
-      _totalByMethod('bankTransfer');
+  int get bankTransferTotal => _totalByMethod('bankTransfer');
 
   int get eSewaTotal => _totalByMethod('eSewa');
 
@@ -66,9 +61,7 @@ class PaymentHistoryController extends GetxController {
 
     final list = cache.payments.values.toList();
 
-    list.sort(
-          (a, b) => b.paidAt.compareTo(a.paidAt),
-    );
+    list.sort((a, b) => b.paidAt.compareTo(a.paidAt));
 
     payments.assignAll(list);
 
@@ -139,9 +132,7 @@ class PaymentHistoryController extends GetxController {
   PaymentModel? get selectedPayment {
     final index = selectedIndex.value;
 
-    if (index == null ||
-        index < 0 ||
-        index >= filteredPayments.length) {
+    if (index == null || index < 0 || index >= filteredPayments.length) {
       return null;
     }
 
@@ -191,13 +182,11 @@ class PaymentHistoryController extends GetxController {
 
       final paidAt = payment.paidAt;
 
-      if (fromDate.value != null &&
-          paidAt.isBefore(fromDate.value!)) {
+      if (fromDate.value != null && paidAt.isBefore(fromDate.value!)) {
         return false;
       }
 
-      if (toDate.value != null &&
-          paidAt.isAfter(toDate.value!)) {
+      if (toDate.value != null && paidAt.isAfter(toDate.value!)) {
         return false;
       }
 
@@ -222,14 +211,15 @@ class PaymentHistoryController extends GetxController {
 
     filteredPayments.assignAll(result);
 
-    if (selectedIndex.value != null && selectedIndex.value! >= filteredPayments.length)
-    {
+    if (selectedIndex.value != null &&
+        selectedIndex.value! >= filteredPayments.length) {
       selectedIndex.value = null;
     }
   }
 
   int _totalByMethod(String method) {
-    return filteredPayments.where((payment) => payment.paymentMethod == method)
-        .fold(0,(sum, payment) => sum + payment.amount);
+    return filteredPayments
+        .where((payment) => payment.paymentMethod == method)
+        .fold(0, (sum, payment) => sum + payment.amount);
   }
 }

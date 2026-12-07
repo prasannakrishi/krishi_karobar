@@ -5,10 +5,7 @@ import '../../../models/activity_model.dart';
 import '../../../services/data_cache_service.dart';
 
 class DashboardRecentActivityTile extends StatelessWidget {
-  const DashboardRecentActivityTile({
-    super.key,
-    required this.activity,
-  });
+  const DashboardRecentActivityTile({super.key, required this.activity});
 
   final ActivityModel activity;
 
@@ -27,7 +24,9 @@ class DashboardRecentActivityTile extends StatelessWidget {
     final vehicleName = cache.vehicles[activity.vehicleId]?.name ?? "";
     final customerName = cache.customers[activity.customerId]?.name ?? "";
     final titleName = '$serviceName.$vehicleName';
-    final subtitleUId = activity.uId.isNotEmpty ? '${activity.uId} - $customerName' : '';
+    final subtitleUId = activity.uId.isNotEmpty
+        ? '${activity.uId} - $customerName'
+        : '';
 
     return Container(
       padding: const EdgeInsets.all(11),
@@ -45,7 +44,11 @@ class DashboardRecentActivityTile extends StatelessWidget {
               color: const Color(0xFFE8F5E9),
               borderRadius: BorderRadius.circular(9),
             ),
-            child: const Icon(Iconsax.truck, size: 19, color: Color(0xFF1B5E20)),
+            child: const Icon(
+              Iconsax.truck,
+              size: 19,
+              color: Color(0xFF1B5E20),
+            ),
           ),
           const SizedBox(width: 10),
           Expanded(

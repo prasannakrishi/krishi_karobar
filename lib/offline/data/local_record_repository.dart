@@ -61,12 +61,12 @@ class LocalRecordRepository {
     required SyncConflictDao conflicts,
     required ReferenceSnapshotDao snapshots,
     this.onQueued,
-  })  : _db = database,
-        _workspaces = workspaces,
-        _records = records,
-        _queue = queue,
-        _conflicts = conflicts,
-        _snapshots = snapshots;
+  }) : _db = database,
+       _workspaces = workspaces,
+       _records = records,
+       _queue = queue,
+       _conflicts = conflicts,
+       _snapshots = snapshots;
 
   /// Fields that decide how much a payment or activity is paid or due. A
   /// patch touching them must say when it was computed (`updatedAt`) so an
@@ -363,7 +363,8 @@ class LocalRecordRepository {
         if (base['id']?.toString() != activityId ||
             base['customerId']?.toString() != customerId) {
           throw OfflineDataException.invalid(
-            message: 'The activity does not belong to this payment\'s customer.',
+            message:
+                'The activity does not belong to this payment\'s customer.',
             details: '${SyncEntity.activity}/$activityId',
           );
         }
@@ -431,7 +432,11 @@ class LocalRecordRepository {
           details: '$type/${record.recordId}',
         );
       }
-      prepared.add((type, record.recordId, _validatedData(record.data, record.recordId)));
+      prepared.add((
+        type,
+        record.recordId,
+        _validatedData(record.data, record.recordId),
+      ));
     }
 
     final saved = await _db.transaction((txn) async {
@@ -537,25 +542,51 @@ class LocalRecordRepository {
     final canonical = SyncEntity.canonical(entityType);
     if (canonical == SyncEntity.payment) {
       throw const OfflineDataException.invalid(
-        message: 'Payment records cannot be deleted directly to preserve financial settlement history.',
+        message:
+            'Payment records cannot be deleted directly to preserve financial settlement history.',
       );
     }
     await _requireWorkspace(_db, scope);
 
     return _db.transaction((txn) async {
-      final record = await _records.get(scope.workspaceId, canonical, recordId, client: txn);
+      final record = await _records.get(
+        scope.workspaceId,
+        canonical,
+        recordId,
+        client: txn,
+      );
 
       if (record != null && !record.isNew) {
         // Pending/Failed UPDATE on existing synced base record!
         // Delete only the unsynced update queue operation and restore Sembast ops_records to base snapshot
-        await _queue.remove(scope.workspaceId, canonical, recordId, client: txn);
+        await _queue.remove(
+          scope.workspaceId,
+          canonical,
+          recordId,
+          client: txn,
+        );
         if (canonical == SyncEntity.activity) {
-          await _queue.remove(scope.workspaceId, SyncEntity.activityLocation, recordId, client: txn);
+          await _queue.remove(
+            scope.workspaceId,
+            SyncEntity.activityLocation,
+            recordId,
+            client: txn,
+          );
         } else if (canonical == SyncEntity.expense) {
-          await _queue.remove(scope.workspaceId, SyncEntity.expenseLocation, recordId, client: txn);
+          await _queue.remove(
+            scope.workspaceId,
+            SyncEntity.expenseLocation,
+            recordId,
+            client: txn,
+          );
         }
 
-        final baseSnap = await _snapshots.get(scope.workspaceId, canonical, recordId, client: txn);
+        final baseSnap = await _snapshots.get(
+          scope.workspaceId,
+          canonical,
+          recordId,
+          client: txn,
+        );
         if (baseSnap != null) {
           final restoredRecord = LocalRecord(
             workspaceId: scope.workspaceId,
@@ -569,24 +600,69 @@ class LocalRecordRepository {
           );
           await _records.put(restoredRecord, client: txn);
         } else {
-          await _records.delete(scope.workspaceId, canonical, recordId, client: txn);
+          await _records.delete(
+            scope.workspaceId,
+            canonical,
+            recordId,
+            client: txn,
+          );
         }
         return LocalDeleteOutcome.restoredBase;
       }
 
       // Pending/Failed CREATE: purge local record and queue entry completely
-      await _records.delete(scope.workspaceId, canonical, recordId, client: txn);
+      await _records.delete(
+        scope.workspaceId,
+        canonical,
+        recordId,
+        client: txn,
+      );
       await _queue.remove(scope.workspaceId, canonical, recordId, client: txn);
-      await _snapshots.delete(scope.workspaceId, canonical, recordId, client: txn);
+      await _snapshots.delete(
+        scope.workspaceId,
+        canonical,
+        recordId,
+        client: txn,
+      );
 
       if (canonical == SyncEntity.activity) {
-        await _records.delete(scope.workspaceId, SyncEntity.activityLocation, recordId, client: txn);
-        await _queue.remove(scope.workspaceId, SyncEntity.activityLocation, recordId, client: txn);
-        await _snapshots.delete(scope.workspaceId, SyncEntity.activityLocation, recordId, client: txn);
+        await _records.delete(
+          scope.workspaceId,
+          SyncEntity.activityLocation,
+          recordId,
+          client: txn,
+        );
+        await _queue.remove(
+          scope.workspaceId,
+          SyncEntity.activityLocation,
+          recordId,
+          client: txn,
+        );
+        await _snapshots.delete(
+          scope.workspaceId,
+          SyncEntity.activityLocation,
+          recordId,
+          client: txn,
+        );
       } else if (canonical == SyncEntity.expense) {
-        await _records.delete(scope.workspaceId, SyncEntity.expenseLocation, recordId, client: txn);
-        await _queue.remove(scope.workspaceId, SyncEntity.expenseLocation, recordId, client: txn);
-        await _snapshots.delete(scope.workspaceId, SyncEntity.expenseLocation, recordId, client: txn);
+        await _records.delete(
+          scope.workspaceId,
+          SyncEntity.expenseLocation,
+          recordId,
+          client: txn,
+        );
+        await _queue.remove(
+          scope.workspaceId,
+          SyncEntity.expenseLocation,
+          recordId,
+          client: txn,
+        );
+        await _snapshots.delete(
+          scope.workspaceId,
+          SyncEntity.expenseLocation,
+          recordId,
+          client: txn,
+        );
       }
 
       return LocalDeleteOutcome.purged;
@@ -635,19 +711,14 @@ class LocalRecordRepository {
       // snapshot. That snapshot proves it exists on Firebase, so it must
       // be deleted there, not just forgotten here.
       final snapshot = record == null
-          ? await _snapshots.get(
-              scope.workspaceId,
-              type,
-              recordId,
-              client: txn,
-            )
+          ? await _snapshots.get(scope.workspaceId, type, recordId, client: txn)
           : null;
 
       final neverSent = record != null
           ? (record.isNew &&
-              !record.isDeleted &&
-              (entry == null ||
-                  (entry.attemptCount == 0 && entry.lastAttemptAt == null)))
+                !record.isDeleted &&
+                (entry == null ||
+                    (entry.attemptCount == 0 && entry.lastAttemptAt == null)))
           : snapshot == null;
 
       if (neverSent) {
@@ -806,22 +877,34 @@ class LocalRecordRepository {
 
   /// One record, or `null`. A record of a vehicle the owner may not use is
   /// refused rather than returned.
+  ///
+  /// [allowUnopenedWorkspace] is for read-only projections that run while a
+  /// session is being established, before the workspace is activated. The
+  /// scope is still validated and, when a workspace IS open, it must belong
+  /// to the same environment and owner; only the "a workspace must be open"
+  /// requirement is waived, and the key is still `environment|owner|...`,
+  /// so another owner's rows can never be returned. Writes never use it.
   Future<LocalRecord?> getRecord(
     WorkspaceScope scope,
     String entityType,
-    String recordId,
-  ) async {
+    String recordId, {
+    bool allowUnopenedWorkspace = false,
+  }) async {
     final type = SyncEntity.canonical(entityType);
-    final info = await _requireWorkspace(_db, scope);
+    final info = await _requireReadScope(
+      scope,
+      allowUnopened: allowUnopenedWorkspace,
+    );
     final record = await _records.get(scope.workspaceId, type, recordId);
 
-    if (record != null) _requireReadable(info, record);
+    if (record != null && info != null) _requireReadable(info, record);
     return record;
   }
 
   /// Records of the workspace. Filters use the flat index fields
   /// (`entityType`, `vehicleId`, `customerId`, `recordStatus`,
   /// `isDeleted`). Records of vehicles the owner may not use are left out.
+  /// See [getRecord] for [allowUnopenedWorkspace].
   Future<List<LocalRecord>> listRecords(
     WorkspaceScope scope, {
     String? entityType,
@@ -829,8 +912,12 @@ class LocalRecordRepository {
     String? customerId,
     String? status,
     bool includeDeleted = true,
+    bool allowUnopenedWorkspace = false,
   }) async {
-    final info = await _requireWorkspace(_db, scope);
+    final info = await _requireReadScope(
+      scope,
+      allowUnopened: allowUnopenedWorkspace,
+    );
 
     final records = await _records.list(
       scope.workspaceId,
@@ -841,7 +928,7 @@ class LocalRecordRepository {
       includeDeleted: includeDeleted,
     );
 
-    final access = info.access;
+    final access = info?.access;
     if (access == null) return records;
     return records
         .where((record) => access.canUseVehicle(record.vehicleId))
@@ -970,10 +1057,7 @@ class LocalRecordRepository {
 
       if (record != null && record.revision != syncedRevision) {
         await _records.put(
-          record.copyWith(
-            isNew: false,
-            baseUpdatedAt: serverUpdatedAt,
-          ),
+          record.copyWith(isNew: false, baseUpdatedAt: serverUpdatedAt),
           client: txn,
         );
 
@@ -999,18 +1083,8 @@ class LocalRecordRepository {
         );
       }
 
-      await _records.delete(
-        scope.workspaceId,
-        type,
-        recordId,
-        client: txn,
-      );
-      await _queue.remove(
-        scope.workspaceId,
-        type,
-        recordId,
-        client: txn,
-      );
+      await _records.delete(scope.workspaceId, type, recordId, client: txn);
+      await _queue.remove(scope.workspaceId, type, recordId, client: txn);
 
       return SyncCompletion.removed;
     });
@@ -1183,13 +1257,7 @@ class LocalRecordRepository {
 
     if (info == null) throw const OfflineScopeException.noWorkspace();
 
-    if (info.environment != scope.environment ||
-        info.ownerUserId != scope.ownerUserId) {
-      throw OfflineScopeException.mismatch(
-        details:
-            'open=${info.workspaceId} (owner=${info.ownerUserId}) requested=${scope.workspaceId} (owner=${scope.ownerUserId})',
-      );
-    }
+    _requireSameWorkspace(info, scope);
 
     if (writeType != null) {
       if (info.isLocked) throw const OfflineScopeException.locked();
@@ -1208,6 +1276,32 @@ class LocalRecordRepository {
     }
 
     return info;
+  }
+
+  /// Read-side scope check. With [allowUnopened] a missing open workspace is
+  /// accepted (returns `null`); an open workspace of another environment or
+  /// owner is always refused.
+  Future<WorkspaceInfo?> _requireReadScope(
+    WorkspaceScope scope, {
+    required bool allowUnopened,
+  }) async {
+    if (!allowUnopened) return _requireWorkspace(_db, scope);
+
+    scope.validate();
+
+    final info = await _workspaces.current();
+    if (info != null) _requireSameWorkspace(info, scope);
+    return info;
+  }
+
+  void _requireSameWorkspace(WorkspaceInfo info, WorkspaceScope scope) {
+    if (info.environment != scope.environment ||
+        info.ownerUserId != scope.ownerUserId) {
+      throw OfflineScopeException.mismatch(
+        details:
+            'open=${info.workspaceId} (owner=${info.ownerUserId}) requested=${scope.workspaceId} (owner=${scope.ownerUserId})',
+      );
+    }
   }
 
   void _requireReadable(WorkspaceInfo info, LocalRecord record) {

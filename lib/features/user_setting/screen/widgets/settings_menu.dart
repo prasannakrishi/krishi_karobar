@@ -19,7 +19,11 @@ class SettingsMenuTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListTile(
-      leading: Icon(icon, size: 28, color: Theme.of(context).colorScheme.primary),
+      leading: Icon(
+        icon,
+        size: 28,
+        color: Theme.of(context).colorScheme.primary,
+      ),
       title: Text(title, style: Theme.of(context).textTheme.titleMedium),
       subtitle: Text(subtitle, style: Theme.of(context).textTheme.labelMedium),
       trailing: trailing,

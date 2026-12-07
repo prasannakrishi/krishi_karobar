@@ -118,7 +118,6 @@ class CustomerController extends GetxController {
     selectionMode.value = false;
   }
 
-
   // Form Management
   void startAdd() {
     isEditMode.value = false;
@@ -176,7 +175,10 @@ class CustomerController extends GetxController {
           isNew: false,
         );
 
-        final mergedCustomer = CustomerModel.fromMap({...editingCustomer!.toMap(), ...updatedData});
+        final mergedCustomer = CustomerModel.fromMap({
+          ...editingCustomer!.toMap(),
+          ...updatedData,
+        });
         cache.customers[editingCustomer!.id] = mergedCustomer;
         cache.customers.refresh();
 
@@ -278,7 +280,6 @@ class CustomerController extends GetxController {
       isLoading.value = false;
     }
   }
-
 
   @override
   void onClose() {

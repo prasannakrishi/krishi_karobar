@@ -43,8 +43,8 @@ class MigrationQuarantineDao {
   MigrationQuarantineDao(this._db);
 
   final Database _db;
-  final StoreRef<String, Map<String, Object?>> _store =
-      stringMapStoreFactory.store(OfflineStores.migrationQuarantine);
+  final StoreRef<String, Map<String, Object?>> _store = stringMapStoreFactory
+      .store(OfflineStores.migrationQuarantine);
 
   Future<List<QuarantinedEntry>> list({DatabaseClient? client}) async {
     final snapshots = await _store.find(client ?? _db);

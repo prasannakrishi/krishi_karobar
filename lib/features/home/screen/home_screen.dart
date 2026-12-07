@@ -26,51 +26,52 @@ class HomeScreen extends StatelessWidget {
       transparentBackground: false,
       extendBodyBehindAppBar: false,
       appBar: _buildAppBar(controller, context),
-      body: Obx(
-        () {
-          // Access reactive values so GetX Obx always has registered observables
-          controller.selectedVehicleId.value;
-          controller.selectedPeriod.value;
-          controller.pendingQueueCount.value;
+      body: Obx(() {
+        // Access reactive values so GetX Obx always has registered observables
+        controller.selectedVehicleId.value;
+        controller.selectedPeriod.value;
+        controller.pendingQueueCount.value;
 
-          return RefreshIndicator(
-            onRefresh: controller.refreshDashboard,
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final wide = constraints.maxWidth >= 760;
+        return RefreshIndicator(
+          onRefresh: controller.refreshDashboard,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final wide = constraints.maxWidth >= 760;
 
-                return SingleChildScrollView(
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  padding: EdgeInsets.all(wide ? 14 : 8),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _DashboardWelcome(controller: controller),
-                      const SizedBox(height: 10),
-                      DashboardFilterBar(controller: controller),
-                      const SizedBox(height: 10),
-                      _SummaryGrid(controller: controller, wide: wide),
-                      const SizedBox(height: 22),
-                      _QuickActions(controller: controller, wide: wide),
-                      const SizedBox(height: 22),
-                      _VehiclePerformance(controller: controller),
-                      const SizedBox(height: 22),
-                      _OperationalOverview(controller: controller, wide: wide),
-                      const SizedBox(height: 22),
-                      _RecentActivities(controller: controller),
-                      const SizedBox(height: 12),
-                    ],
-                  ),
-                );
-              },
-            ),
-          );
-        },
-      ),
+              return SingleChildScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: EdgeInsets.all(wide ? 14 : 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _DashboardWelcome(controller: controller),
+                    const SizedBox(height: 10),
+                    DashboardFilterBar(controller: controller),
+                    const SizedBox(height: 10),
+                    _SummaryGrid(controller: controller, wide: wide),
+                    const SizedBox(height: 22),
+                    _QuickActions(controller: controller, wide: wide),
+                    const SizedBox(height: 22),
+                    _VehiclePerformance(controller: controller),
+                    const SizedBox(height: 22),
+                    _OperationalOverview(controller: controller, wide: wide),
+                    const SizedBox(height: 22),
+                    _RecentActivities(controller: controller),
+                    const SizedBox(height: 12),
+                  ],
+                ),
+              );
+            },
+          ),
+        );
+      }),
     );
   }
 
-  PreferredSizeWidget _buildAppBar(HomeController controller, BuildContext context,) {
+  PreferredSizeWidget _buildAppBar(
+    HomeController controller,
+    BuildContext context,
+  ) {
     return PreferredSize(
       preferredSize: const Size.fromHeight(52),
       child: AppBar(
@@ -130,7 +131,10 @@ class HomeScreen extends StatelessWidget {
               ),
               onPressed: () async {
                 await controller.triggerSync();
-                successSnackBar(title: 'Syncing', message: 'Syncing offline records...');
+                successSnackBar(
+                  title: 'Syncing',
+                  message: 'Syncing offline records...',
+                );
               },
             );
           }),
@@ -203,15 +207,14 @@ class _DashboardWelcome extends StatelessWidget {
         ),
         const SizedBox(width: 8),
         GestureDetector(
-          onTap: () => Get.to(() => SyncRecordsScreen(kind: controller.syncStatusKind)),
+          onTap: () =>
+              Get.to(() => SyncRecordsScreen(kind: controller.syncStatusKind)),
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
             decoration: BoxDecoration(
               color: controller.syncStatusBgColor,
               borderRadius: BorderRadius.circular(18),
-              border: Border.all(
-                color: controller.syncStatusColor,
-              ),
+              border: Border.all(color: controller.syncStatusColor),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -416,10 +419,7 @@ class _VehiclePerformance extends StatelessWidget {
             child: const Center(
               child: Text(
                 'No vehicle data for the selected filter.',
-                style: TextStyle(
-                  fontSize: 11,
-                  color: Color(0xFF94A3B8),
-                ),
+                style: TextStyle(fontSize: 11, color: Color(0xFF94A3B8)),
               ),
             ),
           )
@@ -454,10 +454,53 @@ class CustomVehicleDataTable extends StatelessWidget {
             ),
             child: Row(
               children: const [
-                Expanded(flex: 3, child: Text('Vehicle', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11, color: Color(0xFF475569)))),
-                Expanded(flex: 2, child: Text('Activities', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11, color: Color(0xFF475569)), textAlign: TextAlign.center)),
-                Expanded(flex: 3, child: Text('Service Amt', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11, color: Color(0xFF475569)), textAlign: TextAlign.right)),
-                Expanded(flex: 3, child: Text('Due Amt', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11, color: Color(0xFF475569)), textAlign: TextAlign.right)),
+                Expanded(
+                  flex: 3,
+                  child: Text(
+                    'Vehicle',
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 11,
+                      color: Color(0xFF475569),
+                    ),
+                  ),
+                ),
+                Expanded(
+                  flex: 2,
+                  child: Text(
+                    'Activities',
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 11,
+                      color: Color(0xFF475569),
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+                Expanded(
+                  flex: 3,
+                  child: Text(
+                    'Service Amt',
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 11,
+                      color: Color(0xFF475569),
+                    ),
+                    textAlign: TextAlign.right,
+                  ),
+                ),
+                Expanded(
+                  flex: 3,
+                  child: Text(
+                    'Due Amt',
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 11,
+                      color: Color(0xFF475569),
+                    ),
+                    textAlign: TextAlign.right,
+                  ),
+                ),
               ],
             ),
           ),
@@ -468,60 +511,87 @@ class CustomVehicleDataTable extends StatelessWidget {
             child: ListView.separated(
               shrinkWrap: true,
               itemCount: items.length,
-              separatorBuilder: (_, __) => const Divider(height: 1, thickness: 1, color: Color(0xFFF1F5F9)),
+              separatorBuilder: (_, __) => const Divider(
+                height: 1,
+                thickness: 1,
+                color: Color(0xFFF1F5F9),
+              ),
               itemBuilder: (context, index) {
-              final item = items[index];
-              return Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                child: Row(
-                  children: [
-                    Expanded(
-                      flex: 3,
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(Iconsax.truck, size: 15, color: Color(0xFF1B5E20)),
-                          const SizedBox(width: 6),
-                          Expanded(
-                            child: Text(
-                              item.vehicleNumber,
-                              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12, color: Color(0xFF1E293B)),
-                              overflow: TextOverflow.ellipsis,
+                final item = items[index];
+                return Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 10,
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        flex: 3,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Iconsax.truck,
+                              size: 15,
+                              color: Color(0xFF1B5E20),
                             ),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                item.vehicleNumber,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 12,
+                                  color: Color(0xFF1E293B),
+                                ),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Expanded(
+                        flex: 2,
+                        child: Text(
+                          item.activitiesCount.toString(),
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 12,
+                            color: Color(0xFF334155),
                           ),
-                        ],
+                          textAlign: TextAlign.center,
+                        ),
                       ),
-                    ),
-                    Expanded(
-                      flex: 2,
-                      child: Text(
-                        item.activitiesCount.toString(),
-                        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12, color: Color(0xFF334155)),
-                        textAlign: TextAlign.center,
+                      Expanded(
+                        flex: 3,
+                        child: Text(
+                          'रु. ${item.serviceAmount.toStringAsFixed(0)}',
+                          style: const TextStyle(
+                            color: Color(0xFF1B5E20),
+                            fontWeight: FontWeight.w700,
+                            fontSize: 12,
+                          ),
+                          textAlign: TextAlign.right,
+                        ),
                       ),
-                    ),
-                    Expanded(
-                      flex: 3,
-                      child: Text(
-                        'रु. ${item.serviceAmount.toStringAsFixed(0)}',
-                        style: const TextStyle(color: Color(0xFF1B5E20), fontWeight: FontWeight.w700, fontSize: 12),
-                        textAlign: TextAlign.right,
+                      Expanded(
+                        flex: 3,
+                        child: Text(
+                          'रु. ${item.dueAmount.toStringAsFixed(0)}',
+                          style: const TextStyle(
+                            color: Colors.red,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 12,
+                          ),
+                          textAlign: TextAlign.right,
+                        ),
                       ),
-                    ),
-                    Expanded(
-                      flex: 3,
-                      child: Text(
-                        'रु. ${item.dueAmount.toStringAsFixed(0)}',
-                        style: const TextStyle(color: Colors.red, fontWeight: FontWeight.w700, fontSize: 12),
-                        textAlign: TextAlign.right,
-                      ),
-                    ),
-                  ],
-                ),
-              );
-            },
+                    ],
+                  ),
+                );
+              },
+            ),
           ),
-        ),
         ],
       ),
     );
@@ -529,10 +599,7 @@ class CustomVehicleDataTable extends StatelessWidget {
 }
 
 class _OperationalOverview extends StatelessWidget {
-  const _OperationalOverview({
-    required this.controller,
-    required this.wide,
-  });
+  const _OperationalOverview({required this.controller, required this.wide});
 
   final HomeController controller;
   final bool wide;
@@ -565,17 +632,14 @@ class _OperationalOverview extends StatelessWidget {
             children: [
               Text(
                 '${controller.customersWithDueCount} customers with due',
-                style: const TextStyle(
-                  fontSize: 12,
-                  color: Color(0xFF050505),
-                ),
+                style: const TextStyle(fontSize: 12, color: Color(0xFF050505)),
               ),
               _ActionLink(
                 label: 'View Details',
                 onTap: controller.onNavigateToCustomers,
               ),
             ],
-          )
+          ),
         ],
       ),
     );
@@ -626,22 +690,12 @@ class _OperationalOverview extends StatelessWidget {
               Expanded(child: operations),
             ],
           )
-        : Column(
-            children: [
-              due,
-              const SizedBox(height: 10),
-              operations,
-            ],
-          );
+        : Column(children: [due, const SizedBox(height: 10), operations]);
   }
 }
 
 class _OperationRow extends StatelessWidget {
-  const _OperationRow({
-    required this.label,
-    required this.value,
-    this.color,
-  });
+  const _OperationRow({required this.label, required this.value, this.color});
 
   final String label;
   final String value;
@@ -669,10 +723,7 @@ class _OperationRow extends StatelessWidget {
               const SizedBox(width: 6),
               Text(
                 label,
-                style: const TextStyle(
-                  fontSize: 12,
-                  color: Color(0xFF64748B),
-                ),
+                style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
               ),
             ],
           ),
@@ -715,11 +766,7 @@ class _ActionLink extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 3),
-            const Icon(
-              Icons.arrow_forward,
-              size: 11,
-              color: Color(0xFF1B5E20),
-            ),
+            const Icon(Icons.arrow_forward, size: 11, color: Color(0xFF1B5E20)),
           ],
         ),
       ),
@@ -756,10 +803,7 @@ class _RecentActivities extends StatelessWidget {
             child: const Center(
               child: Text(
                 'No recent activities found.',
-                style: TextStyle(
-                  fontSize: 11,
-                  color: Color(0xFF94A3B8),
-                ),
+                style: TextStyle(fontSize: 11, color: Color(0xFF94A3B8)),
               ),
             ),
           )
@@ -769,9 +813,8 @@ class _RecentActivities extends StatelessWidget {
             physics: const NeverScrollableScrollPhysics(),
             itemCount: activities.length,
             separatorBuilder: (_, __) => const SizedBox(height: 7),
-            itemBuilder: (_, index) => DashboardRecentActivityTile(
-              activity: activities[index],
-            ),
+            itemBuilder: (_, index) =>
+                DashboardRecentActivityTile(activity: activities[index]),
           ),
       ],
     );

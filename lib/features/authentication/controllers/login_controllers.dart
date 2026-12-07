@@ -132,28 +132,18 @@ class LoginController extends GetxController {
       // resolves the writer through authUsers/{auth.uid}/recordId, so the
       // mapping has to exist before the business record is created.
       try {
-        await firebaseService.saveRecord(
-          'authUsers',
-          firebaseUser.uid,
-          {
-            'recordId': databaseId,
-            'status': 'active',
-            'roles': {
-              for (final role in UserRoles.values) role: false,
-            },
-          },
-        );
+        await firebaseService.saveRecord('authUsers', firebaseUser.uid, {
+          'recordId': databaseId,
+          'status': 'active',
+          'roles': {for (final role in UserRoles.values) role: false},
+        });
       } catch (e) {
         await _auth.currentUser?.delete();
         throw Exception(AppException.messageOf(e));
       }
 
       try {
-        await firebaseService.saveRecord(
-          'users',
-          databaseId,
-          newUser.toMap(),
-        );
+        await firebaseService.saveRecord('users', databaseId, newUser.toMap());
       } catch (e) {
         await firebaseService.deleteRecord('authUsers', firebaseUser.uid);
         await _auth.currentUser?.delete();
@@ -172,18 +162,14 @@ class LoginController extends GetxController {
       );
 
       try {
-        await firebaseService.saveRecord(
-          'notification_queue',
-          _uuid.v4(),
-          {
-            'type': 'new_guest_registration',
-            'userId': databaseId,
-            'fullname': newUser.fullname,
-            'phone': newUser.phone,
-            'registeredAt': now.toIso8601String(),
-            'status': 'pending',
-          },
-        );
+        await firebaseService.saveRecord('notification_queue', _uuid.v4(), {
+          'type': 'new_guest_registration',
+          'userId': databaseId,
+          'fullname': newUser.fullname,
+          'phone': newUser.phone,
+          'registeredAt': now.toIso8601String(),
+          'status': 'pending',
+        });
       } catch (e) {
         // Notifying admins must never block a completed registration.
         debugPrint('LoginController notification_queue: $e');
@@ -193,15 +179,11 @@ class LoginController extends GetxController {
     });
   }
 
-  Future<void> completePhoneAuthentication(
-      User firebaseUser,
-      ) async {
+  Future<void> completePhoneAuthentication(User firebaseUser) async {
     await _completeAuthentication(firebaseUser);
   }
 
-  Future<void> _completeAuthentication(
-      User firebaseUser,
-      ) async {
+  Future<void> _completeAuthentication(User firebaseUser) async {
     final UserModel profile;
 
     try {
@@ -236,27 +218,20 @@ class LoginController extends GetxController {
       return;
     }
 
-    localStorage.write(
-      'REMEMBER_ME_PHONE',
-      phone.text.trim(),
-    );
+    localStorage.write('REMEMBER_ME_PHONE', phone.text.trim());
   }
 
   void _savePhoneHistory() {
     final history = <String>{
       phone.text.trim(),
-      ...List<String>.from(
-        localStorage.read<List>('PHONE_HISTORY') ?? [],
-      ),
+      ...List<String>.from(localStorage.read<List>('PHONE_HISTORY') ?? []),
     }.toList();
 
     localStorage.write('PHONE_HISTORY', history);
   }
 
   List<String> get phoneHistory =>
-      List<String>.from(
-        localStorage.read<List>('PHONE_HISTORY') ?? [],
-      );
+      List<String>.from(localStorage.read<List>('PHONE_HISTORY') ?? []);
 
   Future<void> logout() async {
     try {
@@ -280,26 +255,18 @@ class LoginController extends GetxController {
 
       Get.offAll(() => const LoginScreen());
     } catch (e) {
-      errorSnackBar(
-        title: 'Logout Failed',
-        message: _errorMessage(e),
-      );
+      errorSnackBar(title: 'Logout Failed', message: _errorMessage(e));
     } finally {
       UFullScreenLoader.stopLoading();
     }
   }
 
-  Future<void> _runAuth(
-      Future<void> Function() action,
-      ) async {
+  Future<void> _runAuth(Future<void> Function() action) async {
     try {
       UFullScreenLoader.startLoading();
       await action();
     } catch (e) {
-      errorSnackBar(
-        title: 'Authentication Failed',
-        message: _errorMessage(e),
-      );
+      errorSnackBar(title: 'Authentication Failed', message: _errorMessage(e));
     } finally {
       UFullScreenLoader.stopLoading();
     }

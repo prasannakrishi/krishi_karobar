@@ -14,7 +14,7 @@ class SequenceService extends GetxService {
   static SequenceService get instance => Get.find<SequenceService>();
 
   SequenceService({DatabaseReference? databaseReference})
-      : _db = databaseReference ?? _defaultDbRef();
+    : _db = databaseReference ?? _defaultDbRef();
 
   final DatabaseReference _db;
 
@@ -28,6 +28,7 @@ class SequenceService extends GetxService {
       return FirebaseDatabase.instance.ref();
     }
   }
+
   final GetStorage _storage = GetStorage();
 
   static const String _sequencePath = 'sequences';
@@ -59,28 +60,33 @@ class SequenceService extends GetxService {
     // Try fast 500ms remote transaction if online, falling back instantly if offline/timeout
     try {
       final ref = _db.child('$_sequencePath/$key');
-      final result = await ref.runTransaction((data) {
-        if (data == null) {
-          final initial = maxSequence + 1;
-          return Transaction.success('$prefix$year-${initial.toString().padLeft(4, '0')}');
-        }
+      final result = await ref
+          .runTransaction((data) {
+            if (data == null) {
+              final initial = maxSequence + 1;
+              return Transaction.success(
+                '$prefix$year-${initial.toString().padLeft(4, '0')}',
+              );
+            }
 
-        final currentStr = data.toString().trim();
-        final match = RegExp(r'^(.*-)(\d+)$').firstMatch(currentStr);
+            final currentStr = data.toString().trim();
+            final match = RegExp(r'^(.*-)(\d+)$').firstMatch(currentStr);
 
-        if (match == null) return Transaction.abort();
+            if (match == null) return Transaction.abort();
 
-        final numberText = match.group(2)!;
-        final number = int.tryParse(numberText);
+            final numberText = match.group(2)!;
+            final number = int.tryParse(numberText);
 
-        if (number == null) return Transaction.abort();
+            if (number == null) return Transaction.abort();
 
-        final nextNumber = (number > maxSequence ? number + 1 : maxSequence + 1)
-            .toString()
-            .padLeft(4, '0');
+            final nextNumber =
+                (number > maxSequence ? number + 1 : maxSequence + 1)
+                    .toString()
+                    .padLeft(4, '0');
 
-        return Transaction.success('$prefix$year-$nextNumber');
-      }).timeout(const Duration(milliseconds: 500));
+            return Transaction.success('$prefix$year-$nextNumber');
+          })
+          .timeout(const Duration(milliseconds: 500));
 
       if (result.committed && result.snapshot.value != null) {
         final resUid = result.snapshot.value.toString().trim();
@@ -102,11 +108,16 @@ class SequenceService extends GetxService {
     final formattedSeq = maxSequence.toString().padLeft(4, '0');
     final nextUid = '$prefix$year-$formattedSeq';
 
-    debugPrint('[SEQUENCE_GENERATED] key=$key uId=$nextUid sequence=$maxSequence');
+    debugPrint(
+      '[SEQUENCE_GENERATED] key=$key uId=$nextUid sequence=$maxSequence',
+    );
     return nextUid;
   }
 
-  Future<String> generateActivityUid({required String serviceType, required String vehicleUId}) async {
+  Future<String> generateActivityUid({
+    required String serviceType,
+    required String vehicleUId,
+  }) async {
     final service = serviceType.trim();
     final vehicle = vehicleUId.trim();
 
@@ -148,11 +159,8 @@ class SequenceService extends GetxService {
         final userId = LoginController.loginUser.id;
         if (userId.isNotEmpty) {
           final scope = OfflineStorage.currentScope();
-          final records = await OfflineStorage.instance.localRecords.listRecords(
-            scope,
-            entityType: 'activities',
-            vehicleId: vehicle,
-          );
+          final records = await OfflineStorage.instance.localRecords
+              .listRecords(scope, entityType: 'activities', vehicleId: vehicle);
           for (final r in records) {
             final uId = r.data['uId']?.toString() ?? '';
             if (uId.contains(period)) {
@@ -173,7 +181,9 @@ class SequenceService extends GetxService {
     }
 
     current++;
-    debugPrint('[ACTIVITY_UID_INCREMENTED] vehicleUId=$vehicleUId nextSequence=$current');
+    debugPrint(
+      '[ACTIVITY_UID_INCREMENTED] vehicleUId=$vehicleUId nextSequence=$current',
+    );
 
     await _storage.write(storageKey, current);
     final sequence = current.toString().padLeft(3, '0');

@@ -2,13 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'u_display_size.dart';
 
-enum UButtonStyle {
-  primary,
-  secondary,
-  outline,
-  text,
-  danger,
-}
+enum UButtonStyle { primary, secondary, outline, text, danger }
 
 class UButton extends StatelessWidget {
   const UButton({
@@ -33,7 +27,8 @@ class UButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Obx(() {
-      final size = displaySize ?? UDisplaySizeController.instance.displaySize.value;
+      final size =
+          displaySize ?? UDisplaySizeController.instance.displaySize.value;
       const primaryColor = Color(0xFF1B5E20);
 
       Widget childContent;
@@ -158,10 +153,7 @@ class UButton extends StatelessWidget {
       }
 
       if (isFullWidth) {
-        return SizedBox(
-          width: double.infinity,
-          child: button,
-        );
+        return SizedBox(width: double.infinity, child: button);
       }
 
       return button;

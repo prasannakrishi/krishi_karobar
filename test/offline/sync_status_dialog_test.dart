@@ -37,12 +37,14 @@ Future<void> _pump(
   SyncStatusKind kind,
   Stream<List<UnsyncedRecordRow>> source,
 ) async {
-  Get.put(SyncRecordsController(
-    kind: kind,
-    source: source,
-    customerName: (_) => 'Ram Customer',
-    vehicleName: (_) => 'BA 1 KHA 1',
-  ));
+  Get.put(
+    SyncRecordsController(
+      kind: kind,
+      source: source,
+      customerName: (_) => 'Ram Customer',
+      vehicleName: (_) => 'BA 1 KHA 1',
+    ),
+  );
   await tester.pumpWidget(
     GetMaterialApp(home: Scaffold(body: SyncStatusDialog())),
   );
@@ -57,9 +59,14 @@ Future<void> _finish(WidgetTester tester) async {
 void main() {
   tearDown(Get.reset);
 
-  testWidgets('Sync Records screen shows tabs and pending records', (tester) async {
-    await _pump(tester, SyncStatusKind.offline,
-        Stream.value([_row('a1', error: 'No network')]));
+  testWidgets('Sync Records screen shows tabs and pending records', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      SyncStatusKind.offline,
+      Stream.value([_row('a1', error: 'No network')]),
+    );
 
     expect(find.text('Sync Records'), findsOneWidget);
     expect(find.text('Pending (1)'), findsOneWidget);
@@ -74,7 +81,9 @@ void main() {
   testWidgets('Failed tab shows failed records', (tester) async {
     final controller = SyncRecordsController(
       kind: SyncStatusKind.waiting,
-      source: Stream.value([_row('a1', status: QueueStatus.failed, error: 'Permission denied')]),
+      source: Stream.value([
+        _row('a1', status: QueueStatus.failed, error: 'Permission denied'),
+      ]),
       customerName: (_) => 'Ram Customer',
       vehicleName: (_) => 'BA 1 KHA 1',
     );
@@ -104,7 +113,9 @@ void main() {
     await _finish(tester);
   });
 
-  testWidgets('the table refreshes when the source emits again', (tester) async {
+  testWidgets('the table refreshes when the source emits again', (
+    tester,
+  ) async {
     final source = StreamController<List<UnsyncedRecordRow>>();
     addTearDown(source.close);
     await _pump(tester, SyncStatusKind.waiting, source.stream);
@@ -119,7 +130,9 @@ void main() {
     await _finish(tester);
   });
 
-  testWidgets('a missing optional field does not crash the table', (tester) async {
+  testWidgets('a missing optional field does not crash the table', (
+    tester,
+  ) async {
     final bare = UnsyncedRecordRow(
       entityType: 'something_new',
       recordId: 'x1',

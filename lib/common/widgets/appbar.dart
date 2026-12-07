@@ -15,34 +15,47 @@ class UAppBar extends StatelessWidget implements PreferredSizeWidget {
   final List<Widget>? actions;
   final VoidCallback? leadingOnPressed;
 
-  const UAppBar(
-      {super.key,
-        this.title,
-        this.titleWidget,
-        this.showBackArrow = false,
-        this.showUserName = true,
-        this.leadingIcon,
-        this.actions,
-        this.leadingOnPressed});
+  const UAppBar({
+    super.key,
+    this.title,
+    this.titleWidget,
+    this.showBackArrow = false,
+    this.showUserName = true,
+    this.leadingIcon,
+    this.actions,
+    this.leadingOnPressed,
+  });
 
   @override
   Widget build(BuildContext context) {
     final dark = isDarkMode(context);
-    return Padding(padding: const EdgeInsets.symmetric(),
+    return Padding(
+      padding: const EdgeInsets.symmetric(),
       child: AppBar(
         toolbarHeight: USizes.appBarHeight,
         automaticallyImplyLeading: false,
-        leading: showBackArrow ? IconButton(
-          onPressed: () => Get.back(),
-          icon: const Icon(Iconsax.arrow_left),
-          color: dark ? UColors.white : UColors.dark
-        ) :leadingIcon != null ?IconButton(onPressed: leadingOnPressed, icon: Icon(leadingIcon)) : null,
+        leading: showBackArrow
+            ? IconButton(
+                onPressed: () => Get.back(),
+                icon: const Icon(Iconsax.arrow_left),
+                color: dark ? UColors.white : UColors.dark,
+              )
+            : leadingIcon != null
+            ? IconButton(onPressed: leadingOnPressed, icon: Icon(leadingIcon))
+            : null,
         title: Row(
           children: [
-            titleWidget ?? Text(title ?? '', style: TextStyle(color: dark ? UColors.white : UColors.dark)),
+            titleWidget ??
+                Text(
+                  title ?? '',
+                  style: TextStyle(color: dark ? UColors.white : UColors.dark),
+                ),
             if (showUserName) ...[
               const Spacer(),
-              Text(LoginController.loginUser.fullname, style: TextStyle(color: dark ? UColors.white : UColors.dark)),
+              Text(
+                LoginController.loginUser.fullname,
+                style: TextStyle(color: dark ? UColors.white : UColors.dark),
+              ),
             ],
           ],
         ),

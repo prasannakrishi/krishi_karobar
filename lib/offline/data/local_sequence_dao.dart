@@ -19,8 +19,8 @@ class LocalSequenceDao {
   LocalSequenceDao(this._db);
 
   final Database _db;
-  final StoreRef<String, Map<String, Object?>> _store =
-      stringMapStoreFactory.store(OfflineStores.localSequences);
+  final StoreRef<String, Map<String, Object?>> _store = stringMapStoreFactory
+      .store(OfflineStores.localSequences);
 
   DatabaseClient _c(DatabaseClient? client) => client ?? _db;
 
@@ -92,13 +92,7 @@ class LocalSequenceDao {
     int value, {
     DatabaseClient? client,
   }) {
-    return _raise(
-      entityKey,
-      scopeKey,
-      yearKey,
-      client,
-      issuedValue: value,
-    );
+    return _raise(entityKey, scopeKey, yearKey, client, issuedValue: value);
   }
 
   Future<int> _allocate(
@@ -123,7 +117,9 @@ class LocalSequenceDao {
 
     final next = current.nextSequence;
 
-    await _store.record(key).put(
+    await _store
+        .record(key)
+        .put(
           client,
           LocalSequence(
             entityKey: entityKey,
@@ -167,10 +163,10 @@ class LocalSequenceDao {
         yearKey: yearKey,
         lastIssuedSequence:
             issuedValue != null && issuedValue > current.lastIssuedSequence
-                ? issuedValue
-                : current.lastIssuedSequence,
-        lastKnownServerSequence: serverValue != null &&
-                serverValue > current.lastKnownServerSequence
+            ? issuedValue
+            : current.lastIssuedSequence,
+        lastKnownServerSequence:
+            serverValue != null && serverValue > current.lastKnownServerSequence
             ? serverValue
             : current.lastKnownServerSequence,
         updatedAt: DateTime.now().toUtc(),

@@ -44,8 +44,8 @@ class CustomerManagementScreen extends StatelessWidget {
                       value: controller.isAllSelected
                           ? true
                           : controller.isPartiallySelected
-                              ? null
-                              : false,
+                          ? null
+                          : false,
                       tristate: true,
                       onChanged: controller.customersList.isEmpty
                           ? null
@@ -177,7 +177,10 @@ class CustomerManagementScreen extends StatelessWidget {
               GestureDetector(
                 onTap: onTap,
                 onLongPress: onLongPress,
-                child: Text((customer.phone != null && customer.phone!.isNotEmpty)? customer.phone!: "-",
+                child: Text(
+                  (customer.phone != null && customer.phone!.isNotEmpty)
+                      ? customer.phone!
+                      : "-",
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),

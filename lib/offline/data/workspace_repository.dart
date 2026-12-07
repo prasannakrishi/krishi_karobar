@@ -22,11 +22,11 @@ class WorkspaceRepository {
     required SyncQueueDao queue,
     required SyncConflictDao conflicts,
     required ReferenceSnapshotDao snapshots,
-  })  : _db = database,
-        _records = records,
-        _queue = queue,
-        _conflicts = conflicts,
-        _snapshots = snapshots;
+  }) : _db = database,
+       _records = records,
+       _queue = queue,
+       _conflicts = conflicts,
+       _snapshots = snapshots;
 
   static const String _key = 'current';
 
@@ -36,8 +36,8 @@ class WorkspaceRepository {
   final SyncConflictDao _conflicts;
   final ReferenceSnapshotDao _snapshots;
 
-  final StoreRef<String, Map<String, Object?>> _store =
-      stringMapStoreFactory.store(OfflineStores.workspaceMeta);
+  final StoreRef<String, Map<String, Object?>> _store = stringMapStoreFactory
+      .store(OfflineStores.workspaceMeta);
 
   DatabaseClient _c(DatabaseClient? client) => client ?? _db;
 
@@ -148,7 +148,8 @@ class WorkspaceRepository {
     final queuedConflicts = byStatus[QueueStatus.conflict] ?? 0;
 
     return WorkspaceCounts(
-      pending: (byStatus[QueueStatus.pending] ?? 0) +
+      pending:
+          (byStatus[QueueStatus.pending] ?? 0) +
           (byStatus[QueueStatus.syncing] ?? 0) +
           (byStatus[QueueStatus.blocked] ?? 0),
       failed: byStatus[QueueStatus.failed] ?? 0,

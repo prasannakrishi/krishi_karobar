@@ -17,11 +17,11 @@ class LoginScreen extends StatelessWidget {
       body: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 80, 20, 30),
         child: Column(
-            children: const [
-              ULoginHeader(),
-              ULoginPhoneForm(),
-              //ULoginForm()
-            ]
+          children: const [
+            ULoginHeader(),
+            ULoginPhoneForm(),
+            //ULoginForm()
+          ],
         ),
       ),
     );

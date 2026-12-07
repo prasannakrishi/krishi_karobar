@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 
 import '../../utils/constants/colors.dart';
@@ -10,7 +9,8 @@ class USettingsMenuTile extends StatelessWidget {
     required this.title,
     required this.subtitle,
     this.trailing,
-    this.onTap});
+    this.onTap,
+  });
 
   final IconData icon;
   final String title, subtitle;
@@ -19,9 +19,9 @@ class USettingsMenuTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListTile(
-      leading: Icon(icon, size: 28, color: UColors.primary,),
-      title: Text(title, style: Theme.of(context).textTheme.titleMedium,),
-      subtitle: Text(subtitle, style: Theme.of(context).textTheme.labelMedium,),
+      leading: Icon(icon, size: 28, color: UColors.primary),
+      title: Text(title, style: Theme.of(context).textTheme.titleMedium),
+      subtitle: Text(subtitle, style: Theme.of(context).textTheme.labelMedium),
       trailing: trailing,
       onTap: onTap,
     );

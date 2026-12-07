@@ -51,10 +51,10 @@ class ExpenseUidService {
     int Function(DateTime)? nepaliYearOf,
     Future<bool> Function()? isOnline,
     this.remoteTimeout = const Duration(seconds: 15),
-  })  : _sequences = sequences,
-        _remote = remote,
-        _nepaliYearOf = nepaliYearOf ?? _defaultNepaliYear,
-        _isOnline = isOnline ?? _assumeOnline;
+  }) : _sequences = sequences,
+       _remote = remote,
+       _nepaliYearOf = nepaliYearOf ?? _defaultNepaliYear,
+       _isOnline = isOnline ?? _assumeOnline;
 
   /// Production wiring: local storage, Firebase counter, device network.
   factory ExpenseUidService.forApp() {
@@ -202,7 +202,8 @@ class ExpenseUidService {
         parts.vehicleCode != code ||
         parts.yearDigit != year % 10) {
       throw ExpenseUidException.invalid(
-        message: 'The Expense uId "$provisionalUId" does not match vehicle '
+        message:
+            'The Expense uId "$provisionalUId" does not match vehicle '
             '$code and Nepali year $year.',
       );
     }

@@ -54,10 +54,7 @@ class UserManagementScreen extends StatelessWidget {
                 const Center(
                   child: Text(
                     'Users',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w600,
-                    ),
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
                   ),
                 ),
                 const Spacer(),
@@ -96,9 +93,7 @@ class UserManagementScreen extends StatelessWidget {
       ),
       body: Obx(() {
         if (controller.users.isEmpty) {
-          return const Center(
-            child: Text('No users found'),
-          );
+          return const Center(child: Text('No users found'));
         }
 
         return CommonRecordTable(
@@ -182,11 +177,7 @@ class UserManagementScreen extends StatelessWidget {
                   }
                 },
                 onLongPress: () => controller.startMultiSelect(user.id),
-                child: Text(
-                  role,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
+                child: Text(role, maxLines: 1, overflow: TextOverflow.ellipsis),
               ),
               GestureDetector(
                 onTap: () {

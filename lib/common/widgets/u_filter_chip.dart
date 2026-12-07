@@ -21,7 +21,8 @@ class UFilterChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Obx(() {
-      final size = displaySize ?? UDisplaySizeController.instance.displaySize.value;
+      final size =
+          displaySize ?? UDisplaySizeController.instance.displaySize.value;
       final primaryColor = const Color(0xFF1B5E20);
 
       final labelText = count != null ? '$label ($count)' : label;

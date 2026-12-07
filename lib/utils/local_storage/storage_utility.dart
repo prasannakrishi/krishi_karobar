@@ -7,19 +7,17 @@ class ULocalStorage {
   static ULocalStorage? _instance;
 
   ULocalStorage._internal();
-  
+
   factory ULocalStorage.instance() {
     _instance ??= ULocalStorage._internal();
     return _instance!;
   }
 
-  static Future<void> init(String bucketName) async{
+  static Future<void> init(String bucketName) async {
     await GetStorage.init(bucketName);
     _instance = ULocalStorage._internal();
     _instance!._storage = GetStorage(bucketName);
   }
-
-
 
   // Generic method to save data
   Future<void> saveData<T>(String key, T value) async {
@@ -42,7 +40,6 @@ class ULocalStorage {
   }
 }
 
-
 /// *** *** *** *** *** Example *** *** *** *** *** ///
 
 // LocalStorage localStorage = LocalStorage();
@@ -59,4 +56,3 @@ class ULocalStorage {
 //
 // // Clear all data
 // localStorage.clearAll();
-

@@ -10,14 +10,11 @@ import 'widgets/payment_history_list.dart';
 import 'widgets/payment_history_summary.dart';
 
 class PaymentHistoryScreen extends StatelessWidget {
-  const PaymentHistoryScreen({
-    super.key,
-  });
+  const PaymentHistoryScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final controller =
-    Get.isRegistered<PaymentHistoryController>()
+    final controller = Get.isRegistered<PaymentHistoryController>()
         ? Get.find<PaymentHistoryController>()
         : Get.put(PaymentHistoryController());
 
@@ -26,7 +23,7 @@ class PaymentHistoryScreen extends StatelessWidget {
         title: 'Payment History',
         actions: [
           Obx(
-                () => HistoryFilterHeader(
+            () => HistoryFilterHeader(
               isActive: controller.hasActiveFilters,
               onTap: () {
                 Get.dialog(
@@ -34,9 +31,7 @@ class PaymentHistoryScreen extends StatelessWidget {
                     title: const Text('Payment Filters'),
                     content: SizedBox(
                       width: 420,
-                      child: HistoryFilterForm(
-                        controller: controller,
-                      ),
+                      child: HistoryFilterForm(controller: controller),
                     ),
                   ),
                 );
@@ -45,51 +40,36 @@ class PaymentHistoryScreen extends StatelessWidget {
           ),
         ],
       ),
-      body: Obx(
-            () {
-          if (controller.isLoading.value) {
-            return const Center(
-              child: CircularProgressIndicator(),
-            );
-          }
-          return Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 8,
-                  vertical: 4,
-                ),
-                child: TextField(
-                  onChanged: controller.setSearchQuery,
-                  decoration: InputDecoration(
-                    hintText:
-                    'Search receipt, customer, reference...',
-                    prefixIcon: const Icon(Icons.search),
-                    suffixIcon:
-                    controller.searchQuery.value.isEmpty
-                        ? null
-                        : IconButton(
-                      onPressed: () {
-                        controller.setSearchQuery('');
-                      },
-                      icon: const Icon(Icons.clear),
-                    ),
-                  ),
+      body: Obx(() {
+        if (controller.isLoading.value) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        return Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              child: TextField(
+                onChanged: controller.setSearchQuery,
+                decoration: InputDecoration(
+                  hintText: 'Search receipt, customer, reference...',
+                  prefixIcon: const Icon(Icons.search),
+                  suffixIcon: controller.searchQuery.value.isEmpty
+                      ? null
+                      : IconButton(
+                          onPressed: () {
+                            controller.setSearchQuery('');
+                          },
+                          icon: const Icon(Icons.clear),
+                        ),
                 ),
               ),
-              PaymentHistorySummary(
-                controller: controller,
-              ),
-              const SizedBox(height: 4),
-              Expanded(
-                child: PaymentHistoryList(
-                  controller: controller,
-                ),
-              ),
-            ],
-          );
-        },
-      ),
+            ),
+            PaymentHistorySummary(controller: controller),
+            const SizedBox(height: 4),
+            Expanded(child: PaymentHistoryList(controller: controller)),
+          ],
+        );
+      }),
     );
   }
 }

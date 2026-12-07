@@ -12,9 +12,8 @@ import 'firebase_service.dart';
 /// caller can tell "no mapping" from "inactive account" from "record
 /// missing" from "permission denied".
 class UserProfileResolver {
-  UserProfileResolver({
-    FirebaseService? firebaseService,
-  }) : _firebaseService = firebaseService ?? FirebaseService();
+  UserProfileResolver({FirebaseService? firebaseService})
+    : _firebaseService = firebaseService ?? FirebaseService();
 
   final FirebaseService _firebaseService;
 
@@ -25,10 +24,7 @@ class UserProfileResolver {
       throw const AuthenticationException.required();
     }
 
-    final authData = await _firebaseService.getRecordById(
-      'authUsers',
-      authUid,
-    );
+    final authData = await _firebaseService.getRecordById('authUsers', authUid);
 
     if (authData == null) {
       throw const AuthenticationException.profileNotLinked(

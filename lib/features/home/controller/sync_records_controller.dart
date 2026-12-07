@@ -24,9 +24,9 @@ class SyncRecordsController extends GetxController {
     Stream<List<UnsyncedRecordRow>>? source,
     String Function(String customerId)? customerName,
     String Function(String vehicleId)? vehicleName,
-  })  : _source = source,
-        _customerName = customerName ?? _cacheCustomerName,
-        _vehicleName = vehicleName ?? _cacheVehicleName;
+  }) : _source = source,
+       _customerName = customerName ?? _cacheCustomerName,
+       _vehicleName = vehicleName ?? _cacheVehicleName;
 
   final SyncStatusKind kind;
   final Stream<List<UnsyncedRecordRow>>? _source;
@@ -78,7 +78,8 @@ class SyncRecordsController extends GetxController {
 
   Stream<List<UnsyncedRecordRow>>? _defaultSource() {
     if (!OfflineStorage.isAvailable) {
-      error.value = OfflineStorage.unavailableReason ??
+      error.value =
+          OfflineStorage.unavailableReason ??
           'Offline storage is not available.';
       return null;
     }
@@ -92,23 +93,25 @@ class SyncRecordsController extends GetxController {
   }
 
   List<String> get sections => [
-        'Pending ($pendingCount)',
-        'Failed ($failedCount)',
-        'Conflict ($conflictCount)',
-      ];
+    'Pending ($pendingCount)',
+    'Failed ($failedCount)',
+    'Conflict ($conflictCount)',
+  ];
 
   /// Classified Rows
   List<UnsyncedRecordRow> get pendingRows {
     return rows.where((r) {
       final isFailed = r.status == QueueStatus.failed;
-      final isConflict = r.status == QueueStatus.conflict || r.conflictId != null;
+      final isConflict =
+          r.status == QueueStatus.conflict || r.conflictId != null;
       return !isFailed && !isConflict;
     }).toList();
   }
 
   List<UnsyncedRecordRow> get failedRows {
     return rows.where((r) {
-      final isConflict = r.status == QueueStatus.conflict || r.conflictId != null;
+      final isConflict =
+          r.status == QueueStatus.conflict || r.conflictId != null;
       return r.status == QueueStatus.failed && !isConflict;
     }).toList();
   }
@@ -273,7 +276,10 @@ class SyncRecordsController extends GetxController {
     }
   }
 
-  Future<void> resolveConflict(UnsyncedRecordRow row, {String resolution = 'keep_local'}) async {
+  Future<void> resolveConflict(
+    UnsyncedRecordRow row, {
+    String resolution = 'keep_local',
+  }) async {
     if (!OfflineStorage.isAvailable) return;
     try {
       if (row.conflictId != null) {
@@ -302,16 +308,20 @@ class SyncRecordsController extends GetxController {
     if (row == null) return;
     if (!canManageRecords) {
       error.value = 'Permission denied to edit records.';
-      errorSnackBar(title: 'Access Denied', message: 'You do not have permission to edit records.');
+      errorSnackBar(
+        title: 'Access Denied',
+        message: 'You do not have permission to edit records.',
+      );
       return;
     }
 
-    await Get.dialog<void>(
-      _RecordEditDialog(row: row, controller: this),
-    );
+    await Get.dialog<void>(_RecordEditDialog(row: row, controller: this));
   }
 
-  Future<void> saveEditedRecord(UnsyncedRecordRow row, Map<String, dynamic> updatedData) async {
+  Future<void> saveEditedRecord(
+    UnsyncedRecordRow row,
+    Map<String, dynamic> updatedData,
+  ) async {
     try {
       if (!OfflineStorage.isAvailable) return;
 
@@ -325,7 +335,10 @@ class SyncRecordsController extends GetxController {
       );
 
       if (record == null) {
-        throw const DataValidationException(code: 'not-found', details: 'Local record not found.');
+        throw const DataValidationException(
+          code: 'not-found',
+          details: 'Local record not found.',
+        );
       }
 
       final mergedData = {
@@ -347,7 +360,10 @@ class SyncRecordsController extends GetxController {
 
       // 3. Reset Queue status to pending and retry synchronization
       if (row.conflictId != null) {
-        await OfflineStorage.instance.resolveConflict(row.conflictId!, resolution: 'keep_local');
+        await OfflineStorage.instance.resolveConflict(
+          row.conflictId!,
+          resolution: 'keep_local',
+        );
       } else {
         await OfflineStorage.instance.queue.resetToPending(
           info.workspaceId,
@@ -359,14 +375,21 @@ class SyncRecordsController extends GetxController {
       }
 
       clearSelection();
-      successSnackBar(title: 'Success', message: 'Record updated and sync retried.');
+      successSnackBar(
+        title: 'Success',
+        message: 'Record updated and sync retried.',
+      );
     } catch (e) {
       error.value = AppException.messageOf(e);
       errorSnackBar(title: 'Error', message: AppException.messageOf(e));
     }
   }
 
-  void _updateDataCache(String entityType, String recordId, Map<String, dynamic> data) {
+  void _updateDataCache(
+    String entityType,
+    String recordId,
+    Map<String, dynamic> data,
+  ) {
     final canonical = SyncEntity.canonical(entityType);
     final cache = DataCacheService.instance;
     if (canonical == SyncEntity.activity) {
@@ -438,13 +461,19 @@ class SyncRecordsController extends GetxController {
     if (selectedRecordKeys.isEmpty) return;
     if (!canManageRecords) {
       error.value = 'Permission denied to delete records.';
-      errorSnackBar(title: 'Access Denied', message: 'You do not have permission to delete records.');
+      errorSnackBar(
+        title: 'Access Denied',
+        message: 'You do not have permission to delete records.',
+      );
       return;
     }
 
     final count = selectedRecordKeys.length;
     final user = LoginController.loginUser;
-    final isAdmin = user.hasRole(UserRoles.admin) || user.hasRole(UserRoles.superAdmin) || Authz.can(Permissions.userDelete);
+    final isAdmin =
+        user.hasRole(UserRoles.admin) ||
+        user.hasRole(UserRoles.superAdmin) ||
+        Authz.can(Permissions.userDelete);
 
     if (!isAdmin) {
       final verified = await Get.dialog<bool>(
@@ -452,7 +481,10 @@ class SyncRecordsController extends GetxController {
       );
 
       if (verified != true) {
-        errorSnackBar(title: 'Cancelled', message: 'Admin verification failed or cancelled.');
+        errorSnackBar(
+          title: 'Cancelled',
+          message: 'Admin verification failed or cancelled.',
+        );
         return;
       }
     }
@@ -472,13 +504,18 @@ class SyncRecordsController extends GetxController {
         if (SyncEntity.canonical(row.entityType) == SyncEntity.payment) {
           errorSnackBar(
             title: 'Payment Deletion Blocked',
-            message: 'Payment records cannot be deleted directly to preserve financial settlement history.',
+            message:
+                'Payment records cannot be deleted directly to preserve financial settlement history.',
           );
           continue;
         }
 
         if (row.conflictId != null) {
-          await OfflineStorage.instance.conflicts.resolve(info.workspaceId, row.conflictId!, resolution: 'deleted');
+          await OfflineStorage.instance.conflicts.resolve(
+            info.workspaceId,
+            row.conflictId!,
+            resolution: 'deleted',
+          );
         }
 
         final outcome = await OfflineStorage.instance.deleteLocalOnly(
@@ -505,7 +542,7 @@ class SyncRecordsController extends GetxController {
         title: 'Success',
         message: queuedForServer > 0
             ? '$count record${count > 1 ? 's' : ''} deleted. '
-                '$queuedForServer will be removed from the server on the next sync.'
+                  '$queuedForServer will be removed from the server on the next sync.'
             : '$count record${count > 1 ? 's' : ''} deleted locally.',
       );
     } catch (e) {
@@ -611,14 +648,19 @@ class _RecordEditDialogState extends State<_RecordEditDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: Text('Edit Record (${SyncRecordsController.typeLabel(widget.row.entityType)})'),
+      title: Text(
+        'Edit Record (${SyncRecordsController.typeLabel(widget.row.entityType)})',
+      ),
       content: SizedBox(
         width: 350,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Record ID: ${widget.row.recordId}', style: const TextStyle(fontSize: 12, color: Colors.grey)),
+            Text(
+              'Record ID: ${widget.row.recordId}',
+              style: const TextStyle(fontSize: 12, color: Colors.grey),
+            ),
             const SizedBox(height: 12),
             TextField(
               controller: _noteController,
@@ -632,19 +674,19 @@ class _RecordEditDialogState extends State<_RecordEditDialog> {
         ),
       ),
       actions: [
-        TextButton(
-          onPressed: () => Get.back(),
-          child: const Text('Cancel'),
-        ),
+        TextButton(onPressed: () => Get.back(), child: const Text('Cancel')),
         ElevatedButton(
-          style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF1B5E20), foregroundColor: Colors.white),
+          style: ElevatedButton.styleFrom(
+            backgroundColor: const Color(0xFF1B5E20),
+            foregroundColor: Colors.white,
+          ),
           onPressed: () async {
             final text = _noteController.text.trim();
             if (text.isNotEmpty) {
-              await widget.controller.saveEditedRecord(
-                widget.row,
-                {'note': text, 'description': text},
-              );
+              await widget.controller.saveEditedRecord(widget.row, {
+                'note': text,
+                'description': text,
+              });
             }
             Get.back();
           },
@@ -704,7 +746,9 @@ class _AdminPasswordDialogState extends State<AdminPasswordDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: Text('Confirm Admin Password (${widget.recordCount} Record${widget.recordCount > 1 ? 's' : ''})'),
+      title: Text(
+        'Confirm Admin Password (${widget.recordCount} Record${widget.recordCount > 1 ? 's' : ''})',
+      ),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -737,7 +781,14 @@ class _AdminPasswordDialogState extends State<AdminPasswordDialog> {
           ),
           onPressed: _isLoading ? null : _verifyAndConfirm,
           child: _isLoading
-              ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+              ? const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: Colors.white,
+                  ),
+                )
               : const Text('Confirm Delete'),
         ),
       ],

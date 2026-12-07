@@ -35,11 +35,7 @@ class UAppScaffold extends StatelessWidget {
           backgroundColor: Colors.transparent,
           extendBodyBehindAppBar: extendBodyBehindAppBar,
           appBar: appBar,
-          body: SafeArea(
-            top: false,
-            bottom: true,
-            child: body,
-          ),
+          body: SafeArea(top: false, bottom: true, child: body),
           bottomNavigationBar: bottomNavigationBar,
           floatingActionButton: floatingActionButton,
         ),
@@ -82,10 +78,11 @@ class UAppScaffold extends StatelessWidget {
 
   Widget _overlay(bool isDark) {
     return Container(
-      color: (isDark
-          ? UBackgroundConfig.darkOverlay
-          : UBackgroundConfig.lightOverlay)
-          .withValues(alpha: UBackgroundConfig.overlayOpacity),
+      color:
+          (isDark
+                  ? UBackgroundConfig.darkOverlay
+                  : UBackgroundConfig.lightOverlay)
+              .withValues(alpha: UBackgroundConfig.overlayOpacity),
     );
   }
 }

@@ -82,7 +82,9 @@ class PaymentSlip extends StatelessWidget {
   Widget _allocationTable(DataCacheService cache) {
     final rows = payment.allocations.map((allocation) {
       final activity = cache.activities[allocation.activityId];
-      final service = activity == null ? null : cache.services[activity.serviceId];
+      final service = activity == null
+          ? null
+          : cache.services[activity.serviceId];
 
       return [
         _buildCell(Text(activity?.uId ?? '-'), 95),
@@ -90,7 +92,13 @@ class PaymentSlip extends StatelessWidget {
         _buildCell(Text(allocation.previousDue.toString()), 45),
         _buildCell(Text(allocation.paidAmount.toString()), 45),
         _buildCell(Text(allocation.discount.toString()), 45),
-        _buildCell(Text(allocation.remainingDue.toString(), style: const TextStyle(fontWeight: FontWeight.w600)), 50),
+        _buildCell(
+          Text(
+            allocation.remainingDue.toString(),
+            style: const TextStyle(fontWeight: FontWeight.w600),
+          ),
+          50,
+        ),
       ];
     }).toList();
 
@@ -121,24 +129,15 @@ class PaymentSlip extends StatelessWidget {
               70,
             ),
             _buildCell(
-              const Text(
-                'Due',
-                style: TextStyle(fontWeight: FontWeight.bold),
-              ),
+              const Text('Due', style: TextStyle(fontWeight: FontWeight.bold)),
               45,
             ),
             _buildCell(
-              const Text(
-                'Paid',
-                style: TextStyle(fontWeight: FontWeight.bold),
-              ),
+              const Text('Paid', style: TextStyle(fontWeight: FontWeight.bold)),
               45,
             ),
             _buildCell(
-              const Text(
-                'Disc',
-                style: TextStyle(fontWeight: FontWeight.bold),
-              ),
+              const Text('Disc', style: TextStyle(fontWeight: FontWeight.bold)),
               45,
             ),
             _buildCell(

@@ -35,7 +35,6 @@ class FilterHeader extends StatelessWidget {
             color: isActive ? Colors.blue : Colors.grey,
           ),
         ],
-
       ),
     );
   }

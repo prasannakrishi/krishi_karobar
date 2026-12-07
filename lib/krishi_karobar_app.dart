@@ -20,14 +20,8 @@ class KrishiKarobarApp extends StatelessWidget {
       darkTheme: UAppTheme.darkTheme,
       home: const SessionGate(),
       getPages: [
-        GetPage(
-          name: '/MainScreen',
-          page: () => const MainScreen(),
-        ),
-        GetPage(
-          name: '/LoginScreen',
-          page: () => const LoginScreen(),
-        ),
+        GetPage(name: '/MainScreen', page: () => const MainScreen()),
+        GetPage(name: '/LoginScreen', page: () => const LoginScreen()),
       ],
     );
   }

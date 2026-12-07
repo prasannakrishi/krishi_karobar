@@ -66,11 +66,7 @@ class OfflineKeys {
   static bool isRecordId(String? value) => value != null && _isSegment(value);
 
   /// Key of a business record, its queue entry or its reference snapshot.
-  static String record(
-    String workspaceId,
-    String entityType,
-    String recordId,
-  ) {
+  static String record(String workspaceId, String entityType, String recordId) {
     requireWorkspaceId(workspaceId);
     if (!isEntityType(entityType)) {
       throw OfflineDataException.invalid(

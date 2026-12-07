@@ -80,7 +80,8 @@ class MonitorController extends GetxController {
   List<ServiceModel> get services =>
       cache.services.values.where((service) => service.isActive).toList();
 
-  bool get isLoginUserDriver => LoginController.loginUser.hasRole(UserRoles.driver);
+  bool get isLoginUserDriver =>
+      LoginController.loginUser.hasRole(UserRoles.driver);
 
   List<UserModel> get driversForVehicle {
     final vehicle = selectedVehicle.value;
@@ -94,7 +95,8 @@ class MonitorController extends GetxController {
   }
 
   //bool get isCustomerEmpty => customerName.text.trim().isEmpty && phone.text.trim().isEmpty;
-  bool get isCustomerEmpty => customerName.text.trim().isEmpty && customerAddress.text.trim().isEmpty;
+  bool get isCustomerEmpty =>
+      customerName.text.trim().isEmpty && customerAddress.text.trim().isEmpty;
 
   ActivityModel? get liveActivity => _liveActivity.value;
   final _liveActivity = Rxn<ActivityModel>();
@@ -104,7 +106,9 @@ class MonitorController extends GetxController {
     final now = DateTime.now().toUtc();
     final lastActive = activity.updatedAt.isAfter(activity.createdAt)
         ? activity.updatedAt
-        : (activity.startTime.isAfter(activity.createdAt) ? activity.startTime : activity.createdAt);
+        : (activity.startTime.isAfter(activity.createdAt)
+              ? activity.startTime
+              : activity.createdAt);
 
     // 1. Zombie / abandoned activity timeout (> 12 hours old or from a previous day)
     if (now.difference(lastActive.toUtc()) > const Duration(hours: 12)) {
@@ -131,11 +135,13 @@ class MonitorController extends GetxController {
     }
 
     final matches = cache.activities.values
-        .where((a) =>
-            a.vehicleId == vehicle.id &&
-            a.isLive &&
-            !isActivityStaleLive(a) &&
-            !_finalizingActivityIds.contains(a.id))
+        .where(
+          (a) =>
+              a.vehicleId == vehicle.id &&
+              a.isLive &&
+              !isActivityStaleLive(a) &&
+              !_finalizingActivityIds.contains(a.id),
+        )
         .toList();
 
     _liveActivity.value = matches.isEmpty ? null : matches.first;
@@ -146,12 +152,13 @@ class MonitorController extends GetxController {
     if (activity == null) return true; // nothing running yet - free to start
     return Authz.canControlActivity(activity);
   }
+
   bool get isViewOnly => liveActivity != null && !isController;
 
   String startedByName(ActivityModel activity) =>
       _userName(activity.startedByUserId).isEmpty
-          ? '-'
-          : _userName(activity.startedByUserId);
+      ? '-'
+      : _userName(activity.startedByUserId);
 
   List<String> get recentDescriptions {
     final uniqueDescriptions = <String>{};
@@ -184,7 +191,7 @@ class MonitorController extends GetxController {
     firebaseService.updateRecord(path, id, data).catchError((Object error) {
       debugPrint(
         'MonitorController background sync [$path/$id]: '
-            '${AppException.from(error)}',
+        '${AppException.from(error)}',
       );
       return false;
     });
@@ -196,11 +203,13 @@ class MonitorController extends GetxController {
     loadDefaultVehicle();
 
     rate.addListener(() => _debouncedSync('rate', {'rate': _rate}));
-    description.addListener(() => _debouncedSync('description', {
-      'description': description.text.trim().isEmpty
-          ? null
-          : description.text.trim(),
-    }));
+    description.addListener(
+      () => _debouncedSync('description', {
+        'description': description.text.trim().isEmpty
+            ? null
+            : description.text.trim(),
+      }),
+    );
     customerName.addListener(onCustomerChanged);
     customerPhone.addListener(onCustomerChanged);
 
@@ -250,11 +259,13 @@ class MonitorController extends GetxController {
     if (vehicle == null) return;
 
     final matches = cache.activities.values
-        .where((a) =>
-            a.vehicleId == vehicle.id &&
-            a.isLive &&
-            !isActivityStaleLive(a) &&
-            !_finalizingActivityIds.contains(a.id))
+        .where(
+          (a) =>
+              a.vehicleId == vehicle.id &&
+              a.isLive &&
+              !isActivityStaleLive(a) &&
+              !_finalizingActivityIds.contains(a.id),
+        )
         .toList();
     final live = matches.isEmpty ? null : matches.first;
 
@@ -274,7 +285,9 @@ class MonitorController extends GetxController {
         return;
       }
 
-      if (cachedCurrent != null && !cachedCurrent.isLive && !_isFinalizingActivity) {
+      if (cachedCurrent != null &&
+          !cachedCurrent.isLive &&
+          !_isFinalizingActivity) {
         currentActivityId.value = '';
         timerController.reset();
         resetForm();
@@ -292,6 +305,7 @@ class MonitorController extends GetxController {
     if (userId == null || userId.isEmpty) return '';
     return cache.users[userId]?.fullname ?? '';
   }
+
   void loadDefaultVehicle() {
     final user = LoginController.loginUser;
 
@@ -311,7 +325,8 @@ class MonitorController extends GetxController {
     final recentId = user.recentVehicleIds?.trim();
     if (recentId != null && recentId.isNotEmpty) {
       final cached = cache.vehicles[recentId];
-      final hasAccess = user.hasAllVehicleAccess ||
+      final hasAccess =
+          user.hasAllVehicleAccess ||
           user.id == cached?.ownerId ||
           assignedIds.contains(recentId);
 
@@ -325,9 +340,12 @@ class MonitorController extends GetxController {
       final savedData = storage.read('default_vehicle_${user.id}');
       if (savedData != null) {
         try {
-          final stored = VehicleModel.fromMap(Map<String, dynamic>.from(savedData));
+          final stored = VehicleModel.fromMap(
+            Map<String, dynamic>.from(savedData),
+          );
           final cached = cache.vehicles[stored.id] ?? stored;
-          final hasAccess = user.hasAllVehicleAccess ||
+          final hasAccess =
+              user.hasAllVehicleAccess ||
               user.id == cached.ownerId ||
               assignedIds.contains(cached.id);
           if (cached.id.isNotEmpty && hasAccess && cached.isActive) {
@@ -352,10 +370,7 @@ class MonitorController extends GetxController {
 
     selectVehicle(targetVehicle);
 
-    storage.write(
-      'default_vehicle_${user.id}',
-      targetVehicle.toMap(),
-    );
+    storage.write('default_vehicle_${user.id}', targetVehicle.toMap());
   }
 
   void resetForm() {
@@ -428,9 +443,12 @@ class MonitorController extends GetxController {
       return;
     }
 
-    filteredCustomers.assignAll(customers.where((customer) =>
-    customer.name.toLowerCase().contains(value) ||customer.phone!.contains(value),
-    ),
+    filteredCustomers.assignAll(
+      customers.where(
+        (customer) =>
+            customer.name.toLowerCase().contains(value) ||
+            customer.phone!.contains(value),
+      ),
     );
     showCustomerSuggestions.value = filteredCustomers.isNotEmpty;
   }
@@ -444,8 +462,8 @@ class MonitorController extends GetxController {
     }
     filteredVehicles.assignAll(
       vehicles.where(
-            (vehicle) =>
-        vehicle.number.toLowerCase().contains(value) ||
+        (vehicle) =>
+            vehicle.number.toLowerCase().contains(value) ||
             vehicle.name.toLowerCase().contains(value),
       ),
     );
@@ -461,15 +479,16 @@ class MonitorController extends GetxController {
     final value = query.trim().toLowerCase();
     showServiceSuggestions.value = true;
     final supportedServices = services.where(
-          (service) => vehicle.supportServiceIds.contains(service.id),
+      (service) => vehicle.supportServiceIds.contains(service.id),
     );
     if (value.isEmpty) {
       filteredServices.assignAll(supportedServices);
       return;
     }
     filteredServices.assignAll(
-      supportedServices.where((service) =>
-        service.name.toLowerCase().contains(value) ||
+      supportedServices.where(
+        (service) =>
+            service.name.toLowerCase().contains(value) ||
             service.description.toLowerCase().contains(value),
       ),
     );
@@ -540,7 +559,8 @@ class MonitorController extends GetxController {
     final supported = services
         .where((s) => resolvedVehicle.supportServiceIds.contains(s.id))
         .toList();
-    if (savedService != null && !supported.any((s) => s.id == savedService.id)) {
+    if (savedService != null &&
+        !supported.any((s) => s.id == savedService.id)) {
       supported.insert(0, savedService);
     }
     supportedServices.assignAll(supported);
@@ -550,7 +570,12 @@ class MonitorController extends GetxController {
     vehicleCollapsed.value = true;
 
     final liveMatches = cache.activities.values
-        .where((a) => a.vehicleId == resolvedVehicle.id && a.isLive && !isActivityStaleLive(a))
+        .where(
+          (a) =>
+              a.vehicleId == resolvedVehicle.id &&
+              a.isLive &&
+              !isActivityStaleLive(a),
+        )
         .toList();
     final live = liveMatches.isEmpty ? null : liveMatches.first;
 
@@ -569,6 +594,7 @@ class MonitorController extends GetxController {
     customerAddress.clear();
     selectedCustomer.value = null;
   }
+
   void _bindToLiveActivity(ActivityModel activity) {
     currentActivityId.value = activity.id;
 
@@ -604,7 +630,10 @@ class MonitorController extends GetxController {
   void selectService(ServiceModel service) {
     if (liveActivity != null && !isController) return;
     if (!_canUpdateVehicleAssignment) {
-      showMessage('Not allowed', 'You do not have permission to update vehicle service.');
+      showMessage(
+        'Not allowed',
+        'You do not have permission to update vehicle service.',
+      );
       return;
     }
 
@@ -621,9 +650,7 @@ class MonitorController extends GetxController {
       vehicle.serviceId = service.id;
       storage.write('default_vehicle', vehicle.toMap());
       cache.vehicles[vehicle.id]?.serviceId = service.id;
-      _background('vehicles', vehicle.id, {
-        'serviceId': service.id,
-      });
+      _background('vehicles', vehicle.id, {'serviceId': service.id});
     }
 
     _syncNow({'serviceId': service.id, 'rate': service.rate});
@@ -632,7 +659,10 @@ class MonitorController extends GetxController {
   void selectDriver(UserModel user) {
     if (liveActivity != null && !isController) return;
     if (!_canUpdateVehicleAssignment) {
-      showMessage('Not allowed', 'You do not have permission to update vehicle driver.');
+      showMessage(
+        'Not allowed',
+        'You do not have permission to update vehicle driver.',
+      );
       return;
     }
 
@@ -645,9 +675,7 @@ class MonitorController extends GetxController {
       vehicle.driverId = user.id;
       cache.vehicles[vehicle.id] = vehicle;
       storage.write('default_vehicle', vehicle.toMap());
-      _background('vehicles', vehicle.id, {
-        'driverId': user.id,
-      });
+      _background('vehicles', vehicle.id, {'driverId': user.id});
     }
 
     _syncNow({'driverId': user.id});
@@ -655,8 +683,8 @@ class MonitorController extends GetxController {
 
   bool get _canUpdateVehicleAssignment =>
       Authz.can(Permissions.vehicleEdit) ||
-          Authz.can(Permissions.activityEdit) ||
-          Authz.can(Permissions.activityStart);
+      Authz.can(Permissions.activityEdit) ||
+      Authz.can(Permissions.activityStart);
 
   /// Same as [_debouncedSync] but fires immediately - used for discrete
   /// picks (service/driver/customer) rather than free-text typing.
@@ -677,8 +705,8 @@ class MonitorController extends GetxController {
     final customer = selectedCustomer.value;
     final hasValidCustomer =
         customer != null &&
-            customer.id.isNotEmpty &&
-            customerName.text.trim().isNotEmpty;
+        customer.id.isNotEmpty &&
+        customerName.text.trim().isNotEmpty;
 
     _debouncedSync('customer', {
       'customerId': hasValidCustomer ? customer.id : null,
@@ -747,7 +775,10 @@ class MonitorController extends GetxController {
 
     if (selectedDriver.value == null) {
       driverWarning.value = true;
-      showMessage('Driver required', 'Please select a driver before starting the activity.');
+      showMessage(
+        'Driver required',
+        'Please select a driver before starting the activity.',
+      );
       /*return;
     }
 
@@ -759,36 +790,48 @@ class MonitorController extends GetxController {
 
     _confirmDialog(
       title: 'Start Activity?',
-      message: 'Please confirm the activity details before starting:\n\n'
+      message:
+          'Please confirm the activity details before starting:\n\n'
           'Vehicle: ${vehicleNumber.text}\n'
           'Driver: ${selectedDriver.value?.fullname ?? '-'}\n'
           'Supervisor: ${LoginController.loginUser.fullname}\n'
           'Service: ${selectedService.value?.name ?? '-'}',
       confirmLabel: 'Start',
     ).then((confirmed) {
-      if (confirmed != true)
-      {return;}
+      if (confirmed != true) {
+        return;
+      }
       _startConfirmed();
     });
   }
 
   Future<void> _startConfirmed() async {
-    debugPrint('[ACTIVITY_START_REQUESTED] Starting activity confirmation flow.');
+    debugPrint(
+      '[ACTIVITY_START_REQUESTED] Starting activity confirmation flow.',
+    );
 
-    if (_isSavingActivity || currentActivityId.value.isNotEmpty || liveActivity != null) {
-      debugPrint('[ACTIVITY_START_REQUESTED] Blocked: activity already running or saving.');
+    if (_isSavingActivity ||
+        currentActivityId.value.isNotEmpty ||
+        liveActivity != null) {
+      debugPrint(
+        '[ACTIVITY_START_REQUESTED] Blocked: activity already running or saving.',
+      );
       return;
     }
 
     final vehicle = selectedVehicle.value;
     final service = selectedService.value;
     if (vehicle == null || service == null) {
-      debugPrint('[ACTIVITY_START_REQUESTED] Blocked: vehicle or service is null.');
+      debugPrint(
+        '[ACTIVITY_START_REQUESTED] Blocked: vehicle or service is null.',
+      );
       return;
     }
 
     _isSavingActivity = true;
-    debugPrint('[ACTIVITY_VALIDATION_SUCCESS] Vehicle=${vehicle.number} Service=${service.name}');
+    debugPrint(
+      '[ACTIVITY_VALIDATION_SUCCESS] Vehicle=${vehicle.number} Service=${service.name}',
+    );
 
     // Resolve (or create) the customer BEFORE the activity is built
     final customerIdsBeforeSave = cache.customers.keys.toSet();
@@ -852,7 +895,9 @@ class MonitorController extends GetxController {
 
     // Save directly into local Sembast offline database. A failed save aborts
     // the start: nothing is cached, no timer runs, no activity is shown.
-    debugPrint('[ACTIVITY_LOCAL_SAVE_STARTED] id=$id workspace=${LoginController.loginUser.id}');
+    debugPrint(
+      '[ACTIVITY_LOCAL_SAVE_STARTED] id=$id workspace=${LoginController.loginUser.id}',
+    );
     try {
       OfflineStorage.requireAvailable();
       final scope = OfflineStorage.currentScope(vehicleId: vehicle.id);
@@ -864,7 +909,9 @@ class MonitorController extends GetxController {
         isNew: true,
       );
       debugPrint('[ACTIVITY_LOCAL_SAVE_SUCCESS] id=$id saved to Sembast.');
-      debugPrint('[ACTIVITY_SYNC_QUEUE_INSERTED] id=$id enqueued in sync queue.');
+      debugPrint(
+        '[ACTIVITY_SYNC_QUEUE_INSERTED] id=$id enqueued in sync queue.',
+      );
     } catch (e) {
       debugPrint('[ACTIVITY_LOCAL_SAVE_FAILED] id=$id error: $e');
       _isSavingActivity = false;
@@ -909,19 +956,24 @@ class MonitorController extends GetxController {
   }
 
   void _captureStartLocationInBackground(String activityId) {
-    LocationService.instance.captureStartLocationWithRetry().then((startLoc) {
-      if (startLoc != null) {
-        LocationService.instance.saveStartLocation(activityId, startLoc);
-        final activity = cache.activities[activityId];
-        if (activity != null) {
-          activity.startLocation = startLoc;
-          cache.activities[activityId] = activity;
-          cache.activities.refresh();
-        }
-      }
-    }).catchError((error) {
-      debugPrint('MonitorController background start location notice: $error');
-    });
+    LocationService.instance
+        .captureStartLocationWithRetry()
+        .then((startLoc) {
+          if (startLoc != null) {
+            LocationService.instance.saveStartLocation(activityId, startLoc);
+            final activity = cache.activities[activityId];
+            if (activity != null) {
+              activity.startLocation = startLoc;
+              cache.activities[activityId] = activity;
+              cache.activities.refresh();
+            }
+          }
+        })
+        .catchError((error) {
+          debugPrint(
+            'MonitorController background start location notice: $error',
+          );
+        });
   }
 
   Future<void> _markVehicleActive() async {
@@ -1036,14 +1088,23 @@ class MonitorController extends GetxController {
     if (hasLiveRecord) {
       final activity = cache.activities[currentActivityId.value];
       if (activity != null) {
-        if (!Authz.canControlActivity(activity) && !Authz.can(Permissions.activityCancel)) {
-          showMessage('Not allowed', 'You do not have permission to cancel this activity.');
+        if (!Authz.canControlActivity(activity) &&
+            !Authz.can(Permissions.activityCancel)) {
+          showMessage(
+            'Not allowed',
+            'You do not have permission to cancel this activity.',
+          );
           return;
         }
       }
     } else {
-      if (!Authz.can(Permissions.activityCancel) && !Authz.can(Permissions.activityStart) && !Authz.can(Permissions.activityEdit)) {
-        showMessage('Not allowed', 'You do not have permission to reset activity.');
+      if (!Authz.can(Permissions.activityCancel) &&
+          !Authz.can(Permissions.activityStart) &&
+          !Authz.can(Permissions.activityEdit)) {
+        showMessage(
+          'Not allowed',
+          'You do not have permission to reset activity.',
+        );
         return;
       }
     }
@@ -1125,7 +1186,9 @@ class MonitorController extends GetxController {
       debugPrint('[ACTIVITY_RESET_COMPLETED]');
       showMessage(
         'Reset Complete',
-        hasLiveRecord ? 'Activity has been cancelled.' : 'Activity form has been reset.',
+        hasLiveRecord
+            ? 'Activity has been cancelled.'
+            : 'Activity form has been reset.',
       );
     } catch (e) {
       debugPrint('[ACTIVITY_RESET_FAILED] error=$e');
@@ -1206,11 +1269,14 @@ class MonitorController extends GetxController {
 
     // Track Stop Location IMMEDIATELY when Stop button is pressed
     _capturedStopLocation = null;
-    LocationService.instance.captureCurrentLocation().then((stopLoc) {
-      _capturedStopLocation = stopLoc;
-    }).catchError((error) {
-      debugPrint('MonitorController stop location capture error: $error');
-    });
+    LocationService.instance
+        .captureCurrentLocation()
+        .then((stopLoc) {
+          _capturedStopLocation = stopLoc;
+        })
+        .catchError((error) {
+          debugPrint('MonitorController stop location capture error: $error');
+        });
   }
 
   Future<void> saveActivity() async {
@@ -1237,9 +1303,14 @@ class MonitorController extends GetxController {
         return;
       }
 
-      if (selectedCustomer.value == null && (customerName.text.trim().isEmpty || customerAddress.text.trim().isEmpty)) {
+      if (selectedCustomer.value == null &&
+          (customerName.text.trim().isEmpty ||
+              customerAddress.text.trim().isEmpty)) {
         customerCollapsed.value = false;
-        showMessage('Customer Required', 'Please enter Customer Name and Address.');
+        showMessage(
+          'Customer Required',
+          'Please enter Customer Name and Address.',
+        );
         return;
       }
 
@@ -1253,181 +1324,185 @@ class MonitorController extends GetxController {
         }
       }
 
-    if (timerController.state.value != TimerState.stopped) {
-      showMessage('Warning', 'Please stop the activity before saving.');
-      return;
-    }
-
-    if (!_requirePermission(Permissions.activityComplete)) return;
-    if (!_requireControl()) return;
-
-    String? activityId = currentActivityId.value.isEmpty ? null : currentActivityId.value;
-
-    // 1. Use the currently bound live activity first.
-    if (activityId == null || activityId.isEmpty) {
-      final live = liveActivity;
-
-      if (live != null && ActivityStatus.liveStates.contains(live.status)) {
-        activityId = live.id;
+      if (timerController.state.value != TimerState.stopped) {
+        showMessage('Warning', 'Please stop the activity before saving.');
+        return;
       }
-    }
 
-    // 2. Check DataCacheService directly for the selected vehicle.
-    if (activityId == null || activityId.isEmpty) {
-      final vehicle = selectedVehicle.value;
+      if (!_requirePermission(Permissions.activityComplete)) return;
+      if (!_requireControl()) return;
 
-      if (vehicle != null) {
-        final cachedLive = cache.activities.values
-            .where(
-              (activity) =>
-                  activity.vehicleId == vehicle.id &&
-                  ActivityStatus.liveStates.contains(activity.status),
-            )
-            .toList();
+      String? activityId = currentActivityId.value.isEmpty
+          ? null
+          : currentActivityId.value;
 
-        if (cachedLive.isNotEmpty) {
-          activityId = cachedLive.first.id;
+      // 1. Use the currently bound live activity first.
+      if (activityId == null || activityId.isEmpty) {
+        final live = liveActivity;
+
+        if (live != null && ActivityStatus.liveStates.contains(live.status)) {
+          activityId = live.id;
         }
       }
-    }
 
-    // 3. Final fallback: read the active activity directly from Firebase.
-    if (activityId == null || activityId.isEmpty) {
-      final vehicle = selectedVehicle.value;
+      // 2. Check DataCacheService directly for the selected vehicle.
+      if (activityId == null || activityId.isEmpty) {
+        final vehicle = selectedVehicle.value;
 
-      if (vehicle != null) {
-        final cachedLive = cache.activities.values
-            .where(
-              (activity) =>
-                  activity.vehicleId == vehicle.id &&
-                  ActivityStatus.liveStates.contains(activity.status),
-            )
-            .toList();
+        if (vehicle != null) {
+          final cachedLive = cache.activities.values
+              .where(
+                (activity) =>
+                    activity.vehicleId == vehicle.id &&
+                    ActivityStatus.liveStates.contains(activity.status),
+              )
+              .toList();
 
-        if (cachedLive.isNotEmpty) {
-          activityId = cachedLive.first.id;
+          if (cachedLive.isNotEmpty) {
+            activityId = cachedLive.first.id;
+          }
         }
       }
-    }
 
-    if (activityId == null || activityId.isEmpty) {
-      showMessage(
-        'Error',
-        'No active activity to save. Please start again.',
+      // 3. Final fallback: read the active activity directly from Firebase.
+      if (activityId == null || activityId.isEmpty) {
+        final vehicle = selectedVehicle.value;
+
+        if (vehicle != null) {
+          final cachedLive = cache.activities.values
+              .where(
+                (activity) =>
+                    activity.vehicleId == vehicle.id &&
+                    ActivityStatus.liveStates.contains(activity.status),
+              )
+              .toList();
+
+          if (cachedLive.isNotEmpty) {
+            activityId = cachedLive.first.id;
+          }
+        }
+      }
+
+      if (activityId == null || activityId.isEmpty) {
+        showMessage('Error', 'No active activity to save. Please start again.');
+        return;
+      }
+
+      _saveConfirmationPending = true;
+
+      final confirmed = await _confirmDialog(
+        title: 'Save Activity?',
+        message:
+            'Please confirm before saving:\n\n'
+            'Vehicle: ${vehicleNumber.text}\n'
+            'Driver: ${selectedDriver.value?.fullname ?? '-'}\n'
+            'Supervisor: ${LoginController.loginUser.fullname}\n'
+            'Customer: ${customerSummary.string}\n'
+            'Service: ${serviceType.text}\n'
+            'Amount: ${timerController.amount.value.toStringAsFixed(0)}',
+        confirmLabel: 'Save',
       );
-      return;
-    }
 
-    _saveConfirmationPending = true;
+      _saveConfirmationPending = false;
 
-    final confirmed = await _confirmDialog(
-      title: 'Save Activity?',
-      message: 'Please confirm before saving:\n\n'
-          'Vehicle: ${vehicleNumber.text}\n'
-          'Driver: ${selectedDriver.value?.fullname ?? '-'}\n'
-          'Supervisor: ${LoginController.loginUser.fullname}\n'
-          'Customer: ${customerSummary.string}\n'
-          'Service: ${serviceType.text}\n'
-          'Amount: ${timerController.amount.value.toStringAsFixed(0)}',
-      confirmLabel: 'Save',
-    );
+      if (confirmed != true) return;
 
-    _saveConfirmationPending = false;
+      // Capture memory snapshot for background save task
+      final targetActivityId = activityId;
+      _finalizingActivityIds.add(targetActivityId);
 
-    if (confirmed != true) return;
+      int finalDuration = timerController.durationSeconds;
+      if (finalDuration <= 0 && timerController.startTime != null) {
+        finalDuration = DateTime.now()
+            .difference(timerController.startTime!)
+            .inSeconds;
+      }
+      if (finalDuration <= 0) {
+        finalDuration = 60;
+      }
 
-    // Capture memory snapshot for background save task
-    final targetActivityId = activityId;
-    _finalizingActivityIds.add(targetActivityId);
+      final finalRate = _rate;
+      int finalAmount = timerController.amount.value.toInt();
+      if (finalAmount <= 0 && finalRate > 0) {
+        final billableMinutes = (finalDuration / 60.0).ceil();
+        final ratePerMinute = finalRate / 60;
+        final rawAmount = billableMinutes * ratePerMinute;
+        finalAmount = ((rawAmount / 10).round() * 10.0).toInt();
+      }
 
-    int finalDuration = timerController.durationSeconds;
-    if (finalDuration <= 0 && timerController.startTime != null) {
-      finalDuration = DateTime.now().difference(timerController.startTime!).inSeconds;
-    }
-    if (finalDuration <= 0) {
-      finalDuration = 60;
-    }
+      // Undo of the optimistic "completed" cache change below, used only when
+      // the local save of the finalized activity fails.
+      void Function()? rollbackCache;
 
-    final finalRate = _rate;
-    int finalAmount = timerController.amount.value.toInt();
-    if (finalAmount <= 0 && finalRate > 0) {
-      final billableMinutes = (finalDuration / 60.0).ceil();
-      final ratePerMinute = finalRate / 60;
-      final rawAmount = billableMinutes * ratePerMinute;
-      finalAmount = ((rawAmount / 10).round() * 10.0).toInt();
-    }
-
-    // Undo of the optimistic "completed" cache change below, used only when
-    // the local save of the finalized activity fails.
-    void Function()? rollbackCache;
-
-    if (cache.activities.containsKey(targetActivityId)) {
-      final act = cache.activities[targetActivityId]!;
-      final priorStatus = act.status;
-      final priorEndTime = act.endTime;
-      final priorDuration = act.duration;
-      final priorAmount = act.amount;
-      final priorDueAmount = act.dueAmount;
-      rollbackCache = () {
-        act.status = priorStatus;
-        act.endTime = priorEndTime;
-        act.duration = priorDuration;
-        act.amount = priorAmount;
-        act.dueAmount = priorDueAmount;
+      if (cache.activities.containsKey(targetActivityId)) {
+        final act = cache.activities[targetActivityId]!;
+        final priorStatus = act.status;
+        final priorEndTime = act.endTime;
+        final priorDuration = act.duration;
+        final priorAmount = act.amount;
+        final priorDueAmount = act.dueAmount;
+        rollbackCache = () {
+          act.status = priorStatus;
+          act.endTime = priorEndTime;
+          act.duration = priorDuration;
+          act.amount = priorAmount;
+          act.dueAmount = priorDueAmount;
+          cache.activities.refresh();
+          _updateLiveActivity();
+        };
+        act.status = ActivityStatus.completed;
+        act.endTime = DateTime.now();
+        act.duration = finalDuration;
+        act.amount = finalAmount;
+        act.dueAmount = act.amount - act.paidAmount;
         cache.activities.refresh();
-        _updateLiveActivity();
-      };
-      act.status = ActivityStatus.completed;
-      act.endTime = DateTime.now();
-      act.duration = finalDuration;
-      act.amount = finalAmount;
-      act.dueAmount = act.amount - act.paidAmount;
-      cache.activities.refresh();
-    }
+      }
 
-    final finalDriverId = selectedDriver.value?.id;
-    final finalDescription = description.text.trim().isEmpty ? null : description.text.trim();
-    final preCapturedStopLoc = _capturedStopLocation;
+      final finalDriverId = selectedDriver.value?.id;
+      final finalDescription = description.text.trim().isEmpty
+          ? null
+          : description.text.trim();
+      final preCapturedStopLoc = _capturedStopLocation;
 
-    // Capture customer details in memory before resetForm clears text controllers
-    final customerToSave = customer;
-    final typedCustomerName = customerName.text.trim();
-    final typedCustomerPhone = customerPhone.text.trim();
-    final typedCustomerAddress = customerAddress.text.trim();
+      // Capture customer details in memory before resetForm clears text controllers
+      final customerToSave = customer;
+      final typedCustomerName = customerName.text.trim();
+      final typedCustomerPhone = customerPhone.text.trim();
+      final typedCustomerAddress = customerAddress.text.trim();
 
-    // Clean form and reset local timer IMMEDIATELY so new activity can start right away
-    _isFinalizingActivity = true;
-    currentActivityId.value = '';
-    _capturedStopLocation = null;
-    timerController.reset();
-    resetForm();
-    _isFinalizingActivity = false;
+      // Clean form and reset local timer IMMEDIATELY so new activity can start right away
+      _isFinalizingActivity = true;
+      currentActivityId.value = '';
+      _capturedStopLocation = null;
+      timerController.reset();
+      resetForm();
+      _isFinalizingActivity = false;
 
-    for (final timer in _syncTimers.values) {
-      timer.cancel();
-    }
-    _syncTimers.clear();
+      for (final timer in _syncTimers.values) {
+        timer.cancel();
+      }
+      _syncTimers.clear();
 
-    showMessage(
-      'Success',
-      'Activity is saving in background. Ready for new activity.',
-    );
+      showMessage(
+        'Success',
+        'Activity is saving in background. Ready for new activity.',
+      );
 
-    // Execute background save task asynchronously
-    _saveActivityInBackground(
-      activityId: targetActivityId,
-      customer: customerToSave,
-      typedName: typedCustomerName,
-      typedPhone: typedCustomerPhone,
-      typedAddress: typedCustomerAddress,
-      driverId: finalDriverId,
-      duration: finalDuration,
-      rate: finalRate,
-      amount: finalAmount,
-      description: finalDescription,
-      preCapturedStopLoc: preCapturedStopLoc,
-      rollbackCache: rollbackCache,
-    );
+      // Execute background save task asynchronously
+      _saveActivityInBackground(
+        activityId: targetActivityId,
+        customer: customerToSave,
+        typedName: typedCustomerName,
+        typedPhone: typedCustomerPhone,
+        typedAddress: typedCustomerAddress,
+        driverId: finalDriverId,
+        duration: finalDuration,
+        rate: finalRate,
+        amount: finalAmount,
+        description: finalDescription,
+        preCapturedStopLoc: preCapturedStopLoc,
+        rollbackCache: rollbackCache,
+      );
     } finally {
       _isSavingActivity = false;
     }
@@ -1450,10 +1525,16 @@ class MonitorController extends GetxController {
     try {
       final existingAct = cache.activities[activityId];
       final String uId = existingAct?.uId ?? '';
-      final String vehicleId = existingAct?.vehicleId ?? selectedVehicle.value?.id ?? '';
-      final String serviceId = existingAct?.serviceId ?? selectedService.value?.id ?? '';
-      final String startTimeStr = existingAct?.startTime.toUtc().toIso8601String() ?? DateTime.now().toUtc().toIso8601String();
-      final String createdAtStr = existingAct?.createdAt.toUtc().toIso8601String() ?? DateTime.now().toUtc().toIso8601String();
+      final String vehicleId =
+          existingAct?.vehicleId ?? selectedVehicle.value?.id ?? '';
+      final String serviceId =
+          existingAct?.serviceId ?? selectedService.value?.id ?? '';
+      final String startTimeStr =
+          existingAct?.startTime.toUtc().toIso8601String() ??
+          DateTime.now().toUtc().toIso8601String();
+      final String createdAtStr =
+          existingAct?.createdAt.toUtc().toIso8601String() ??
+          DateTime.now().toUtc().toIso8601String();
       final String? latestStatus = existingAct?.status;
 
       String customerId = '';
@@ -1476,7 +1557,7 @@ class MonitorController extends GetxController {
             showMessage(
               'Activity not saved',
               'The customer could not be saved. ${AppException.messageOf(e)} '
-              'The activity is still running.',
+                  'The activity is still running.',
             );
             return;
           }
@@ -1500,8 +1581,10 @@ class MonitorController extends GetxController {
         'vehicleId': vehicleId,
         'serviceId': serviceId,
         'driverId': driverId,
-        'supervisorId': existingAct?.supervisorId ?? LoginController.loginUser.id,
-        'startedByUserId': existingAct?.startedByUserId ?? LoginController.loginUser.id,
+        'supervisorId':
+            existingAct?.supervisorId ?? LoginController.loginUser.id,
+        'startedByUserId':
+            existingAct?.startedByUserId ?? LoginController.loginUser.id,
         'startTime': startTimeStr,
         'endTime': now.toUtc().toIso8601String(),
         'duration': duration,
@@ -1529,8 +1612,12 @@ class MonitorController extends GetxController {
           data: updatedData,
           isNew: false,
         );
-        debugPrint('[ACTIVITY_LOCAL_UPDATE_SUCCESS] id=$activityId uId=$uId successfully saved to Sembast.');
-        debugPrint('[ACTIVITY_QUEUE_UPDATED] id=$activityId uId=$uId sync queue updated.');
+        debugPrint(
+          '[ACTIVITY_LOCAL_UPDATE_SUCCESS] id=$activityId uId=$uId successfully saved to Sembast.',
+        );
+        debugPrint(
+          '[ACTIVITY_QUEUE_UPDATED] id=$activityId uId=$uId sync queue updated.',
+        );
       } catch (e) {
         debugPrint('[ACTIVITY_FINALIZATION_FAILED] id=$activityId error=$e');
         rollbackCache?.call();
@@ -1567,7 +1654,9 @@ class MonitorController extends GetxController {
       );
 
       await _clearVehicleActive();
-      debugPrint('[ACTIVITY_FINALIZATION_SUCCESS] id=$activityId uId=$uId background finalization completed.');
+      debugPrint(
+        '[ACTIVITY_FINALIZATION_SUCCESS] id=$activityId uId=$uId background finalization completed.',
+      );
       debugPrint('MonitorController background save completed: $activityId');
     } catch (error) {
       debugPrint('[ACTIVITY_FINALIZATION_FAILED] id=$activityId error=$error');
@@ -1583,7 +1672,8 @@ class MonitorController extends GetxController {
     required String address,
   }) async {
     final customerNameStr = name.trim();
-    if (customerNameStr.isEmpty || customerNameStr.toLowerCase() == 'customer') {
+    if (customerNameStr.isEmpty ||
+        customerNameStr.toLowerCase() == 'customer') {
       throw const DataValidationException(
         code: 'customer-name-required',
         details: 'Please enter a valid customer name.',
@@ -1594,13 +1684,12 @@ class MonitorController extends GetxController {
 
     final normalizedPhone = _normalizePhone(customerPhone);
     if (normalizedPhone.isNotEmpty) {
-      final existing = cache.getRecordByValue<CustomerModel>(
-        'customers',
-        (customer) {
-          final p = _normalizePhone(customer.phone ?? '');
-          return p.isNotEmpty && p == normalizedPhone;
-        },
-      );
+      final existing = cache.getRecordByValue<CustomerModel>('customers', (
+        customer,
+      ) {
+        final p = _normalizePhone(customer.phone ?? '');
+        return p.isNotEmpty && p == normalizedPhone;
+      });
       if (existing != null) return existing;
     }
 
@@ -1670,13 +1759,12 @@ class MonitorController extends GetxController {
     final normalizedPhone = _normalizePhone(customerPhone);
 
     if (normalizedPhone.isNotEmpty) {
-      final existing = cache.getRecordByValue<CustomerModel>(
-        'customers',
-        (customer) {
-          final p = _normalizePhone(customer.phone ?? '');
-          return p.isNotEmpty && p == normalizedPhone;
-        },
-      );
+      final existing = cache.getRecordByValue<CustomerModel>('customers', (
+        customer,
+      ) {
+        final p = _normalizePhone(customer.phone ?? '');
+        return p.isNotEmpty && p == normalizedPhone;
+      });
       if (existing != null) {
         selectedCustomer.value = existing;
         return existing;
@@ -1688,19 +1776,20 @@ class MonitorController extends GetxController {
 
     final duplicate = cache.getRecordByValue<CustomerModel>(
       'customers',
-          (customer) => customer.uId == uId,
+      (customer) => customer.uId == uId,
     );
 
     if (duplicate != null) {
       throw StateError(
         'Customer sequence ID "$uId" already exists.\n'
-            'Name: ${duplicate.name}\n'
-            'Phone: ${duplicate.phone}',
+        'Name: ${duplicate.name}\n'
+        'Phone: ${duplicate.phone}',
       );
     }
 
     final customerNameStr = customerName.text.trim();
-    if (customerNameStr.isEmpty || customerNameStr.toLowerCase() == 'customer') {
+    if (customerNameStr.isEmpty ||
+        customerNameStr.toLowerCase() == 'customer') {
       throw const DataValidationException(
         code: 'customer-name-required',
         details: 'Please enter a valid customer name.',
@@ -1739,7 +1828,11 @@ class MonitorController extends GetxController {
     }
 
     try {
-      await firebaseService.saveRecord('customers', customer.id, customer.toMap());
+      await firebaseService.saveRecord(
+        'customers',
+        customer.id,
+        customer.toMap(),
+      );
     } catch (e) {
       debugPrint('MonitorController firebase customer save notice: $e');
     }
