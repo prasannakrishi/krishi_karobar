@@ -79,9 +79,14 @@ class _ExpenseFormDialogState extends State<ExpenseFormDialog> {
     super.initState();
     final exp = widget.expense;
     expenseType = exp?.expenseType ?? 'General';
-    categoryName = exp?.categoryName ?? (defaultCategories[expenseType]?.first ?? 'Other');
-    amountController = TextEditingController(text: exp?.amount.toString() ?? '');
-    paidController = TextEditingController(text: exp?.paidAmount.toString() ?? '');
+    categoryName =
+        exp?.categoryName ?? (defaultCategories[expenseType]?.first ?? 'Other');
+    amountController = TextEditingController(
+      text: exp?.amount.toString() ?? '',
+    );
+    paidController = TextEditingController(
+      text: exp?.paidAmount.toString() ?? '',
+    );
     descriptionController = TextEditingController(text: exp?.description ?? '');
     referenceController = TextEditingController(text: exp?.referenceNo ?? '');
     selectedVehicleId = exp?.vehicleId;
@@ -91,7 +96,13 @@ class _ExpenseFormDialogState extends State<ExpenseFormDialog> {
       final currentUser = LoginController.loginUser;
       final assignedVehicles = currentUser.hasAllVehicleAccess
           ? cache.vehicles.values.toList()
-          : cache.vehicles.values.where((v) => v.ownerId == currentUser.id || currentUser.assignedVehicleIds.contains(v.id)).toList();
+          : cache.vehicles.values
+                .where(
+                  (v) =>
+                      v.ownerId == currentUser.id ||
+                      currentUser.assignedVehicleIds.contains(v.id),
+                )
+                .toList();
       if (assignedVehicles.length == 1) {
         selectedVehicleId = assignedVehicles.first.id;
       }
@@ -156,7 +167,11 @@ class _ExpenseFormDialogState extends State<ExpenseFormDialog> {
     final paidAmount = int.tryParse(paidController.text.trim()) ?? 0;
 
     if (paidAmount > amount) {
-      Get.snackbar('Error', 'Paid amount cannot exceed total amount.', snackPosition: SnackPosition.BOTTOM);
+      Get.snackbar(
+        'Error',
+        'Paid amount cannot exceed total amount.',
+        snackPosition: SnackPosition.BOTTOM,
+      );
       return;
     }
 
@@ -180,7 +195,8 @@ class _ExpenseFormDialogState extends State<ExpenseFormDialog> {
       final createdTime = selectedCreatedAt;
       final currentTime = DateTime.now();
       final id = widget.expense?.id ?? const Uuid().v4();
-      final uId = widget.expense?.uId ?? await sequenceService.generateSequence('E');
+      final uId =
+          widget.expense?.uId ?? await sequenceService.generateSequence('E');
 
       final expense = ExpenseModel(
         id: id,
@@ -192,11 +208,15 @@ class _ExpenseFormDialogState extends State<ExpenseFormDialog> {
         paidAmount: paidAmount,
         dueAmount: dueAmount,
         date: createdTime,
-        description: descriptionController.text.trim().isEmpty ? null : descriptionController.text.trim(),
+        description: descriptionController.text.trim().isEmpty
+            ? null
+            : descriptionController.text.trim(),
         vehicleId: selectedVehicleId,
         activityId: selectedActivityId,
         paymentMethod: paymentMethod,
-        referenceNo: referenceController.text.trim().isEmpty ? null : referenceController.text.trim(),
+        referenceNo: referenceController.text.trim().isEmpty
+            ? null
+            : referenceController.text.trim(),
         status: status,
         createdAt: widget.expense?.createdAt ?? createdTime,
         createdBy: widget.expense?.createdBy ?? user.id,
@@ -224,7 +244,9 @@ class _ExpenseFormDialogState extends State<ExpenseFormDialog> {
       Get.back();
       Get.snackbar(
         'Success',
-        widget.expense == null ? 'Expense recorded successfully.' : 'Expense updated successfully.',
+        widget.expense == null
+            ? 'Expense recorded successfully.'
+            : 'Expense updated successfully.',
         snackPosition: SnackPosition.BOTTOM,
         backgroundColor: Colors.green.shade100,
       );
@@ -234,7 +256,11 @@ class _ExpenseFormDialogState extends State<ExpenseFormDialog> {
           isLoading = false;
         });
       }
-      Get.snackbar('Error', AppException.messageOf(e), snackPosition: SnackPosition.BOTTOM);
+      Get.snackbar(
+        'Error',
+        AppException.messageOf(e),
+        snackPosition: SnackPosition.BOTTOM,
+      );
     }
   }
 
@@ -247,7 +273,12 @@ class _ExpenseFormDialogState extends State<ExpenseFormDialog> {
     return AlertDialog(
       insetPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 24),
       titlePadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-      title: Text(widget.expense == null ? 'Add Expense' : 'Edit Expense (${widget.expense!.uId})', textAlign: TextAlign.center),
+      title: Text(
+        widget.expense == null
+            ? 'Add Expense'
+            : 'Edit Expense (${widget.expense!.uId})',
+        textAlign: TextAlign.center,
+      ),
       contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
       content: SingleChildScrollView(
         child: SizedBox(
@@ -262,8 +293,15 @@ class _ExpenseFormDialogState extends State<ExpenseFormDialog> {
                 DropdownButtonFormField<String>(
                   initialValue: expenseType,
                   isExpanded: true,
-                  decoration: CustomDecoration.uInputDecoration(labelText: 'Expense Type'),
-                  items: expenseTypes.map((type) => DropdownMenuItem(value: type, child: Text(type))).toList(),
+                  decoration: CustomDecoration.uInputDecoration(
+                    labelText: 'Expense Type',
+                  ),
+                  items: expenseTypes
+                      .map(
+                        (type) =>
+                            DropdownMenuItem(value: type, child: Text(type)),
+                      )
+                      .toList(),
                   onChanged: (val) {
                     if (val != null) {
                       setState(() {
@@ -280,10 +318,18 @@ class _ExpenseFormDialogState extends State<ExpenseFormDialog> {
 
                 // Category Dropdown
                 DropdownButtonFormField<String>(
-                  initialValue: availableCategories.contains(categoryName) ? categoryName : availableCategories.first,
+                  initialValue: availableCategories.contains(categoryName)
+                      ? categoryName
+                      : availableCategories.first,
                   isExpanded: true,
-                  decoration: CustomDecoration.uInputDecoration(labelText: 'Category'),
-                  items: availableCategories.map((cat) => DropdownMenuItem(value: cat, child: Text(cat))).toList(),
+                  decoration: CustomDecoration.uInputDecoration(
+                    labelText: 'Category',
+                  ),
+                  items: availableCategories
+                      .map(
+                        (cat) => DropdownMenuItem(value: cat, child: Text(cat)),
+                      )
+                      .toList(),
                   onChanged: (val) {
                     if (val != null) {
                       setState(() => categoryName = val);
@@ -299,8 +345,13 @@ class _ExpenseFormDialogState extends State<ExpenseFormDialog> {
                       child: TextFormField(
                         controller: amountController,
                         keyboardType: TextInputType.number,
-                        decoration: CustomDecoration.uInputDecoration(labelText: 'Total Amount (रु)', prefixText: 'रु '),
-                        validator: (v) => v == null || int.tryParse(v) == null ? 'Invalid amount' : null,
+                        decoration: CustomDecoration.uInputDecoration(
+                          labelText: 'Total Amount (रु)',
+                          prefixText: 'रु ',
+                        ),
+                        validator: (v) => v == null || int.tryParse(v) == null
+                            ? 'Invalid amount'
+                            : null,
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -312,14 +363,20 @@ class _ExpenseFormDialogState extends State<ExpenseFormDialog> {
                           labelText: 'Paid Amount (रु)',
                           prefixText: 'रु ',
                           suffixIcon: IconButton(
-                            icon: const Icon(Icons.done_all, color: Colors.green, size: 18),
+                            icon: const Icon(
+                              Icons.done_all,
+                              color: Colors.green,
+                              size: 18,
+                            ),
                             tooltip: 'Pay Full Amount',
                             onPressed: () {
                               paidController.text = amountController.text;
                             },
                           ),
                         ),
-                        validator: (v) => v == null || int.tryParse(v) == null ? 'Invalid amount' : null,
+                        validator: (v) => v == null || int.tryParse(v) == null
+                            ? 'Invalid amount'
+                            : null,
                       ),
                     ),
                   ],
@@ -329,14 +386,24 @@ class _ExpenseFormDialogState extends State<ExpenseFormDialog> {
                 // Vehicle selection (all expense types; the vehicle also
                 // scopes the Expense uId)
                 DropdownButtonFormField<String>(
-                  initialValue: selectedVehicleId != null && vehicles.any((v) => v.id == selectedVehicleId)
+                  initialValue:
+                      selectedVehicleId != null &&
+                          vehicles.any((v) => v.id == selectedVehicleId)
                       ? selectedVehicleId
                       : null,
                   isExpanded: true,
-                  decoration: CustomDecoration.uInputDecoration(labelText: 'Vehicle'),
+                  decoration: CustomDecoration.uInputDecoration(
+                    labelText: 'Vehicle',
+                  ),
                   items: [
-                    const DropdownMenuItem<String>(value: null, child: Text('Select Vehicle')),
-                    ...vehicles.map((v) => DropdownMenuItem(value: v.id, child: Text(v.number))),
+                    const DropdownMenuItem<String>(
+                      value: null,
+                      child: Text('Select Vehicle'),
+                    ),
+                    ...vehicles.map(
+                      (v) =>
+                          DropdownMenuItem(value: v.id, child: Text(v.number)),
+                    ),
                   ],
                   onChanged: (val) => setState(() => selectedVehicleId = val),
                 ),
@@ -345,16 +412,27 @@ class _ExpenseFormDialogState extends State<ExpenseFormDialog> {
                 // Activity selection (if activity related)
                 if (expenseType == 'Activity Related') ...[
                   DropdownButtonFormField<String>(
-                    initialValue: selectedActivityId != null && activities.any((a) => a.id == selectedActivityId)
+                    initialValue:
+                        selectedActivityId != null &&
+                            activities.any((a) => a.id == selectedActivityId)
                         ? selectedActivityId
                         : null,
                     isExpanded: true,
-                    decoration: CustomDecoration.uInputDecoration(labelText: 'Activity'),
+                    decoration: CustomDecoration.uInputDecoration(
+                      labelText: 'Activity',
+                    ),
                     items: [
-                      const DropdownMenuItem<String>(value: null, child: Text('Select Activity')),
-                      ...activities.map((a) => DropdownMenuItem(value: a.id, child: Text(a.uId))),
+                      const DropdownMenuItem<String>(
+                        value: null,
+                        child: Text('Select Activity'),
+                      ),
+                      ...activities.map(
+                        (a) =>
+                            DropdownMenuItem(value: a.id, child: Text(a.uId)),
+                      ),
                     ],
-                    onChanged: (val) => setState(() => selectedActivityId = val),
+                    onChanged: (val) =>
+                        setState(() => selectedActivityId = val),
                   ),
                   const SizedBox(height: 12),
                 ],
@@ -363,20 +441,28 @@ class _ExpenseFormDialogState extends State<ExpenseFormDialog> {
                 DropdownButtonFormField<String>(
                   initialValue: paymentMethod,
                   isExpanded: true,
-                  decoration: CustomDecoration.uInputDecoration(labelText: 'Payment Method'),
+                  decoration: CustomDecoration.uInputDecoration(
+                    labelText: 'Payment Method',
+                  ),
                   items: const [
                     DropdownMenuItem(value: 'cash', child: Text('Cash')),
-                    DropdownMenuItem(value: 'bankTransfer', child: Text('Bank Transfer')),
+                    DropdownMenuItem(
+                      value: 'bankTransfer',
+                      child: Text('Bank Transfer'),
+                    ),
                     DropdownMenuItem(value: 'eSewa', child: Text('eSewa')),
                   ],
-                  onChanged: (val) => setState(() => paymentMethod = val ?? 'cash'),
+                  onChanged: (val) =>
+                      setState(() => paymentMethod = val ?? 'cash'),
                 ),
                 const SizedBox(height: 12),
 
                 if (paymentMethod != 'cash') ...[
                   TextFormField(
                     controller: referenceController,
-                    decoration: CustomDecoration.uInputDecoration(labelText: 'Reference / Transaction No.'),
+                    decoration: CustomDecoration.uInputDecoration(
+                      labelText: 'Reference / Transaction No.',
+                    ),
                   ),
                   const SizedBox(height: 12),
                 ],
@@ -385,7 +471,9 @@ class _ExpenseFormDialogState extends State<ExpenseFormDialog> {
                 TextFormField(
                   controller: descriptionController,
                   maxLines: 1,
-                  decoration: CustomDecoration.uInputDecoration(labelText: 'Description / Notes'),
+                  decoration: CustomDecoration.uInputDecoration(
+                    labelText: 'Description / Notes',
+                  ),
                 ),
                 const SizedBox(height: 12),
 

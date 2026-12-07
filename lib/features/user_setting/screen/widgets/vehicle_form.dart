@@ -144,9 +144,9 @@ class VehicleForm extends StatelessWidget {
                           onPressed: controller.isLoading.value
                               ? null
                               : () {
-                            Navigator.of(context).pop();
-                            controller.clearVehicle();
-                          },
+                                  Navigator.of(context).pop();
+                                  controller.clearVehicle();
+                                },
                           style: OutlinedButton.styleFrom(
                             padding: const EdgeInsets.symmetric(vertical: 14),
                             side: const BorderSide(color: Colors.grey),
@@ -163,36 +163,38 @@ class VehicleForm extends StatelessWidget {
                           onPressed: controller.isLoading.value
                               ? null
                               : () async {
-                            final saved = await controller.saveVehicle();
-                            if (saved && context.mounted) {
-                              Navigator.of(context).pop();
-                              controller.clearVehicle();
-                            }
-                          },
+                                  final saved = await controller.saveVehicle();
+                                  if (saved && context.mounted) {
+                                    Navigator.of(context).pop();
+                                    controller.clearVehicle();
+                                  }
+                                },
                           style: ElevatedButton.styleFrom(
                             padding: const EdgeInsets.symmetric(vertical: 14),
                             backgroundColor: Colors.green,
                           ),
                           child: controller.isLoading.value
                               ? const SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: Colors.white,
-                            ),
-                          )
+                                  width: 20,
+                                  height: 20,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white,
+                                  ),
+                                )
                               : Text(
-                            controller.isEditMode.value ? 'Update' : 'Save',
-                            style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                              color: Colors.white,
-                            ),
-                          ),
+                                  controller.isEditMode.value
+                                      ? 'Update'
+                                      : 'Save',
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    color: Colors.white,
+                                  ),
+                                ),
                         ),
                       ),
                     ],
-                  )
+                  ),
                 ],
               ),
             ),

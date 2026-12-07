@@ -56,16 +56,24 @@ void main() {
 
   test('Firebase rejections keep a specific, non-success outcome', () async {
     Future<AdminReauthFailure> codeOf(String code) async => (await failure(
-          'a@b.c',
-          'secret1',
-          (_, __) async => throw FirebaseAuthException(code: code),
-        ))
-            .failure;
+      'a@b.c',
+      'secret1',
+      (_, __) async => throw FirebaseAuthException(code: code),
+    )).failure;
 
-    expect(await codeOf('wrong-password'), AdminReauthFailure.incorrectPassword);
-    expect(await codeOf('invalid-credential'), AdminReauthFailure.incorrectPassword);
+    expect(
+      await codeOf('wrong-password'),
+      AdminReauthFailure.incorrectPassword,
+    );
+    expect(
+      await codeOf('invalid-credential'),
+      AdminReauthFailure.incorrectPassword,
+    );
     expect(await codeOf('network-request-failed'), AdminReauthFailure.offline);
-    expect(await codeOf('too-many-requests'), AdminReauthFailure.tooManyAttempts);
+    expect(
+      await codeOf('too-many-requests'),
+      AdminReauthFailure.tooManyAttempts,
+    );
     expect(await codeOf('something-else'), AdminReauthFailure.unavailable);
   });
 

@@ -24,28 +24,22 @@ NepaliDateTime toNepaliCalendar(DateTime dateTime) {
 }
 
 /// Full Nepali date in Year, Month, Date order, e.g. "2083 Mangsir 5".
-String formatNepaliDate(
-    DateTime dateTime, {
-      String pattern = 'yyyy MMMM d',
-    }) {
+String formatNepaliDate(DateTime dateTime, {String pattern = 'yyyy MMMM d'}) {
   return NepaliDateFormat(pattern).format(toNepaliCalendar(dateTime));
 }
 
 /// Nepal Standard Time of day, e.g. "11:05 AM". A time-of-day pattern is
 /// unaffected by which calendar the date part uses, so this reuses the
 /// same NPT-shifted value as the date formatter for consistency.
-String formatNepaliTime(
-    DateTime dateTime, {
-      String pattern = 'h:mm a',
-    }) {
+String formatNepaliTime(DateTime dateTime, {String pattern = 'h:mm a'}) {
   return NepaliDateFormat(pattern).format(toNepaliCalendar(dateTime));
 }
 
 /// Combined date + time in Year, Month, Date, Hour, Minute order, e.g. "2083 Mangsir 5, 11:05 AM".
 String formatNepaliDateTime(
-    DateTime dateTime, {
-      String pattern = 'yyyy MMMM d, h:mm a',
-    }) {
+  DateTime dateTime, {
+  String pattern = 'yyyy MMMM d, h:mm a',
+}) {
   return NepaliDateFormat(pattern).format(toNepaliCalendar(dateTime));
 }
 
@@ -68,9 +62,9 @@ String formatNepaliDateTimeShort(DateTime dateTime) {
 /// `payment.paidAt`, ...) - this is correct regardless of the device's own
 /// timezone, unlike comparing via [DateTime.toLocal].
 DateTime nepalCalendarDayBoundary(
-    DateTime calendarDate, {
-      bool endOfDay = false,
-    }) {
+  DateTime calendarDate, {
+  bool endOfDay = false,
+}) {
   final startOfDayUtc = DateTime.utc(
     calendarDate.year,
     calendarDate.month,
@@ -141,9 +135,9 @@ Future<DateTimeRange<DateTime>?> pickNepaliDateRange({
     initialDateRange: initialDateRange == null
         ? null
         : DateTimeRange(
-      start: toNepaliCalendar(initialDateRange.start),
-      end: toNepaliCalendar(initialDateRange.end),
-    ),
+            start: toNepaliCalendar(initialDateRange.start),
+            end: toNepaliCalendar(initialDateRange.end),
+          ),
   );
 
   if (range == null) return null;

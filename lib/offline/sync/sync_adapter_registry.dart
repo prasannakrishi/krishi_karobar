@@ -14,7 +14,7 @@ import 'sync_adapter.dart';
 /// change.
 class SyncAdapterRegistry {
   SyncAdapterRegistry(Iterable<SyncAdapter> adapters)
-      : _adapters = {for (final a in adapters) a.entityType: a};
+    : _adapters = {for (final a in adapters) a.entityType: a};
 
   factory SyncAdapterRegistry.standard() {
     return SyncAdapterRegistry(const [
@@ -55,5 +55,4 @@ class SyncAdapterRegistry {
   }
 
   List<String> get entityTypes => _adapters.keys.toList();
-
 }

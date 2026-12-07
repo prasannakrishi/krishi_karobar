@@ -63,11 +63,11 @@ void main() {
   late SyncEngine engine;
 
   SyncEngine newEngine() => SyncEngine(
-        storage: storage,
-        remote: gateway,
-        sequences: _FakeSequences(),
-        expenseUid: _FakeExpenseUid(),
-      );
+    storage: storage,
+    remote: gateway,
+    sequences: _FakeSequences(),
+    expenseUid: _FakeExpenseUid(),
+  );
 
   Future<void> runSync() => engine.syncNow(isManual: true);
 
@@ -107,7 +107,12 @@ void main() {
       workspaceId: scope.workspaceId,
       type: _customer,
       recordId: id,
-      data: {'id': id, 'uId': 'C-$id', 'name': 'Ram', 'updatedAt': '2026-11-30T00:00:00.000Z'},
+      data: {
+        'id': id,
+        'uId': 'C-$id',
+        'name': 'Ram',
+        'updatedAt': '2026-11-30T00:00:00.000Z',
+      },
     );
   }
 
@@ -167,24 +172,26 @@ void main() {
       expect(gateway.has('customers', 'c1'), isFalse);
     });
 
-    test('a create that was attempted but is absent remotely sends no delete',
-        () async {
-      await saveCustomer('c2');
-      await markCreateAttempted('c2');
+    test(
+      'a create that was attempted but is absent remotely sends no delete',
+      () async {
+        await saveCustomer('c2');
+        await markCreateAttempted('c2');
 
-      final outcome = await storage.localRecords.requestDelete(
-        scope,
-        entityType: _customer,
-        recordId: 'c2',
-      );
-      expect(outcome, LocalDeleteOutcome.tombstoned);
+        final outcome = await storage.localRecords.requestDelete(
+          scope,
+          entityType: _customer,
+          recordId: 'c2',
+        );
+        expect(outcome, LocalDeleteOutcome.tombstoned);
 
-      await runSync();
+        await runSync();
 
-      expect(gateway.deleteCalls, isEmpty);
-      expect(await localRecord('c2'), isNull);
-      expect(await queueEntry('c2'), isNull);
-    });
+        expect(gateway.deleteCalls, isEmpty);
+        expect(await localRecord('c2'), isNull);
+        expect(await queueEntry('c2'), isNull);
+      },
+    );
 
     test('a create that did land is removed from Firebase', () async {
       await saveCustomer('c3');
@@ -205,111 +212,122 @@ void main() {
   });
 
   group('DELETE of a record that already synced', () {
-    test('writes a tombstone and a pending delete that survive until acked',
-        () async {
-      await putSyncedCustomer('c9');
+    test(
+      'writes a tombstone and a pending delete that survive until acked',
+      () async {
+        await putSyncedCustomer('c9');
 
-      final outcome = await storage.localRecords.requestDelete(
-        scope,
-        entityType: _customer,
-        recordId: 'c9',
-      );
+        final outcome = await storage.localRecords.requestDelete(
+          scope,
+          entityType: _customer,
+          recordId: 'c9',
+        );
 
-      expect(outcome, LocalDeleteOutcome.tombstoned);
-      expect((await localRecord('c9'))!.isDeleted, isTrue);
-      final entry = (await queueEntry('c9'))!;
-      expect(entry.operation, SyncOperation.delete);
-      expect(entry.status, QueueStatus.pending);
-      // The snapshot stays until Firebase confirms, so the record is still
-      // known to exist remotely.
-      expect(await snapshot('c9'), isNotNull);
-    });
+        expect(outcome, LocalDeleteOutcome.tombstoned);
+        expect((await localRecord('c9'))!.isDeleted, isTrue);
+        final entry = (await queueEntry('c9'))!;
+        expect(entry.operation, SyncOperation.delete);
+        expect(entry.status, QueueStatus.pending);
+        // The snapshot stays until Firebase confirms, so the record is still
+        // known to exist remotely.
+        expect(await snapshot('c9'), isNotNull);
+      },
+    );
 
-    test('remote delete success removes tombstone, queue entry and snapshot',
-        () async {
-      await putSyncedCustomer('c9');
-      await storage.localRecords.requestDelete(
-        scope,
-        entityType: _customer,
-        recordId: 'c9',
-      );
+    test(
+      'remote delete success removes tombstone, queue entry and snapshot',
+      () async {
+        await putSyncedCustomer('c9');
+        await storage.localRecords.requestDelete(
+          scope,
+          entityType: _customer,
+          recordId: 'c9',
+        );
 
-      await runSync();
+        await runSync();
 
-      expect(gateway.deleteCalls, ['customers/c9']);
-      expect(gateway.has('customers', 'c9'), isFalse);
-      expect(await localRecord('c9'), isNull);
-      expect(await queueEntry('c9'), isNull);
-      expect(await snapshot('c9'), isNull);
-    });
+        expect(gateway.deleteCalls, ['customers/c9']);
+        expect(gateway.has('customers', 'c9'), isFalse);
+        expect(await localRecord('c9'), isNull);
+        expect(await queueEntry('c9'), isNull);
+        expect(await snapshot('c9'), isNull);
+      },
+    );
 
-    test('tombstone is listed so a cache refresh can keep the record gone',
-        () async {
-      await putSyncedCustomer('c9');
-      await storage.localRecords.requestDelete(
-        scope,
-        entityType: _customer,
-        recordId: 'c9',
-      );
+    test(
+      'tombstone is listed so a cache refresh can keep the record gone',
+      () async {
+        await putSyncedCustomer('c9');
+        await storage.localRecords.requestDelete(
+          scope,
+          entityType: _customer,
+          recordId: 'c9',
+        );
 
-      final tombstones =
-          await storage.localRecords.dao.listTombstones(scope.workspaceId);
+        final tombstones = await storage.localRecords.dao.listTombstones(
+          scope.workspaceId,
+        );
 
-      expect(tombstones.map((t) => t.recordId), contains('c9'));
-    });
+        expect(tombstones.map((t) => t.recordId), contains('c9'));
+      },
+    );
   });
 
   group('failure, retry and restart', () {
-    test('a network failure keeps the tombstone and retries successfully',
-        () async {
-      await putSyncedCustomer('c9');
-      await storage.localRecords.requestDelete(
-        scope,
-        entityType: _customer,
-        recordId: 'c9',
-      );
+    test(
+      'a network failure keeps the tombstone and retries successfully',
+      () async {
+        await putSyncedCustomer('c9');
+        await storage.localRecords.requestDelete(
+          scope,
+          entityType: _customer,
+          recordId: 'c9',
+        );
 
-      gateway.deleteFailure = TimeoutException('offline');
-      await runSync();
+        gateway.deleteFailure = TimeoutException('offline');
+        await runSync();
 
-      expect((await localRecord('c9'))!.isDeleted, isTrue);
-      var entry = (await queueEntry('c9'))!;
-      expect(entry.operation, SyncOperation.delete);
-      expect(entry.status, QueueStatus.pending);
-      expect(entry.attemptCount, 1);
-      expect(gateway.has('customers', 'c9'), isTrue);
+        expect((await localRecord('c9'))!.isDeleted, isTrue);
+        var entry = (await queueEntry('c9'))!;
+        expect(entry.operation, SyncOperation.delete);
+        expect(entry.status, QueueStatus.pending);
+        expect(entry.attemptCount, 1);
+        expect(gateway.has('customers', 'c9'), isTrue);
 
-      gateway.deleteFailure = null;
-      await runSync();
+        gateway.deleteFailure = null;
+        await runSync();
 
-      expect(gateway.has('customers', 'c9'), isFalse);
-      expect(await localRecord('c9'), isNull);
-      expect(await queueEntry('c9'), isNull);
-      expect(await snapshot('c9'), isNull);
-    });
+        expect(gateway.has('customers', 'c9'), isFalse);
+        expect(await localRecord('c9'), isNull);
+        expect(await queueEntry('c9'), isNull);
+        expect(await snapshot('c9'), isNull);
+      },
+    );
 
-    test('permission denied is a permanent failure and keeps the tombstone',
-        () async {
-      await putSyncedCustomer('c9');
-      await storage.localRecords.requestDelete(
-        scope,
-        entityType: _customer,
-        recordId: 'c9',
-      );
+    test(
+      'permission denied is a permanent failure and keeps the tombstone',
+      () async {
+        await putSyncedCustomer('c9');
+        await storage.localRecords.requestDelete(
+          scope,
+          entityType: _customer,
+          recordId: 'c9',
+        );
 
-      gateway.deleteFailure = FirebaseException(
-        plugin: 'firebase_database',
-        code: 'permission-denied',
-        message: 'Permission denied',
-      );
-      await runSync();
+        gateway.deleteFailure = FirebaseException(
+          plugin: 'firebase_database',
+          code: 'permission-denied',
+          message: 'Permission denied',
+        );
+        await runSync();
 
-      final entry = (await queueEntry('c9'))!;
-      expect(entry.status, QueueStatus.failed);
-      expect(entry.lastErrorCategory, SyncErrorCategory.permission);
-      expect((await localRecord('c9'))!.isDeleted, isTrue);
-      expect(await snapshot('c9'), isNotNull);
-    });
+        final entry = (await queueEntry('c9'))!;
+        expect(entry.status, QueueStatus.failed);
+        expect(entry.lastErrorCategory, SyncErrorCategory.permission);
+        expect((await localRecord('c9'))!.isDeleted, isTrue);
+        expect(await snapshot('c9'), isNotNull);
+      },
+    );
 
     test('app restart: a new engine finishes a delete left pending', () async {
       await putSyncedCustomer('c9');
@@ -336,30 +354,33 @@ void main() {
   });
 
   group('idempotency', () {
-    test('deleting twice queues one delete and does not bump the tombstone',
-        () async {
-      await putSyncedCustomer('c9');
-      await storage.localRecords.requestDelete(
-        scope,
-        entityType: _customer,
-        recordId: 'c9',
-      );
-      final first = (await localRecord('c9'))!;
+    test(
+      'deleting twice queues one delete and does not bump the tombstone',
+      () async {
+        await putSyncedCustomer('c9');
+        await storage.localRecords.requestDelete(
+          scope,
+          entityType: _customer,
+          recordId: 'c9',
+        );
+        final first = (await localRecord('c9'))!;
 
-      final second = await storage.localRecords.requestDelete(
-        scope,
-        entityType: _customer,
-        recordId: 'c9',
-      );
+        final second = await storage.localRecords.requestDelete(
+          scope,
+          entityType: _customer,
+          recordId: 'c9',
+        );
 
-      expect(second, LocalDeleteOutcome.tombstoned);
-      expect((await localRecord('c9'))!.revision, first.revision);
-      expect(
-        (await storage.queue.list(scope.workspaceId))
-            .where((e) => e.recordId == 'c9'),
-        hasLength(1),
-      );
-    });
+        expect(second, LocalDeleteOutcome.tombstoned);
+        expect((await localRecord('c9'))!.revision, first.revision);
+        expect(
+          (await storage.queue.list(
+            scope.workspaceId,
+          )).where((e) => e.recordId == 'c9'),
+          hasLength(1),
+        );
+      },
+    );
 
     test('deleting again after completion sends nothing', () async {
       await putSyncedCustomer('c9');
@@ -413,26 +434,30 @@ void main() {
   });
 
   group('workspace isolation', () {
-    test('completing a delete leaves another workspace snapshot untouched',
-        () async {
-      await putSyncedCustomer('c9');
-      await storage.snapshots.put(
-        workspaceId: 'dev|user-2',
-        type: _customer,
-        recordId: 'c9',
-        data: {'id': 'c9', 'name': 'Other owner'},
-      );
+    test(
+      'completing a delete leaves another workspace snapshot untouched',
+      () async {
+        await putSyncedCustomer('c9');
+        await storage.snapshots.put(
+          workspaceId: 'dev|user-2',
+          type: _customer,
+          recordId: 'c9',
+          data: {'id': 'c9', 'name': 'Other owner'},
+        );
 
-      await storage.localRecords.requestDelete(
-        scope,
-        entityType: _customer,
-        recordId: 'c9',
-      );
-      await runSync();
+        await storage.localRecords.requestDelete(
+          scope,
+          entityType: _customer,
+          recordId: 'c9',
+        );
+        await runSync();
 
-      expect(await snapshot('c9'), isNull);
-      expect(await storage.snapshots.get('dev|user-2', _customer, 'c9'),
-          isNotNull);
-    });
+        expect(await snapshot('c9'), isNull);
+        expect(
+          await storage.snapshots.get('dev|user-2', _customer, 'c9'),
+          isNotNull,
+        );
+      },
+    );
   });
 }

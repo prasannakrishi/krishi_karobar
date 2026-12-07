@@ -26,11 +26,11 @@ class SyncEngine {
     required ExpenseUidService expenseUid,
     SyncAdapterRegistry? registry,
     this.maxAttempts = 12,
-  })  : _storage = storage,
-        _remote = remote,
-        _sequences = sequences,
-        _expenseUid = expenseUid,
-        _registry = registry ?? SyncAdapterRegistry.standard();
+  }) : _storage = storage,
+       _remote = remote,
+       _sequences = sequences,
+       _expenseUid = expenseUid,
+       _registry = registry ?? SyncAdapterRegistry.standard();
 
   final OfflineStorage _storage;
   final SyncRemoteGateway _remote;
@@ -53,9 +53,12 @@ class SyncEngine {
   Future<void> start(WorkspaceScope scope) async {
     debugPrint('[SYNC_ENGINE_START_REQUESTED] scope=$scope');
     scope.validate();
-    debugPrint('[SYNC_SCOPE_RESOLVED] workspaceId=${scope.workspaceId} authUid=${scope.authUid}');
+    debugPrint(
+      '[SYNC_SCOPE_RESOLVED] workspaceId=${scope.workspaceId} authUid=${scope.authUid}',
+    );
     if (_disposed) return;
-    if (_scope?.workspaceId == scope.workspaceId && _connectionSubscription != null) {
+    if (_scope?.workspaceId == scope.workspaceId &&
+        _connectionSubscription != null) {
       if (await _remote.isConnected()) unawaited(syncNow());
       return;
     }
@@ -113,7 +116,9 @@ class SyncEngine {
     if (scope == null || _disposed) return;
 
     final connected = await _remote.isConnected();
-    debugPrint('[SYNC_ENGINE_STARTED] Workspace=${scope.workspaceId} manual=$isManual');
+    debugPrint(
+      '[SYNC_ENGINE_STARTED] Workspace=${scope.workspaceId} manual=$isManual',
+    );
     debugPrint('[SYNC_CONNECTION_STATE] connected=$connected');
 
     if (!connected) return;
@@ -123,7 +128,9 @@ class SyncEngine {
     try {
       final counts = await _storage.queue.countsByStatus(scope.workspaceId);
       pendingCount.value = await _runnableCount(scope);
-      debugPrint('[SYNC_QUEUE_COUNTS] statusCounts=$counts runnable=${pendingCount.value}');
+      debugPrint(
+        '[SYNC_QUEUE_COUNTS] statusCounts=$counts runnable=${pendingCount.value}',
+      );
 
       if (pendingCount.value == 0 && !isManual) {
         progress.value = 1;
@@ -137,25 +144,32 @@ class SyncEngine {
       var passes = 0;
       while (madeProgress && passes++ < 4 && !_disposed) {
         madeProgress = false;
-        final entries = (await _storage.queue.nextRunnable(
-          scope.workspaceId,
-          DateTime.now().toUtc(),
-          ignoreBackoff: isManual,
-        ))
-            // Deletes run too: a tombstone stays queued until Firebase has
-            // acknowledged the removal (see _syncDeleteEntry).
-            .toList();
+        final entries =
+            (await _storage.queue.nextRunnable(
+                  scope.workspaceId,
+                  DateTime.now().toUtc(),
+                  ignoreBackoff: isManual,
+                ))
+                // Deletes run too: a tombstone stays queued until Firebase has
+                // acknowledged the removal (see _syncDeleteEntry).
+                .toList();
 
-        debugPrint('[SYNC_QUEUE_FETCHED] Fetched ${entries.length} entries for processing.');
+        debugPrint(
+          '[SYNC_QUEUE_FETCHED] Fetched ${entries.length} entries for processing.',
+        );
 
         for (final entry in entries) {
           if (_disposed || !await _remote.isConnected()) return;
-          debugPrint('[SYNC_QUEUE_ITEM_SELECTED] id=${entry.recordId} entityType=${entry.entityType} op=${entry.operation}');
+          debugPrint(
+            '[SYNC_QUEUE_ITEM_SELECTED] id=${entry.recordId} entityType=${entry.entityType} op=${entry.operation}',
+          );
           final didSync = await _syncEntry(scope, entry);
           if (didSync) {
             madeProgress = true;
             syncedCount.value++;
-            debugPrint('[SYNC_QUEUE_COMPLETED] Successfully completed id=${entry.recordId} entityType=${entry.entityType}');
+            debugPrint(
+              '[SYNC_QUEUE_COMPLETED] Successfully completed id=${entry.recordId} entityType=${entry.entityType}',
+            );
           }
           pendingCount.value = await _runnableCount(scope);
           final total = syncedCount.value + pendingCount.value;
@@ -175,9 +189,11 @@ class SyncEngine {
   Future<int> _runnableCount(WorkspaceScope scope) async {
     final entries = await _storage.queue.list(scope.workspaceId);
     return entries
-        .where((e) =>
-            e.status == QueueStatus.pending ||
-            e.status == QueueStatus.syncing)
+        .where(
+          (e) =>
+              e.status == QueueStatus.pending ||
+              e.status == QueueStatus.syncing,
+        )
         .length;
   }
 
@@ -186,7 +202,9 @@ class SyncEngine {
     final adapter = _registry.tryAdapterFor(type);
     if (adapter == null) {
       await _storage.queue.markFailed(
-        scope.workspaceId, entry.entityType, entry.recordId,
+        scope.workspaceId,
+        entry.entityType,
+        entry.recordId,
         category: SyncErrorCategory.validation,
         message: 'No sync adapter registered for ${entry.entityType}.',
       );
@@ -194,10 +212,16 @@ class SyncEngine {
     }
 
     LocalRecord? record = await _storage.localRecords.getRecord(
-      scope, entry.entityType, entry.recordId,
+      scope,
+      entry.entityType,
+      entry.recordId,
     );
     // Existing local records may have been written with the canonical type.
-    record ??= await _storage.localRecords.getRecord(scope, type, entry.recordId);
+    record ??= await _storage.localRecords.getRecord(
+      scope,
+      type,
+      entry.recordId,
+    );
 
     // A delete needs only the type, id and path, never the record body, so
     // it also runs when the local record is already gone.
@@ -207,7 +231,9 @@ class SyncEngine {
 
     if (record == null) {
       await _storage.queue.markFailed(
-        scope.workspaceId, entry.entityType, entry.recordId,
+        scope.workspaceId,
+        entry.entityType,
+        entry.recordId,
         category: SyncErrorCategory.validation,
         message: 'Queue points to a missing local record.',
       );
@@ -215,14 +241,25 @@ class SyncEngine {
     }
 
     try {
-      await _storage.queue.markSyncing(scope.workspaceId, entry.entityType, entry.recordId);
+      await _storage.queue.markSyncing(
+        scope.workspaceId,
+        entry.entityType,
+        entry.recordId,
+      );
       final context = SyncAdapterContext(
         scope: scope,
         reference: (referenceType, id) async {
-          final local = await _storage.snapshots.get(scope.workspaceId, referenceType, id);
+          final local = await _storage.snapshots.get(
+            scope.workspaceId,
+            referenceType,
+            id,
+          );
           if (local != null) return local;
-          final refAdapter = _registry.tryAdapterFor(_canonicalType(referenceType));
-          final path = refAdapter?.remotePath ?? _referenceRemotePath(referenceType);
+          final refAdapter = _registry.tryAdapterFor(
+            _canonicalType(referenceType),
+          );
+          final path =
+              refAdapter?.remotePath ?? _referenceRemotePath(referenceType);
           if (path == null) return null;
           return _remote.readRecord(path, id);
         },
@@ -231,11 +268,15 @@ class SyncEngine {
         generateActivityUid: _sequences.generateActivityUid,
       );
 
-      debugPrint('[SYNC_ADAPTER_STARTED] id=${entry.recordId} entityType=$type adapter=${adapter.runtimeType}');
+      debugPrint(
+        '[SYNC_ADAPTER_STARTED] id=${entry.recordId} entityType=$type adapter=${adapter.runtimeType}',
+      );
 
       // Parent-first dependency check.
       for (final parent in adapter.parentsOf(record)) {
-        final parentAdapter = _registry.tryAdapterFor(_canonicalType(parent.entityType));
+        final parentAdapter = _registry.tryAdapterFor(
+          _canonicalType(parent.entityType),
+        );
         if (parentAdapter == null) continue;
 
         // Check if parent is queued in local sync queue
@@ -245,26 +286,44 @@ class SyncEngine {
           parent.recordId,
         );
 
-        if (parentQueueEntry != null && parentQueueEntry.status != QueueStatus.failed) {
-          debugPrint('[SYNC_RECORD_SELECTED] ${entry.entityType}/${entry.recordId} waiting for local queued parent ${parent.entityType}/${parent.recordId}');
+        if (parentQueueEntry != null &&
+            parentQueueEntry.status != QueueStatus.failed) {
+          debugPrint(
+            '[SYNC_RECORD_SELECTED] ${entry.entityType}/${entry.recordId} waiting for local queued parent ${parent.entityType}/${parent.recordId}',
+          );
           await _storage.queue.markRetryLater(
-            scope.workspaceId, entry.entityType, entry.recordId,
+            scope.workspaceId,
+            entry.entityType,
+            entry.recordId,
             category: SyncErrorCategory.recordNotFound,
-            message: 'Waiting for local parent ${parent.entityType}/${parent.recordId}.',
+            message:
+                'Waiting for local parent ${parent.entityType}/${parent.recordId}.',
             retryAfter: const Duration(seconds: 2),
           );
           return false;
         }
 
-        final localSnapshot = await _storage.snapshots.get(scope.workspaceId, parent.entityType, parent.recordId);
+        final localSnapshot = await _storage.snapshots.get(
+          scope.workspaceId,
+          parent.entityType,
+          parent.recordId,
+        );
         if (localSnapshot == null) {
-          final parentRemote = await _remote.readRecord(parentAdapter.remotePath, parent.recordId);
+          final parentRemote = await _remote.readRecord(
+            parentAdapter.remotePath,
+            parent.recordId,
+          );
           if (parentRemote == null) {
-            debugPrint('[SYNC_RECORD_SELECTED] Parent ${parent.entityType}/${parent.recordId} not found on remote or snapshot');
+            debugPrint(
+              '[SYNC_RECORD_SELECTED] Parent ${parent.entityType}/${parent.recordId} not found on remote or snapshot',
+            );
             await _storage.queue.markRetryLater(
-              scope.workspaceId, entry.entityType, entry.recordId,
+              scope.workspaceId,
+              entry.entityType,
+              entry.recordId,
               category: SyncErrorCategory.recordNotFound,
-              message: 'Waiting for remote parent ${parent.entityType}/${parent.recordId}.',
+              message:
+                  'Waiting for remote parent ${parent.entityType}/${parent.recordId}.',
               retryAfter: const Duration(seconds: 5),
             );
             return false;
@@ -272,10 +331,16 @@ class SyncEngine {
         }
       }
 
-      debugPrint('[SYNC_FIREBASE_WRITE_STARTED] id=${entry.recordId} path=${adapter.remotePath}');
+      debugPrint(
+        '[SYNC_FIREBASE_WRITE_STARTED] id=${entry.recordId} path=${adapter.remotePath}',
+      );
 
       if (entry.operation == SyncOperation.create || record.isNew) {
-        final uid = await adapter.resolveUid(context, record, uidClaimed: entry.uidClaimed);
+        final uid = await adapter.resolveUid(
+          context,
+          record,
+          uidClaimed: entry.uidClaimed,
+        );
         if (uid != null && uid.changed) {
           record = await _storage.localRecords.applyEngineUpdate(
             scope,
@@ -287,13 +352,21 @@ class SyncEngine {
         }
         final payload = adapter.buildCreatePayload(record);
         if (adapter.writeMode == SyncWriteMode.merge) {
-          await _remote.mergeRecord(adapter.remotePath, record.recordId, payload);
-          final acknowledged = adapter.verification == SyncVerification.writeAcknowledged;
+          await _remote.mergeRecord(
+            adapter.remotePath,
+            record.recordId,
+            payload,
+          );
+          final acknowledged =
+              adapter.verification == SyncVerification.writeAcknowledged;
           final server = acknowledged
               ? payload
               : await _remote.readRecord(adapter.remotePath, record.recordId);
-          if (server == null || !RecordComparator.matches(expected: payload, actual: server)) {
-            throw StateError('Firebase read-back did not match the saved payload.');
+          if (server == null ||
+              !RecordComparator.matches(expected: payload, actual: server)) {
+            throw StateError(
+              'Firebase read-back did not match the saved payload.',
+            );
           }
           await _storage.localRecords.completeSync(
             scope,
@@ -303,13 +376,24 @@ class SyncEngine {
             verifiedServerData: server,
             referenceType: adapter.referenceType,
           );
-          debugPrint('[SYNC_FIREBASE_WRITE_SUCCESS] id=${entry.recordId} path=${adapter.remotePath}');
+          debugPrint(
+            '[SYNC_FIREBASE_WRITE_SUCCESS] id=${entry.recordId} path=${adapter.remotePath}',
+          );
           return true;
         }
-        final result = await _remote.createIfAbsent(adapter.remotePath, record.recordId, payload);
-        final server = await _remote.readRecord(adapter.remotePath, record.recordId);
+        final result = await _remote.createIfAbsent(
+          adapter.remotePath,
+          record.recordId,
+          payload,
+        );
+        final server = await _remote.readRecord(
+          adapter.remotePath,
+          record.recordId,
+        );
         if (server == null) {
-          throw TimeoutException('Firebase write was not visible during read-back.');
+          throw TimeoutException(
+            'Firebase write was not visible during read-back.',
+          );
         }
         if (result == RemoteCreateResult.alreadyExists &&
             !RecordComparator.matches(expected: payload, actual: server)) {
@@ -323,7 +407,9 @@ class SyncEngine {
           return false;
         }
         if (!RecordComparator.matches(expected: payload, actual: server)) {
-          throw StateError('Firebase read-back did not match the saved payload.');
+          throw StateError(
+            'Firebase read-back did not match the saved payload.',
+          );
         }
         await _storage.localRecords.completeSync(
           scope,
@@ -334,7 +420,9 @@ class SyncEngine {
           serverUpdatedAt: server['updatedAt']?.toString(),
           referenceType: adapter.referenceType,
         );
-        debugPrint('[SYNC_FIREBASE_WRITE_SUCCESS] id=${entry.recordId} path=${adapter.remotePath}');
+        debugPrint(
+          '[SYNC_FIREBASE_WRITE_SUCCESS] id=${entry.recordId} path=${adapter.remotePath}',
+        );
         return true;
       }
 
@@ -353,7 +441,9 @@ class SyncEngine {
         }
         final base = record.baseUpdatedAt;
         final remoteUpdatedAt = server['updatedAt']?.toString();
-        if (base != null && remoteUpdatedAt != null && base != remoteUpdatedAt) {
+        if (base != null &&
+            remoteUpdatedAt != null &&
+            base != remoteUpdatedAt) {
           await _storage.localRecords.raiseConflict(
             scope,
             entityType: record.entityType,
@@ -367,10 +457,12 @@ class SyncEngine {
 
       final patch = adapter.buildUpdatePatch(record);
       await _remote.mergeRecord(adapter.remotePath, record.recordId, patch);
-      final verified = adapter.verification == SyncVerification.writeAcknowledged
+      final verified =
+          adapter.verification == SyncVerification.writeAcknowledged
           ? {...?server, ...patch}
           : await _remote.readRecord(adapter.remotePath, record.recordId);
-      if (verified == null || !RecordComparator.matches(expected: patch, actual: verified)) {
+      if (verified == null ||
+          !RecordComparator.matches(expected: patch, actual: verified)) {
         throw StateError('Firebase update read-back did not match the patch.');
       }
       await _storage.localRecords.completeSync(
@@ -382,25 +474,36 @@ class SyncEngine {
         serverUpdatedAt: verified['updatedAt']?.toString(),
         referenceType: adapter.referenceType,
       );
-      debugPrint('[SYNC_FIREBASE_WRITE_SUCCESS] id=${entry.recordId} path=${adapter.remotePath}');
+      debugPrint(
+        '[SYNC_FIREBASE_WRITE_SUCCESS] id=${entry.recordId} path=${adapter.remotePath}',
+      );
       return true;
     } on SyncPreparationException catch (error) {
       await _storage.queue.markFailed(
-        scope.workspaceId, entry.entityType, entry.recordId,
+        scope.workspaceId,
+        entry.entityType,
+        entry.recordId,
         category: SyncErrorCategory.validation,
         message: error.message,
       );
     } on OfflineDataException catch (error) {
       await _storage.queue.markFailed(
-        scope.workspaceId, entry.entityType, entry.recordId,
+        scope.workspaceId,
+        entry.entityType,
+        entry.recordId,
         category: SyncErrorCategory.validation,
         message: error.message,
       );
     } on FirebaseException catch (error) {
-      debugPrint('[SYNC_FIREBASE_WRITE_FAILED] id=${entry.recordId} entityType=$type error=${error.code} - ${error.message}');
-      if (error.code == 'permission-denied' || (error.message?.contains('Permission denied') ?? false)) {
+      debugPrint(
+        '[SYNC_FIREBASE_WRITE_FAILED] id=${entry.recordId} entityType=$type error=${error.code} - ${error.message}',
+      );
+      if (error.code == 'permission-denied' ||
+          (error.message?.contains('Permission denied') ?? false)) {
         await _storage.queue.markFailed(
-          scope.workspaceId, entry.entityType, entry.recordId,
+          scope.workspaceId,
+          entry.entityType,
+          entry.recordId,
           category: SyncErrorCategory.permission,
           message: 'Firebase permission denied: ${error.message}',
         );
@@ -408,13 +511,17 @@ class SyncEngine {
         final attempts = entry.attemptCount + 1;
         if (attempts >= maxAttempts) {
           await _storage.queue.markFailed(
-            scope.workspaceId, entry.entityType, entry.recordId,
+            scope.workspaceId,
+            entry.entityType,
+            entry.recordId,
             category: SyncErrorCategory.unknown,
             message: error.message ?? error.toString(),
           );
         } else {
           await _storage.queue.markRetryLater(
-            scope.workspaceId, entry.entityType, entry.recordId,
+            scope.workspaceId,
+            entry.entityType,
+            entry.recordId,
             category: SyncErrorCategory.network,
             message: error.message ?? error.toString(),
             retryAfter: OfflineBackoff.delayFor(attempts),
@@ -422,17 +529,23 @@ class SyncEngine {
         }
       }
     } catch (error, stack) {
-      debugPrint('[SYNC_FIREBASE_WRITE_FAILED] id=${entry.recordId} entityType=$type error=$error\n$stack');
+      debugPrint(
+        '[SYNC_FIREBASE_WRITE_FAILED] id=${entry.recordId} entityType=$type error=$error\n$stack',
+      );
       final attempts = entry.attemptCount + 1;
       if (attempts >= maxAttempts) {
         await _storage.queue.markFailed(
-          scope.workspaceId, entry.entityType, entry.recordId,
+          scope.workspaceId,
+          entry.entityType,
+          entry.recordId,
           category: SyncErrorCategory.unknown,
           message: error.toString(),
         );
       } else {
         await _storage.queue.markRetryLater(
-          scope.workspaceId, entry.entityType, entry.recordId,
+          scope.workspaceId,
+          entry.entityType,
+          entry.recordId,
           category: SyncErrorCategory.network,
           message: error.toString(),
           retryAfter: OfflineBackoff.delayFor(attempts),
@@ -460,7 +573,9 @@ class SyncEngine {
     // Never remove a live record because of a stray queue entry.
     if (record != null && !record.isDeleted) {
       await _storage.queue.markFailed(
-        scope.workspaceId, entry.entityType, entry.recordId,
+        scope.workspaceId,
+        entry.entityType,
+        entry.recordId,
         category: SyncErrorCategory.validation,
         message: 'A delete is queued for a record that is not deleted.',
       );
@@ -468,8 +583,14 @@ class SyncEngine {
     }
 
     try {
-      await _storage.queue.markSyncing(scope.workspaceId, entry.entityType, entry.recordId);
-      debugPrint('[SYNC_DELETE_STARTED] id=${entry.recordId} entityType=$type path=${adapter.remotePath}');
+      await _storage.queue.markSyncing(
+        scope.workspaceId,
+        entry.entityType,
+        entry.recordId,
+      );
+      debugPrint(
+        '[SYNC_DELETE_STARTED] id=${entry.recordId} entityType=$type path=${adapter.remotePath}',
+      );
 
       // A create that never got confirmed may not exist on Firebase at all.
       // When that is certain nothing is sent; when it can not be checked the
@@ -483,15 +604,19 @@ class SyncEngine {
           recordId: entry.recordId,
           referenceType: adapter.referenceType,
         );
-        debugPrint('[SYNC_DELETE_SKIPPED_NEVER_UPLOADED] id=${entry.recordId} entityType=$type');
+        debugPrint(
+          '[SYNC_DELETE_SKIPPED_NEVER_UPLOADED] id=${entry.recordId} entityType=$type',
+        );
         return true;
       }
 
       await _remote.deleteRecord(adapter.remotePath, entry.recordId);
 
       if (adapter.verification == SyncVerification.readBack) {
-        final remaining =
-            await _remote.readRecord(adapter.remotePath, entry.recordId);
+        final remaining = await _remote.readRecord(
+          adapter.remotePath,
+          entry.recordId,
+        );
         if (remaining != null) {
           throw StateError('Firebase record still exists after the delete.');
         }
@@ -507,24 +632,36 @@ class SyncEngine {
       return true;
     } on OfflineDataException catch (error) {
       await _storage.queue.markFailed(
-        scope.workspaceId, entry.entityType, entry.recordId,
+        scope.workspaceId,
+        entry.entityType,
+        entry.recordId,
         category: SyncErrorCategory.validation,
         message: error.message,
       );
     } on FirebaseException catch (error) {
-      debugPrint('[SYNC_DELETE_FAILED] id=${entry.recordId} entityType=$type error=${error.code}');
+      debugPrint(
+        '[SYNC_DELETE_FAILED] id=${entry.recordId} entityType=$type error=${error.code}',
+      );
       if (error.code == 'permission-denied' ||
           (error.message?.contains('Permission denied') ?? false)) {
         await _storage.queue.markFailed(
-          scope.workspaceId, entry.entityType, entry.recordId,
+          scope.workspaceId,
+          entry.entityType,
+          entry.recordId,
           category: SyncErrorCategory.permission,
           message: 'Firebase permission denied: ${error.message}',
         );
       } else {
-        await _retryDeleteLater(scope, entry, error.message ?? error.toString());
+        await _retryDeleteLater(
+          scope,
+          entry,
+          error.message ?? error.toString(),
+        );
       }
     } catch (error, stack) {
-      debugPrint('[SYNC_DELETE_FAILED] id=${entry.recordId} entityType=$type error=$error\n$stack');
+      debugPrint(
+        '[SYNC_DELETE_FAILED] id=${entry.recordId} entityType=$type error=$error\n$stack',
+      );
       await _retryDeleteLater(scope, entry, error.toString());
     }
     return false;
@@ -550,13 +687,17 @@ class SyncEngine {
     final attempts = entry.attemptCount + 1;
     if (attempts >= maxAttempts) {
       await _storage.queue.markFailed(
-        scope.workspaceId, entry.entityType, entry.recordId,
+        scope.workspaceId,
+        entry.entityType,
+        entry.recordId,
         category: SyncErrorCategory.unknown,
         message: message,
       );
     } else {
       await _storage.queue.markRetryLater(
-        scope.workspaceId, entry.entityType, entry.recordId,
+        scope.workspaceId,
+        entry.entityType,
+        entry.recordId,
         category: SyncErrorCategory.network,
         message: message,
         retryAfter: OfflineBackoff.delayFor(attempts),

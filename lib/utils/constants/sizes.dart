@@ -1,4 +1,3 @@
-
 class USizes {
   // Padding and margin sizes
   static const double xs = 4.0; // extra small
@@ -69,6 +68,3 @@ class USizes {
   // Grid view spacing
   static const double gridViewSpacing = 16.0;
 }
-
-
-

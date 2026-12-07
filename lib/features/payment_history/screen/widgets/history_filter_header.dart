@@ -15,10 +15,7 @@ class HistoryFilterHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     return IconButton(
       onPressed: onTap,
-      icon: Badge(
-        isLabelVisible: isActive,
-        child: const Icon(Iconsax.filter),
-      ),
+      icon: Badge(isLabelVisible: isActive, child: const Icon(Iconsax.filter)),
       tooltip: 'Filter',
     );
   }

@@ -17,10 +17,7 @@ class VehicleSelectScreen extends StatelessWidget {
     return UAppScaffold(
       transparentBackground: true,
       extendBodyBehindAppBar: false,
-      appBar: UAppBar(
-        title: 'Select Vehicle',
-        showBackArrow: true,
-      ),
+      appBar: UAppBar(title: 'Select Vehicle', showBackArrow: true),
       body: Obx(() {
         if (controller.isLoading.value) {
           return const Center(child: CircularProgressIndicator());
@@ -35,7 +32,8 @@ class VehicleSelectScreen extends StatelessWidget {
           itemCount: controller.vehiclesList.length,
           itemBuilder: (context, index) {
             final vehicle = controller.vehiclesList[index];
-            final isSelected = controller.selectedVehicle.value?.id == vehicle.id;
+            final isSelected =
+                controller.selectedVehicle.value?.id == vehicle.id;
 
             return Card(
               margin: const EdgeInsets.only(bottom: 8),
@@ -54,12 +52,17 @@ class VehicleSelectScreen extends StatelessWidget {
                   Get.back();
                 },
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 12,
+                  ),
                   child: Row(
                     children: [
                       CircleAvatar(
                         radius: 18,
-                        backgroundColor: isSelected ? Colors.green.withValues(alpha: 0.1) : Colors.grey.withValues(alpha: 0.1),
+                        backgroundColor: isSelected
+                            ? Colors.green.withValues(alpha: 0.1)
+                            : Colors.grey.withValues(alpha: 0.1),
                         child: Icon(
                           Iconsax.truck,
                           size: 18,
@@ -79,7 +82,10 @@ class VehicleSelectScreen extends StatelessWidget {
                       ),
                       Text(
                         vehicle.name,
-                        style: const TextStyle(fontSize: 13, color: Colors.grey),
+                        style: const TextStyle(
+                          fontSize: 13,
+                          color: Colors.grey,
+                        ),
                       ),
                     ],
                   ),

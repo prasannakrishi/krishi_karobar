@@ -45,23 +45,31 @@ class VehicleInfo extends StatelessWidget {
                 controller: controller.vehicleOwner,
                 readOnly: true,
                 decoration: const InputDecoration(
-                    labelText: 'Owner',
-                  contentPadding: EdgeInsets.symmetric(horizontal: 1, vertical: 10),
+                  labelText: 'Owner',
+                  contentPadding: EdgeInsets.symmetric(
+                    horizontal: 1,
+                    vertical: 10,
+                  ),
                 ),
               ),
             ),
             const SizedBox(width: 8),
             Expanded(
               child: Obx(
-                    () => TextFormField(
+                () => TextFormField(
                   controller: controller.driver,
                   readOnly: true,
-                  onTap: controller.liveActivity != null && !controller.isController
+                  onTap:
+                      controller.liveActivity != null &&
+                          !controller.isController
                       ? null
                       : () => _showDriverPicker(context),
                   decoration: InputDecoration(
                     labelText: 'Driver *',
-                    contentPadding: EdgeInsets.symmetric(horizontal: 1, vertical: 10),
+                    contentPadding: EdgeInsets.symmetric(
+                      horizontal: 1,
+                      vertical: 10,
+                    ),
                     errorText: controller.driverWarning.value
                         ? 'Please select a driver'
                         : null,
@@ -84,7 +92,8 @@ class VehicleInfo extends StatelessWidget {
       ),
       builder: (_) {
         final drivers = controller.cache.users.values
-            .where((u) => u.roles.contains('driver')).toList();
+            .where((u) => u.roles.contains('driver'))
+            .toList();
 
         return SafeArea(
           child: Padding(
@@ -100,29 +109,29 @@ class VehicleInfo extends StatelessWidget {
                 Flexible(
                   child: drivers.isEmpty
                       ? const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 12),
-                    child: Text(
-                      'No drivers available. Assign one '
-                          'from Settings > Users.',
-                      textAlign: TextAlign.center,
-                    ),
-                  )
+                          padding: EdgeInsets.symmetric(vertical: 12),
+                          child: Text(
+                            'No drivers available. Assign one '
+                            'from Settings > Users.',
+                            textAlign: TextAlign.center,
+                          ),
+                        )
                       : ListView.builder(
-                    shrinkWrap: true,
-                    itemCount: drivers.length,
-                    itemBuilder: (_, index) {
-                      final UserModel user = drivers[index];
-                      return ListTile(
-                        dense: true,
-                        title: Text(user.fullname),
-                        subtitle: Text(user.phone),
-                        onTap: () {
-                          controller.selectDriver(user);
-                          Get.back();
-                        },
-                      );
-                    },
-                  ),
+                          shrinkWrap: true,
+                          itemCount: drivers.length,
+                          itemBuilder: (_, index) {
+                            final UserModel user = drivers[index];
+                            return ListTile(
+                              dense: true,
+                              title: Text(user.fullname),
+                              subtitle: Text(user.phone),
+                              onTap: () {
+                                controller.selectDriver(user);
+                                Get.back();
+                              },
+                            );
+                          },
+                        ),
                 ),
               ],
             ),

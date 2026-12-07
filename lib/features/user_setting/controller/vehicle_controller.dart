@@ -34,10 +34,7 @@ class VehicleController extends GetxController {
 
   final selectedOwner = Rxn<UserModel>();
 
-  final vehicleTypes = <String>[
-    'Tractor',
-    'Harvester',
-  ].obs;
+  final vehicleTypes = <String>['Tractor', 'Harvester'].obs;
 
   final allUsers = <UserModel>[].obs;
   final vehicleOwners = <UserModel>[].obs;
@@ -61,23 +58,17 @@ class VehicleController extends GetxController {
 
   // FORM
 
-  final TextEditingController vNumberController =
-  TextEditingController();
+  final TextEditingController vNumberController = TextEditingController();
 
-  final TextEditingController vNameController =
-  TextEditingController();
+  final TextEditingController vNameController = TextEditingController();
 
-  final TextEditingController vTypeController =
-  TextEditingController();
+  final TextEditingController vTypeController = TextEditingController();
 
-  final TextEditingController vOwnerController =
-  TextEditingController();
+  final TextEditingController vOwnerController = TextEditingController();
 
-  final TextEditingController vModelController =
-  TextEditingController();
+  final TextEditingController vModelController = TextEditingController();
 
-  final TextEditingController vNotesController =
-  TextEditingController();
+  final TextEditingController vNotesController = TextEditingController();
 
   final warningField = RxnString();
 
@@ -115,12 +106,9 @@ class VehicleController extends GetxController {
     try {
       final users = cache.getCachedRecords<UserModel>('users');
       allUsers.assignAll(users);
-      vehicleOwners.assignAll(users.where(_isVehicleOwner).toList(),
-      );
+      vehicleOwners.assignAll(users.where(_isVehicleOwner).toList());
     } catch (e) {
-      debugPrint(
-        'VehicleController: Error fetching users: $e',
-      );
+      debugPrint('VehicleController: Error fetching users: $e');
     }
   }
 
@@ -143,20 +131,13 @@ class VehicleController extends GetxController {
 
   Future<void> fetchServices() async {
     try {
-      final cachedServices =
-      cache.getCachedRecords<ServiceModel>(
-        'services',
-      );
+      final cachedServices = cache.getCachedRecords<ServiceModel>('services');
 
       services.assignAll(
-        cachedServices
-            .where((service) => service.isActive)
-            .toList(),
+        cachedServices.where((service) => service.isActive).toList(),
       );
     } catch (e) {
-      debugPrint(
-        'VehicleController: Error fetching services: $e',
-      );
+      debugPrint('VehicleController: Error fetching services: $e');
     }
   }
 
@@ -171,8 +152,7 @@ class VehicleController extends GetxController {
       selectedServiceIds.add(serviceId);
     }
 
-    if (selectedServiceIds.isNotEmpty &&
-        warningField.value == 'services') {
+    if (selectedServiceIds.isNotEmpty && warningField.value == 'services') {
       warningField.value = null;
     }
   }
@@ -187,17 +167,12 @@ class VehicleController extends GetxController {
     isLoading.value = true;
 
     try {
-      final list =
-      cache.getCachedRecords<VehicleModel>(
-        'vehicles',
-      );
+      final list = cache.getCachedRecords<VehicleModel>('vehicles');
 
       vehiclesList.assignAll(list);
       ensureDefaultVehicleForCurrentUser();
     } catch (e) {
-      debugPrint(
-        'VehicleController: Error loading vehicles: $e',
-      );
+      debugPrint('VehicleController: Error loading vehicles: $e');
     } finally {
       isLoading.value = false;
     }
@@ -219,16 +194,18 @@ class VehicleController extends GetxController {
       return;
     }
 
-    final assignedVehicles = assignedVehiclesForUser(userId)
-        .where((v) => v.isActive)
-        .toList();
+    final assignedVehicles = assignedVehiclesForUser(
+      userId,
+    ).where((v) => v.isActive).toList();
 
     VehicleModel? targetVehicle;
 
     // 1. Check recentVehicleIds from user profile first
     final recentId = user.recentVehicleIds?.trim();
     if (recentId != null && recentId.isNotEmpty) {
-      targetVehicle = assignedVehicles.firstWhereOrNull((v) => v.id == recentId);
+      targetVehicle = assignedVehicles.firstWhereOrNull(
+        (v) => v.id == recentId,
+      );
     }
 
     // 2. Check local storage if not found in profile
@@ -236,10 +213,10 @@ class VehicleController extends GetxController {
       final data = localStorage.read(_defaultVehicleStorageKey);
       if (data != null) {
         try {
-          final stored = VehicleModel.fromMap(
-            Map<String, dynamic>.from(data),
+          final stored = VehicleModel.fromMap(Map<String, dynamic>.from(data));
+          targetVehicle = assignedVehicles.firstWhereOrNull(
+            (v) => v.id == stored.id,
           );
-          targetVehicle = assignedVehicles.firstWhereOrNull((v) => v.id == stored.id);
         } catch (_) {}
       }
     }
@@ -250,11 +227,7 @@ class VehicleController extends GetxController {
     }
 
     if (targetVehicle != null) {
-      setDefaultVehicle(
-        targetVehicle,
-        showMessage: false,
-        persist: true,
-      );
+      setDefaultVehicle(targetVehicle, showMessage: false, persist: true);
       return;
     }
 
@@ -277,10 +250,7 @@ class VehicleController extends GetxController {
     selectedVehicle.value = cachedVehicle;
 
     if (persist) {
-      localStorage.write(
-        _defaultVehicleStorageKey,
-        cachedVehicle.toMap(),
-      );
+      localStorage.write(_defaultVehicleStorageKey, cachedVehicle.toMap());
 
       final user = LoginController.loginUser;
       if (user.id.isNotEmpty) {
@@ -341,10 +311,7 @@ class VehicleController extends GetxController {
     }
 
     if (showMessage) {
-      Get.snackbar(
-        'Success',
-        'Default Vehicle set to ${cachedVehicle.number}',
-      );
+      Get.snackbar('Success', 'Default Vehicle set to ${cachedVehicle.number}');
     }
   }
 
@@ -353,7 +320,9 @@ class VehicleController extends GetxController {
   List<VehicleModel> assignedVehiclesForUser(String userId) {
     if (userId.isEmpty) return const [];
 
-    final user = allUsers.firstWhereOrNull((u) => u.id == LoginController.loginUser.id);
+    final user = allUsers.firstWhereOrNull(
+      (u) => u.id == LoginController.loginUser.id,
+    );
 
     // Organization admins/super-admins can operate any vehicle.
     if (user != null && user.hasAllVehicleAccess) {
@@ -363,9 +332,9 @@ class VehicleController extends GetxController {
     return vehiclesList
         .where(
           (v) =>
-      v.ownerId == userId ||
-          (user?.assignedVehicleIds.contains(v.id) ?? false),
-    )
+              v.ownerId == userId ||
+              (user?.assignedVehicleIds.contains(v.id) ?? false),
+        )
         .toList();
   }
 
@@ -378,9 +347,9 @@ class VehicleController extends GetxController {
       return;
     }
 
-    final assigned = assignedVehiclesForUser(userId)
-        .where((v) => v.isActive)
-        .toList();
+    final assigned = assignedVehiclesForUser(
+      userId,
+    ).where((v) => v.isActive).toList();
 
     final current = selectedVehicle.value;
     if (current != null && assigned.any((v) => v.id == current.id)) {
@@ -400,17 +369,13 @@ class VehicleController extends GetxController {
     vModelController.text = v.model ?? '';
     vNotesController.text = v.notes ?? '';
 
-    selectedOwner.value =
-        allUsers.firstWhereOrNull(
-              (user) => user.id == v.ownerId,
-        );
-
-    vOwnerController.text =
-        selectedOwner.value?.fullname ?? '';
-
-    selectedServiceIds.assignAll(
-      v.supportServiceIds,
+    selectedOwner.value = allUsers.firstWhereOrNull(
+      (user) => user.id == v.ownerId,
     );
+
+    vOwnerController.text = selectedOwner.value?.fullname ?? '';
+
+    selectedServiceIds.assignAll(v.supportServiceIds);
 
     warningField.value = null;
   }
@@ -425,7 +390,7 @@ class VehicleController extends GetxController {
 
   bool get isAllSelected =>
       vehiclesList.isNotEmpty &&
-          selectedVehicleIds.length == vehiclesList.length;
+      selectedVehicleIds.length == vehiclesList.length;
 
   bool get isPartiallySelected =>
       selectedVehicleIds.isNotEmpty && !isAllSelected;
@@ -433,7 +398,7 @@ class VehicleController extends GetxController {
   VehicleModel? get selectedListVehicle {
     if (!hasSingleSelection) return null;
     return vehiclesList.firstWhereOrNull(
-          (v) => v.id == selectedVehicleIds.first,
+      (v) => v.id == selectedVehicleIds.first,
     );
   }
 
@@ -572,9 +537,7 @@ class VehicleController extends GetxController {
 
   // VEHICLE UID
 
-  String _getVehicleSequencePrefix(
-      String vehicleType,
-      ) {
+  String _getVehicleSequencePrefix(String vehicleType) {
     switch (vehicleType.trim().toLowerCase()) {
       case 'tractor':
         return 'VT';
@@ -583,10 +546,7 @@ class VehicleController extends GetxController {
         return 'VH';
 
       default:
-        return vehicleType
-            .trim()
-            .substring(0, 1)
-            .toUpperCase();
+        return vehicleType.trim().substring(0, 1).toUpperCase();
     }
   }
 
@@ -633,13 +593,9 @@ class VehicleController extends GetxController {
     try {
       final vehicleType = vTypeController.text.trim();
 
-      final sequencePrefix = _getVehicleSequencePrefix(
-        vehicleType,
-      );
+      final sequencePrefix = _getVehicleSequencePrefix(vehicleType);
 
-      final vehicleUId = await sequenceService.generateSequence(
-        sequencePrefix,
-      );
+      final vehicleUId = await sequenceService.generateSequence(sequencePrefix);
 
       final id = uuid.v4();
 
@@ -652,9 +608,7 @@ class VehicleController extends GetxController {
         model: vModelController.text.trim().isEmpty
             ? null
             : vModelController.text.trim(),
-        supportServiceIds: List<String>.from(
-          selectedServiceIds,
-        ),
+        supportServiceIds: List<String>.from(selectedServiceIds),
         ownerId: selectedOwner.value!.id,
         // driverId is a persistent default driver assignment. It may be
         // filled from Activity Monitor when the vehicle has no driver.
@@ -694,9 +648,7 @@ class VehicleController extends GetxController {
 
       return true;
     } catch (e) {
-      debugPrint(
-        'VehicleController: Error saving vehicle: $e',
-      );
+      debugPrint('VehicleController: Error saving vehicle: $e');
 
       _notify('Error', AppException.messageOf(e));
 
@@ -738,7 +690,10 @@ class VehicleController extends GetxController {
         isNew: false,
       );
 
-      final mergedVehicle = VehicleModel.fromMap({...target.toMap(), ...updatedData});
+      final mergedVehicle = VehicleModel.fromMap({
+        ...target.toMap(),
+        ...updatedData,
+      });
       cache.vehicles[target.id] = mergedVehicle;
       cache.vehicles.refresh();
 
@@ -747,7 +702,7 @@ class VehicleController extends GetxController {
       // Keep the app-wide default vehicle in sync if it was the one edited.
       if (vehicle.id == target.id) {
         final refreshed = vehiclesList.firstWhereOrNull(
-              (v) => v.id == target.id,
+          (v) => v.id == target.id,
         );
 
         if (refreshed != null) {
@@ -766,9 +721,7 @@ class VehicleController extends GetxController {
 
       return true;
     } catch (e) {
-      debugPrint(
-        'VehicleController: Error updating vehicle: $e',
-      );
+      debugPrint('VehicleController: Error updating vehicle: $e');
 
       _notify('Error', AppException.messageOf(e));
 
@@ -831,9 +784,9 @@ class VehicleController extends GetxController {
         'Vehicle',
         blockedNumbers.length == 1
             ? '"${blockedNumbers.first}" is assigned to a user or activity '
-            'and cannot be deleted.'
+                  'and cannot be deleted.'
             : 'These vehicles are in use and cannot be deleted: '
-            '${blockedNumbers.join(', ')}.',
+                  '${blockedNumbers.join(', ')}.',
         snackPosition: SnackPosition.BOTTOM,
       );
     }
@@ -865,11 +818,7 @@ class VehicleController extends GetxController {
   }
 
   void _notify(String title, String message) {
-    Get.snackbar(
-      title,
-      message,
-      snackPosition: SnackPosition.BOTTOM,
-    );
+    Get.snackbar(title, message, snackPosition: SnackPosition.BOTTOM);
   }
 
   @override

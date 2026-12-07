@@ -44,19 +44,11 @@ class TableHeaderCell extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         Flexible(
-          child: Text(
-            title,
-            style: textStyle,
-            overflow: TextOverflow.ellipsis,
-          ),
+          child: Text(title, style: textStyle, overflow: TextOverflow.ellipsis),
         ),
         if (isFiltered) ...[
           const SizedBox(width: 4),
-          Icon(
-            Icons.filter_list,
-            size: 14,
-            color: Colors.blue.shade700,
-          ),
+          Icon(Icons.filter_list, size: 14, color: Colors.blue.shade700),
           const SizedBox(width: 2),
           Icon(
             Icons.keyboard_arrow_down,

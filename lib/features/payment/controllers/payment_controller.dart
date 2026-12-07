@@ -42,11 +42,18 @@ class PaymentController extends GetxController {
   final isSaving = false.obs;
 
   int get totalDue {
-    return customerActivities.fold(0,(sum, activity) => sum + _activityDue(activity));
+    return customerActivities.fold(
+      0,
+      (sum, activity) => sum + _activityDue(activity),
+    );
   }
+
   int get totalDuration {
-      return customerActivities.fold(0,(sum, activity) => sum + activity.duration);
-    }
+    return customerActivities.fold(
+      0,
+      (sum, activity) => sum + activity.duration,
+    );
+  }
 
   int get enteredAmount {
     return int.tryParse(paymentAmountController.text.trim()) ?? 0;
@@ -91,10 +98,8 @@ class PaymentController extends GetxController {
       if (OfflineStorage.isAvailable) {
         final info = await OfflineStorage.instance.workspaces.current();
         if (info != null) {
-          final localRecords = await OfflineStorage.instance.localRecords.listRecords(
-            info.scope,
-            entityType: 'activities',
-          );
+          final localRecords = await OfflineStorage.instance.localRecords
+              .listRecords(info.scope, entityType: 'activities');
           for (final record in localRecords) {
             if (record.isDeleted) continue;
             try {
@@ -128,7 +133,8 @@ class PaymentController extends GetxController {
       }
 
       // 2. If online, fetch from Firebase to merge any newer server dues
-      if (Get.isRegistered<NetworkManager>() && await NetworkManager.instance.isConnected()) {
+      if (Get.isRegistered<NetworkManager>() &&
+          await NetworkManager.instance.isConnected()) {
         try {
           final query = firebaseService.getQuery(
             'activities',
@@ -146,7 +152,9 @@ class PaymentController extends GetxController {
                 continue;
               }
 
-              final activityData = Map<String, dynamic>.from(entry.value as Map);
+              final activityData = Map<String, dynamic>.from(
+                entry.value as Map,
+              );
               activityData['id'] ??= entry.key?.toString();
 
               final activity = ActivityModel.fromMap(activityData);
@@ -163,12 +171,15 @@ class PaymentController extends GetxController {
               if (!activities.any((a) => a.id == activity.id)) {
                 activities.add(activity);
               }
-              _serverActivityBase[activity.id] =
-                  Map<String, Object?>.from(activityData);
+              _serverActivityBase[activity.id] = Map<String, Object?>.from(
+                activityData,
+              );
             }
           }
         } catch (netError) {
-          debugPrint('PaymentController: Network dues fetch notice (using local cache): $netError');
+          debugPrint(
+            'PaymentController: Network dues fetch notice (using local cache): $netError',
+          );
         }
       }
 
@@ -204,7 +215,10 @@ class PaymentController extends GetxController {
     update();
   }
 
-  List<PaymentAllocationModel> _buildAllocations(int cashAmount, int discountAmount) {
+  List<PaymentAllocationModel> _buildAllocations(
+    int cashAmount,
+    int discountAmount,
+  ) {
     var remainingCash = cashAmount;
     var remainingDiscount = discountAmount;
     final allocations = <PaymentAllocationModel>[];
@@ -296,7 +310,9 @@ class PaymentController extends GetxController {
     }
 
     if ((amount + discount) > customerDue) {
-      _showError('Total payment and discount cannot be greater than customer due.');
+      _showError(
+        'Total payment and discount cannot be greater than customer due.',
+      );
       return null;
     }
 
@@ -343,9 +359,10 @@ class PaymentController extends GetxController {
         return null;
       }
       final scope = OfflineStorage.currentScope();
-      await OfflineStorage.instance.requireWritable(
-        const [SyncEntity.payment, SyncEntity.activity],
-      );
+      await OfflineStorage.instance.requireWritable(const [
+        SyncEntity.payment,
+        SyncEntity.activity,
+      ]);
 
       // Only activities returned by this customer's dues query can be paid;
       // they need not be in the latest-50 cache.
@@ -363,8 +380,8 @@ class PaymentController extends GetxController {
       // One id and number per attempt: a retry after a failed save reuses
       // them, so the same money can never be collected under a new id.
       final paymentId = _attemptPaymentId ??= const Uuid().v4();
-      final paymentUid =
-          _attemptPaymentUid ??= await sequenceService.generateSequence('P');
+      final paymentUid = _attemptPaymentUid ??= await sequenceService
+          .generateSequence('P');
 
       final payment = PaymentModel(
         id: paymentId,
@@ -484,7 +501,9 @@ class PaymentController extends GetxController {
   ) {
     final activityAmount = _intOf(base['amount']);
     final newPaid =
-        _intOf(base['paidAmount']) + allocation.paidAmount + allocation.discount;
+        _intOf(base['paidAmount']) +
+        allocation.paidAmount +
+        allocation.discount;
 
     if (newPaid > activityAmount) {
       throw const OfflineDataException.invalid(
@@ -523,7 +542,7 @@ class PaymentController extends GetxController {
 
     return 'partial';
   }
-  
+
   void _showError(String message) {
     Get.snackbar('Payment Error', message, snackPosition: SnackPosition.BOTTOM);
   }

@@ -25,7 +25,7 @@ class SyncRecordsScreen extends StatelessWidget {
     return UAppScaffold(
       transparentBackground: false,
       extendBodyBehindAppBar: false,
-      appBar: UAppBar(title: 'Sync Records', showUserName: false,),
+      appBar: UAppBar(title: 'Sync Records', showUserName: false),
       body: Column(
         children: [
           _buildStatusTabs(controller),
@@ -37,11 +37,15 @@ class SyncRecordsScreen extends StatelessWidget {
                 final velocity = details.primaryVelocity ?? 0;
                 if (velocity < 0) {
                   if (controller.currentTabIndex.value < 2) {
-                    controller.changeTabIndex(controller.currentTabIndex.value + 1);
+                    controller.changeTabIndex(
+                      controller.currentTabIndex.value + 1,
+                    );
                   }
                 } else if (velocity > 0) {
                   if (controller.currentTabIndex.value > 0) {
-                    controller.changeTabIndex(controller.currentTabIndex.value - 1);
+                    controller.changeTabIndex(
+                      controller.currentTabIndex.value - 1,
+                    );
                   }
                 }
               },
@@ -59,18 +63,15 @@ class SyncRecordsScreen extends StatelessWidget {
       child: Obx(
         () => Row(
           mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-          children: List.generate(
-            controller.sections.length,
-            (index) {
-              return Expanded(
-                child: selectedTab(
-                  label: controller.sections[index],
-                  isSelected: controller.currentTabIndex.value == index,
-                  onTap: () => controller.changeTabIndex(index),
-                ),
-              );
-            },
-          ),
+          children: List.generate(controller.sections.length, (index) {
+            return Expanded(
+              child: selectedTab(
+                label: controller.sections[index],
+                isSelected: controller.currentTabIndex.value == index,
+                onTap: () => controller.changeTabIndex(index),
+              ),
+            );
+          }),
         ),
       ),
     );
@@ -133,7 +134,10 @@ class SyncRecordsScreen extends StatelessWidget {
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFFE65100),
                   foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(8),
                   ),
@@ -176,9 +180,7 @@ class SyncRecordsScreen extends StatelessWidget {
             ),
           _buildFilterBar(controller),
           const SizedBox(height: 6),
-          Expanded(
-            child: _buildDataTable(controller, entries),
-          ),
+          Expanded(child: _buildDataTable(controller, entries)),
           _buildDetailsCard(controller, entries),
         ],
       ),
@@ -342,173 +344,175 @@ class SyncRecordsScreen extends StatelessWidget {
       child: Card(
         elevation: 3,
         margin: const EdgeInsets.only(top: 6),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         color: const Color(0xFFFFF3E0),
         child: Padding(
           padding: const EdgeInsets.all(12),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  'Record Details (${SyncRecordsController.typeLabel(row.entityType)})',
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.bold,
-                    color: Color(0xFF1E293B),
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    'Record Details (${SyncRecordsController.typeLabel(row.entityType)})',
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFF1E293B),
+                    ),
                   ),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.close, size: 18),
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(),
-                  onPressed: () => controller.selectIndex(null),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                Expanded(
-                  child: CustomDecoration.uTextField(
-                    'Record ID',
-                    row.recordId,
+                  IconButton(
+                    icon: const Icon(Icons.close, size: 18),
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(),
+                    onPressed: () => controller.selectIndex(null),
                   ),
-                ),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: CustomDecoration.uTextField(
-                    'Display UID',
-                    row.displayUid ?? '-',
-                  ),
-                ),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: CustomDecoration.uTextField(
-                    'Operation',
-                    row.operation.toUpperCase(),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                Expanded(
-                  child: CustomDecoration.uTextField(
-                    'Customer',
-                    controller.customerName(row),
-                  ),
-                ),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: CustomDecoration.uTextField(
-                    'Vehicle',
-                    controller.vehicleName(row),
-                  ),
-                ),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: CustomDecoration.uTextField(
-                    'Date & Time',
-                    formatNepaliDateTimeShort(row.date),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            if (row.error != null && row.error!.isNotEmpty) ...[
-              CustomDecoration.uMultilineTextField(
-                isConflictTab ? 'Conflict Details' : 'Failure Reason',
-                row.error!,
-                minLines: 1,
-                maxLines: 5,
+                ],
               ),
               const SizedBox(height: 8),
-            ],
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                if (controller.canManageRecords) ...[
-                  ElevatedButton.icon(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.blue.shade700,
-                      foregroundColor: Colors.white,
+              Row(
+                children: [
+                  Expanded(
+                    child: CustomDecoration.uTextField(
+                      'Record ID',
+                      row.recordId,
                     ),
-                    onPressed: controller.editSelectedRecord,
-                    icon: const Icon(Icons.edit, size: 16),
-                    label: const Text('Edit'),
                   ),
-                  const SizedBox(width: 8),
-                  ElevatedButton.icon(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.red.shade700,
-                      foregroundColor: Colors.white,
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: CustomDecoration.uTextField(
+                      'Display UID',
+                      row.displayUid ?? '-',
                     ),
-                    onPressed: controller.deleteSelectedRecords,
-                    icon: const Icon(Icons.delete, size: 16),
-                    label: const Text('Delete'),
                   ),
-                  const SizedBox(width: 8),
-                ],
-                if (isFailedTab) ...[
-                  ElevatedButton.icon(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF1B5E20),
-                      foregroundColor: Colors.white,
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: CustomDecoration.uTextField(
+                      'Operation',
+                      row.operation.toUpperCase(),
                     ),
-                    onPressed: () async {
-                      await controller.retryRecord(row);
-                      successSnackBar(
-                        title: 'Retrying',
-                        message: 'Retrying record sync...',
-                      );
-                    },
-                    icon: const Icon(Icons.refresh, size: 16),
-                    label: const Text('Retry Record'),
-                  ),
-                ] else if (isConflictTab) ...[
-                  ElevatedButton.icon(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF0D47A1),
-                      foregroundColor: Colors.white,
-                    ),
-                    onPressed: () async {
-                      await controller.resolveConflict(row, resolution: 'keep_local');
-                      successSnackBar(
-                        title: 'Conflict Resolved',
-                        message: 'Conflict marked resolved. Retrying sync...',
-                      );
-                    },
-                    icon: const Icon(Icons.check_circle_outline, size: 16),
-                    label: const Text('Resolve (Keep Local)'),
-                  ),
-                ] else ...[
-                  ElevatedButton.icon(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF1B5E20),
-                      foregroundColor: Colors.white,
-                    ),
-                    onPressed: () async {
-                      await controller.triggerSync();
-                      successSnackBar(
-                        title: 'Syncing',
-                        message: 'Triggered synchronization...',
-                      );
-                    },
-                    icon: const Icon(Icons.sync, size: 16),
-                    label: const Text('Sync Now'),
                   ),
                 ],
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: CustomDecoration.uTextField(
+                      'Customer',
+                      controller.customerName(row),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: CustomDecoration.uTextField(
+                      'Vehicle',
+                      controller.vehicleName(row),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: CustomDecoration.uTextField(
+                      'Date & Time',
+                      formatNepaliDateTimeShort(row.date),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              if (row.error != null && row.error!.isNotEmpty) ...[
+                CustomDecoration.uMultilineTextField(
+                  isConflictTab ? 'Conflict Details' : 'Failure Reason',
+                  row.error!,
+                  minLines: 1,
+                  maxLines: 5,
+                ),
+                const SizedBox(height: 8),
               ],
-            ),
-          ],
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  if (controller.canManageRecords) ...[
+                    ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.blue.shade700,
+                        foregroundColor: Colors.white,
+                      ),
+                      onPressed: controller.editSelectedRecord,
+                      icon: const Icon(Icons.edit, size: 16),
+                      label: const Text('Edit'),
+                    ),
+                    const SizedBox(width: 8),
+                    ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.red.shade700,
+                        foregroundColor: Colors.white,
+                      ),
+                      onPressed: controller.deleteSelectedRecords,
+                      icon: const Icon(Icons.delete, size: 16),
+                      label: const Text('Delete'),
+                    ),
+                    const SizedBox(width: 8),
+                  ],
+                  if (isFailedTab) ...[
+                    ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF1B5E20),
+                        foregroundColor: Colors.white,
+                      ),
+                      onPressed: () async {
+                        await controller.retryRecord(row);
+                        successSnackBar(
+                          title: 'Retrying',
+                          message: 'Retrying record sync...',
+                        );
+                      },
+                      icon: const Icon(Icons.refresh, size: 16),
+                      label: const Text('Retry Record'),
+                    ),
+                  ] else if (isConflictTab) ...[
+                    ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF0D47A1),
+                        foregroundColor: Colors.white,
+                      ),
+                      onPressed: () async {
+                        await controller.resolveConflict(
+                          row,
+                          resolution: 'keep_local',
+                        );
+                        successSnackBar(
+                          title: 'Conflict Resolved',
+                          message: 'Conflict marked resolved. Retrying sync...',
+                        );
+                      },
+                      icon: const Icon(Icons.check_circle_outline, size: 16),
+                      label: const Text('Resolve (Keep Local)'),
+                    ),
+                  ] else ...[
+                    ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF1B5E20),
+                        foregroundColor: Colors.white,
+                      ),
+                      onPressed: () async {
+                        await controller.triggerSync();
+                        successSnackBar(
+                          title: 'Syncing',
+                          message: 'Triggered synchronization...',
+                        );
+                      },
+                      icon: const Icon(Icons.sync, size: 16),
+                      label: const Text('Sync Now'),
+                    ),
+                  ],
+                ],
+              ),
+            ],
+          ),
         ),
       ),
-    ),);
+    );
   }
 }

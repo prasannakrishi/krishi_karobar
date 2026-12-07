@@ -10,9 +10,10 @@ class DashboardFilterBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final vehicleValue = controller.vehicles.any(
-      (v) => v.id == controller.selectedVehicleId.value,
-    )
+    final vehicleValue =
+        controller.vehicles.any(
+          (v) => v.id == controller.selectedVehicleId.value,
+        )
         ? controller.selectedVehicleId.value
         : 'all';
 
@@ -61,10 +62,8 @@ class DashboardFilterBar extends StatelessWidget {
               icon: const Icon(Icons.arrow_drop_down, size: 20),
               items: controller.periodOptions
                   .map(
-                    (period) => DropdownMenuItem(
-                      value: period,
-                      child: Text(period),
-                    ),
+                    (period) =>
+                        DropdownMenuItem(value: period, child: Text(period)),
                   )
                   .toList(),
               onChanged: controller.setSelectedPeriod,

@@ -65,7 +65,9 @@ class UnsyncedRecordsReader {
 
     final rows = <String, UnsyncedRecordRow>{};
 
-    for (final workspaceId in await _storage.workspaces.ownerWorkspaceIds(info)) {
+    for (final workspaceId in await _storage.workspaces.ownerWorkspaceIds(
+      info,
+    )) {
       final entries = await _storage.queue.list(workspaceId);
       final records = await _storage.records.list(workspaceId);
       final openConflicts = await _storage.conflicts.listOpen(workspaceId);
@@ -74,13 +76,13 @@ class UnsyncedRecordsReader {
           UnsyncedRecordRow.keyOf(entityType, recordId);
 
       final recordByKey = {
-        for (final r in records) keyOf(r.entityType, r.recordId): r
+        for (final r in records) keyOf(r.entityType, r.recordId): r,
       };
       final conflictByKey = {
-        for (final c in openConflicts) keyOf(c.entityType, c.recordId): c
+        for (final c in openConflicts) keyOf(c.entityType, c.recordId): c,
       };
       final queuedKeys = {
-        for (final e in entries) keyOf(e.entityType, e.recordId)
+        for (final e in entries) keyOf(e.entityType, e.recordId),
       };
 
       for (final entry in entries) {
@@ -104,8 +106,7 @@ class UnsyncedRecordsReader {
       }
     }
 
-    final list = rows.values.toList()
-      ..sort((a, b) => b.date.compareTo(a.date));
+    final list = rows.values.toList()..sort((a, b) => b.date.compareTo(a.date));
     return list;
   }
 
@@ -173,10 +174,11 @@ class UnsyncedRecordsReader {
       error: (message == null || message.trim().isEmpty)
           ? (conflict?.detail)
           : (category == null || category.isEmpty
-              ? message
-              : '$message ($category)'),
+                ? message
+                : '$message ($category)'),
       conflictId: conflict?.conflictId,
-      conflictType: conflict?.conflictType ?? (isConflict ? 'Data Conflict' : null),
+      conflictType:
+          conflict?.conflictType ?? (isConflict ? 'Data Conflict' : null),
       conflictDetail: conflict?.detail ?? (isConflict ? message : null),
     );
   }

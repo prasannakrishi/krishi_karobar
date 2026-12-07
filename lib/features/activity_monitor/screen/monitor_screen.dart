@@ -26,7 +26,8 @@ class MonitorScreen extends GetView<MonitorController> {
             Obx(
               () => _Section(
                 title: 'VEHICLE INFO',
-                summary:"${controller.selectedDriver.value?.name.padRight(10)}\n${controller.selectedVehicle.value?.number}",
+                summary:
+                    "${controller.selectedDriver.value?.name.padRight(10)}\n${controller.selectedVehicle.value?.number}",
                 collapsed: controller.vehicleCollapsed.value,
                 onTap: controller.vehicleCollapsed.toggle,
                 child: VehicleInfo(controller: controller),
@@ -87,15 +88,20 @@ class _Section extends StatelessWidget {
               child: Row(
                 children: [
                   Expanded(
-                    child: Text(title, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
+                    child: Text(
+                      title,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
                   ),
                   if (collapsed) ...[
-                      const SizedBox(width: 5),
-                      Text(
-                        summary,
-                        overflow: TextOverflow.ellipsis,
-                        textAlign: TextAlign.right,
-                      ),
+                    const SizedBox(width: 5),
+                    Text(
+                      summary,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.right,
+                    ),
                   ],
                   const SizedBox(width: 8),
                   Icon(

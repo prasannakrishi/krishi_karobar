@@ -61,14 +61,11 @@ class UserController extends GetxController {
   bool get isAllSelected =>
       users.isNotEmpty && selectedUserIds.length == users.length;
 
-  bool get isPartiallySelected =>
-      selectedUserIds.isNotEmpty && !isAllSelected;
+  bool get isPartiallySelected => selectedUserIds.isNotEmpty && !isAllSelected;
 
   UserModel? get selectedUser {
     if (!hasSingleSelection) return null;
-    return users.firstWhereOrNull(
-          (user) => user.id == selectedUserIds.first,
-    );
+    return users.firstWhereOrNull((user) => user.id == selectedUserIds.first);
   }
 
   void selectUser(String id) {
@@ -189,8 +186,8 @@ class UserController extends GetxController {
   /// for them to hand-pick; guests never operate a vehicle either.
   bool get showVehicleAssignment =>
       selectedUserType.value != UserTypes.guest &&
-          !selectedRoles.contains(UserRoles.admin) &&
-          !selectedRoles.contains(UserRoles.superAdmin);
+      !selectedRoles.contains(UserRoles.admin) &&
+      !selectedRoles.contains(UserRoles.superAdmin);
 
   void onUserTypeChanged(String? value) {
     if (value == null) return;
@@ -252,18 +249,8 @@ class UserController extends GetxController {
     }
 
     return isEditMode.value
-        ? _updateUser(
-      name: name,
-      phone: phone,
-      address: address,
-      email: email,
-    )
-        : _createUser(
-      name: name,
-      phone: phone,
-      address: address,
-      email: email,
-    );
+        ? _updateUser(name: name, phone: phone, address: address, email: email)
+        : _createUser(name: name, phone: phone, address: address, email: email);
   }
 
   Future<bool> _createUser({
@@ -286,13 +273,13 @@ class UserController extends GetxController {
       final invalidRoles = roles
           .where(
             (r) => !UserRoles.isAllowedForUserType(r, selectedUserType.value),
-      )
+          )
           .toList();
 
       if (invalidRoles.isNotEmpty) {
         _error(
           '${invalidRoles.join(', ')} not allowed for '
-              '${selectedUserType.value} users.',
+          '${selectedUserType.value} users.',
         );
         return false;
       }
@@ -312,7 +299,9 @@ class UserController extends GetxController {
         phone: phone,
         email: email.isEmpty ? null : email,
         permanentAddress: address,
-        assignedVehicleIds: showVehicleAssignment? selectedVehicleIds.toList() : [],
+        assignedVehicleIds: showVehicleAssignment
+            ? selectedVehicleIds.toList()
+            : [],
         roles: roles,
         userType: selectedUserType.value,
         status: selectedStatus.value,
@@ -355,8 +344,8 @@ class UserController extends GetxController {
   /// (spec sections 5 & 28).
   bool _hasAnotherActiveSuperAdmin(String excludingUserId) {
     return users.any(
-          (u) =>
-      u.id != excludingUserId &&
+      (u) =>
+          u.id != excludingUserId &&
           u.status.trim().toLowerCase() == 'active' &&
           u.hasRole(UserRoles.superAdmin),
     );
@@ -396,11 +385,11 @@ class UserController extends GetxController {
 
     final losingSuperAdmin =
         user.hasRole(UserRoles.superAdmin) &&
-            !newRoles.contains(UserRoles.superAdmin);
+        !newRoles.contains(UserRoles.superAdmin);
     final beingDeactivated =
         user.status.trim().toLowerCase() == 'active' &&
-            newStatus.trim().toLowerCase() != 'active' &&
-            user.hasRole(UserRoles.superAdmin);
+        newStatus.trim().toLowerCase() != 'active' &&
+        user.hasRole(UserRoles.superAdmin);
 
     if ((losingSuperAdmin || beingDeactivated) &&
         !_hasAnotherActiveSuperAdmin(user.id)) {
@@ -529,11 +518,7 @@ class UserController extends GetxController {
   }
 
   void _error(String message) {
-    Get.snackbar(
-      'User',
-      message,
-      snackPosition: SnackPosition.BOTTOM,
-    );
+    Get.snackbar('User', message, snackPosition: SnackPosition.BOTTOM);
   }
 
   @override

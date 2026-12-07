@@ -13,18 +13,13 @@ class UserForm extends StatelessWidget {
     final controller = Get.find<UserController>();
 
     return Dialog(
-      insetPadding: const EdgeInsets.symmetric(
-        horizontal: 24,
-        vertical: 24,
-      ),
+      insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(
-          maxWidth: 760,
-        ),
+        constraints: const BoxConstraints(maxWidth: 760),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
           child: Obx(
-                () => Column(
+            () => Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -35,10 +30,7 @@ class UserForm extends StatelessWidget {
                         controller.isEditMode.value
                             ? controller.editingUser?.fullname ?? 'User'
                             : 'New User',
-                        style: Theme.of(context)
-                            .textTheme
-                            .titleLarge
-                            ?.copyWith(
+                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
                           fontWeight: FontWeight.w700,
                         ),
                       ),
@@ -100,26 +92,19 @@ class UserForm extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: 10),
-                    Expanded(
-                      child: _RolesField(controller: controller),
-                    ),
+                    Expanded(child: _RolesField(controller: controller)),
                   ],
                 ),
                 const SizedBox(height: 10),
                 Row(
                   children: [
-                    Expanded(
-                      child: _VehicleField(controller: controller),
-                    ),
+                    Expanded(child: _VehicleField(controller: controller)),
                     const SizedBox(width: 10),
                     Expanded(
                       child: _DropdownField<String>(
                         label: 'User Status',
                         value: controller.selectedStatus.value,
-                        items: const [
-                          'active',
-                          'inactive',
-                        ],
+                        items: const ['active', 'inactive'],
                         itemLabel: _statusLabel,
                         onChanged: (value) {
                           if (value != null) {
@@ -138,9 +123,9 @@ class UserForm extends StatelessWidget {
                       onPressed: controller.isLoading.value
                           ? null
                           : () {
-                        controller.clearForm();
-                        Get.back();
-                      },
+                              controller.clearForm();
+                              Get.back();
+                            },
                       child: const Text('Cancel'),
                     ),
                     const SizedBox(width: 10),
@@ -148,27 +133,22 @@ class UserForm extends StatelessWidget {
                       onPressed: controller.isLoading.value
                           ? null
                           : () async {
-                        final saved =
-                        await controller.saveUser();
+                              final saved = await controller.saveUser();
 
-                        if (saved && context.mounted) {
-                          controller.clearForm();
-                          Get.back();
-                        }
-                      },
+                              if (saved && context.mounted) {
+                                controller.clearForm();
+                                Get.back();
+                              }
+                            },
                       child: controller.isLoading.value
                           ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                        ),
-                      )
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
                           : Text(
-                        controller.isEditMode.value
-                            ? 'Update'
-                            : 'Save',
-                      ),
+                              controller.isEditMode.value ? 'Update' : 'Save',
+                            ),
                     ),
                   ],
                 ),
@@ -216,9 +196,7 @@ class _TextField extends StatelessWidget {
     return TextFormField(
       controller: controller,
       keyboardType: keyboardType,
-      decoration: InputDecoration(
-        labelText: required ? '$label *' : label,
-      ),
+      decoration: InputDecoration(labelText: required ? '$label *' : label),
     );
   }
 }
@@ -243,54 +221,37 @@ class _DropdownField<T> extends StatelessWidget {
     return DropdownButtonFormField<T>(
       initialValue: items.contains(value) ? value : null,
       isExpanded: true,
-      decoration: InputDecoration(
-        labelText: label,
-      ),
-      items: items.map(
-            (item) {
-          return DropdownMenuItem<T>(
-            value: item,
-            child: Text(
-              itemLabel(item),
-              overflow: TextOverflow.ellipsis,
-            ),
-          );
-        },
-      ).toList(),
+      decoration: InputDecoration(labelText: label),
+      items: items.map((item) {
+        return DropdownMenuItem<T>(
+          value: item,
+          child: Text(itemLabel(item), overflow: TextOverflow.ellipsis),
+        );
+      }).toList(),
       onChanged: onChanged,
     );
   }
 }
 
 class _RolesField extends StatelessWidget {
-  const _RolesField({
-    required this.controller,
-  });
+  const _RolesField({required this.controller});
 
   final UserController controller;
 
   @override
   Widget build(BuildContext context) {
-    final guest =
-        controller.selectedUserType.value == UserTypes.guest;
+    final guest = controller.selectedUserType.value == UserTypes.guest;
 
     return InkWell(
-      onTap: guest
-          ? null
-          : () => _showRolesDialog(context, controller),
+      onTap: guest ? null : () => _showRolesDialog(context, controller),
       child: InputDecorator(
-        decoration: InputDecoration(
-          labelText: 'Roles',
-          enabled: !guest,
-        ),
+        decoration: InputDecoration(labelText: 'Roles', enabled: !guest),
         child: Text(
           guest
               ? 'Not applicable'
               : controller.selectedRoles.isEmpty
               ? 'Select Roles'
-              : controller.selectedRoles
-              .map(_formatRole)
-              .join(', '),
+              : controller.selectedRoles.map(_formatRole).join(', '),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
@@ -298,10 +259,7 @@ class _RolesField extends StatelessWidget {
     );
   }
 
-  void _showRolesDialog(
-    BuildContext context,
-    UserController controller,
-  ) {
+  void _showRolesDialog(BuildContext context, UserController controller) {
     final actor = LoginController.loginUser;
     final isSuperAdmin = actor.hasRole(UserRoles.superAdmin);
     final isAdmin = actor.hasRole(UserRoles.admin);
@@ -325,24 +283,19 @@ class _RolesField extends StatelessWidget {
             () => SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
-                children: allowedRoles.map(
-                  (role) {
-                    return CheckboxListTile(
-                      dense: true,
-                      value: controller.selectedRoles.contains(role),
-                      title: Text(_formatRole(role)),
-                      onChanged: (_) => controller.toggleRole(role),
-                    );
-                  },
-                ).toList(),
+                children: allowedRoles.map((role) {
+                  return CheckboxListTile(
+                    dense: true,
+                    value: controller.selectedRoles.contains(role),
+                    title: Text(_formatRole(role)),
+                    onChanged: (_) => controller.toggleRole(role),
+                  );
+                }).toList(),
               ),
             ),
           ),
           actions: [
-            TextButton(
-              onPressed: () => Get.back(),
-              child: const Text('Done'),
-            ),
+            TextButton(onPressed: () => Get.back(), child: const Text('Done')),
           ],
         );
       },
@@ -354,17 +307,15 @@ class _RolesField extends StatelessWidget {
         .split('_')
         .map(
           (part) => part.isEmpty
-          ? part
-          : '${part[0].toUpperCase()}${part.substring(1)}',
-    )
+              ? part
+              : '${part[0].toUpperCase()}${part.substring(1)}',
+        )
         .join(' ');
   }
 }
 
 class _VehicleField extends StatelessWidget {
-  const _VehicleField({
-    required this.controller,
-  });
+  const _VehicleField({required this.controller});
 
   final UserController controller;
 
@@ -373,8 +324,8 @@ class _VehicleField extends StatelessWidget {
     final enabled = controller.showVehicleAssignment;
     final selectedVehicles = enabled
         ? controller.vehicles
-        .where((v) => controller.selectedVehicleIds.contains(v.id))
-        .toList()
+              .where((v) => controller.selectedVehicleIds.contains(v.id))
+              .toList()
         : <VehicleModel>[];
 
     return InkWell(
@@ -389,33 +340,32 @@ class _VehicleField extends StatelessWidget {
         ),
         child: !enabled
             ? const Text(
-          'Not applicable',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        )
+                'Not applicable',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              )
             : selectedVehicles.isEmpty
             ? const Text(
-          'Select vehicles',
-          style: TextStyle(color: Colors.grey),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        )
+                'Select vehicles',
+                style: TextStyle(color: Colors.grey),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              )
             : Wrap(
-          spacing: 6,
-          runSpacing: 4,
-          children: selectedVehicles
-              .map(
-                (v) => Chip(
-              label: Text(v.number),
-              materialTapTargetSize:
-              MaterialTapTargetSize.shrinkWrap,
-              visualDensity: VisualDensity.compact,
-              onDeleted: () =>
-                  controller.toggleVehicleAssignment(v.id),
-            ),
-          )
-              .toList(),
-        ),
+                spacing: 6,
+                runSpacing: 4,
+                children: selectedVehicles
+                    .map(
+                      (v) => Chip(
+                        label: Text(v.number),
+                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        visualDensity: VisualDensity.compact,
+                        onDeleted: () =>
+                            controller.toggleVehicleAssignment(v.id),
+                      ),
+                    )
+                    .toList(),
+              ),
       ),
     );
   }
@@ -445,40 +395,39 @@ class _VehicleField extends StatelessWidget {
                         fontWeight: FontWeight.bold,
                       ),
                     ),
-                    const SizedBox(height:4),
+                    const SizedBox(height: 4),
                     Flexible(
                       child: vehicles.isEmpty
                           ? const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 24),
-                        child: Text('No registered vehicle found'),
-                      )
+                              padding: EdgeInsets.symmetric(vertical: 24),
+                              child: Text('No registered vehicle found'),
+                            )
                           : ListView.builder(
-                        shrinkWrap: true,
-                        itemCount: vehicles.length,
-                        itemBuilder: (_, index) {
-                          final vehicle = vehicles[index];
-                          final selected = controller
-                              .selectedVehicleIds
-                              .contains(vehicle.id);
+                              shrinkWrap: true,
+                              itemCount: vehicles.length,
+                              itemBuilder: (_, index) {
+                                final vehicle = vehicles[index];
+                                final selected = controller.selectedVehicleIds
+                                    .contains(vehicle.id);
 
-                          return CheckboxListTile(
-                            dense: true,
-                            value: selected,
-                            controlAffinity:
-                            ListTileControlAffinity.leading,
-                            title: Text(
-                              '${vehicle.uId} • ${vehicle.name}',
+                                return CheckboxListTile(
+                                  dense: true,
+                                  value: selected,
+                                  controlAffinity:
+                                      ListTileControlAffinity.leading,
+                                  title: Text(
+                                    '${vehicle.uId} • ${vehicle.name}',
+                                  ),
+                                  subtitle: Text(vehicle.number),
+                                  onChanged: (_) {
+                                    controller.toggleVehicleAssignment(
+                                      vehicle.id,
+                                    );
+                                    setState(() {});
+                                  },
+                                );
+                              },
                             ),
-                            subtitle: Text(vehicle.number),
-                            onChanged: (_) {
-                              controller.toggleVehicleAssignment(
-                                vehicle.id,
-                              );
-                              setState(() {});
-                            },
-                          );
-                        },
-                      ),
                     ),
                     const SizedBox(height: 4),
                     SizedBox(

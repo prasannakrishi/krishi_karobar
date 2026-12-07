@@ -19,29 +19,28 @@ Map<String, Object?> _activity(
   int amount = 1000,
   int paidAmount = 0,
   String updatedAt = _serverUpdatedAt,
-}) =>
-    {
-      'id': id,
-      'uId': 'A-$id',
-      'customerId': customerId,
-      'vehicleId': 'v1',
-      'serviceId': 's1',
-      'amount': amount,
-      'paidAmount': paidAmount,
-      'dueAmount': amount - paidAmount,
-      'status': paidAmount > 0 ? 'partial' : 'due',
-      'updatedAt': updatedAt,
-    };
+}) => {
+  'id': id,
+  'uId': 'A-$id',
+  'customerId': customerId,
+  'vehicleId': 'v1',
+  'serviceId': 's1',
+  'amount': amount,
+  'paidAmount': paidAmount,
+  'dueAmount': amount - paidAmount,
+  'status': paidAmount > 0 ? 'partial' : 'due',
+  'updatedAt': updatedAt,
+};
 
 Map<String, Object?> _payment(String id, {String customerId = 'c1'}) => {
-      'id': id,
-      'uId': 'P-$id',
-      'customerId': customerId,
-      'amount': 500,
-      'discount': 0,
-      'paymentMethod': 'cash',
-      'createdAt': _paymentTime,
-    };
+  'id': id,
+  'uId': 'P-$id',
+  'customerId': customerId,
+  'amount': 500,
+  'discount': 0,
+  'paymentMethod': 'cash',
+  'createdAt': _paymentTime,
+};
 
 /// Adds [extra] to the paid amount, like PaymentController's builder.
 Map<String, Object?> Function(Map<String, Object?>) _pay(int extra) {
@@ -70,7 +69,9 @@ void main() {
   var dbCounter = 0;
 
   setUp(() async {
-    db = await newDatabaseFactoryMemory().openDatabase('payment_${dbCounter++}.db');
+    db = await newDatabaseFactoryMemory().openDatabase(
+      'payment_${dbCounter++}.db',
+    );
     storage = OfflineStorage.forDatabase(db);
     repo = storage.localRecords;
     scope = const WorkspaceScope(
@@ -107,106 +108,128 @@ void main() {
     );
   }
 
-  test('rolls back the payment and every activity change when one settlement fails',
-      () async {
-    await seedLocalActivity('a1');
+  test(
+    'rolls back the payment and every activity change when one settlement fails',
+    () async {
+      await seedLocalActivity('a1');
 
-    await expectLater(
-      repo.savePaymentWithSettlements(
+      await expectLater(
+        repo.savePaymentWithSettlements(
+          scope,
+          paymentId: 'p1',
+          payment: _payment('p1'),
+          settlements: [
+            ActivitySettlement(activityId: 'a1', buildPatch: _pay(500)),
+            // Overpays a 1000 activity that already has 800 paid: throws.
+            ActivitySettlement(
+              activityId: 'a2',
+              serverBase: _activity('a2', paidAmount: 800),
+              buildPatch: _pay(500),
+            ),
+          ],
+        ),
+        throwsA(isA<OfflineDataException>()),
+      );
+
+      expect(await record(SyncEntity.payment, 'p1'), isNull);
+      expect(await queued(SyncEntity.payment, 'p1'), isNull);
+      expect(await record(SyncEntity.activity, 'a2'), isNull);
+
+      final a1 = await record(SyncEntity.activity, 'a1');
+      expect(a1!.data['paidAmount'], 0);
+      expect(a1.revision, 1);
+      expect(
+        (await queued(SyncEntity.activity, 'a1'))!.operation,
+        SyncOperation.create,
+      );
+    },
+  );
+
+  test(
+    'pays an activity outside the cached window using its server copy as base',
+    () async {
+      await repo.savePaymentWithSettlements(
+        scope,
+        paymentId: 'p1',
+        payment: _payment('p1'),
+        settlements: [
+          ActivitySettlement(
+            activityId: 'old',
+            serverBase: _activity('old', paidAmount: 200),
+            buildPatch: _pay(500),
+          ),
+        ],
+      );
+
+      final old = await record(SyncEntity.activity, 'old');
+      expect(old!.data['paidAmount'], 700);
+      expect(old.data['dueAmount'], 300);
+      expect(old.isNew, isFalse);
+      expect(old.baseUpdatedAt, _serverUpdatedAt);
+      expect(
+        (await queued(SyncEntity.activity, 'old'))!.operation,
+        SyncOperation.update,
+      );
+
+      expect((await record(SyncEntity.payment, 'p1'))!.isNew, isTrue);
+      expect(
+        (await queued(SyncEntity.payment, 'p1'))!.operation,
+        SyncOperation.create,
+      );
+    },
+  );
+
+  test(
+    'settles against the local balance, which already holds earlier unsynced payments',
+    () async {
+      await seedLocalActivity('a1');
+
+      await repo.savePaymentWithSettlements(
         scope,
         paymentId: 'p1',
         payment: _payment('p1'),
         settlements: [
           ActivitySettlement(activityId: 'a1', buildPatch: _pay(500)),
-          // Overpays a 1000 activity that already has 800 paid: throws.
+        ],
+      );
+      await repo.savePaymentWithSettlements(
+        scope,
+        paymentId: 'p2',
+        payment: _payment('p2'),
+        settlements: [
+          // The stale server copy says 0 paid; the local record must win.
           ActivitySettlement(
-            activityId: 'a2',
-            serverBase: _activity('a2', paidAmount: 800),
-            buildPatch: _pay(500),
+            activityId: 'a1',
+            serverBase: _activity('a1'),
+            buildPatch: _pay(300),
           ),
         ],
-      ),
-      throwsA(isA<OfflineDataException>()),
-    );
+      );
 
-    expect(await record(SyncEntity.payment, 'p1'), isNull);
-    expect(await queued(SyncEntity.payment, 'p1'), isNull);
-    expect(await record(SyncEntity.activity, 'a2'), isNull);
+      expect(
+        (await record(SyncEntity.activity, 'a1'))!.data['paidAmount'],
+        800,
+      );
 
-    final a1 = await record(SyncEntity.activity, 'a1');
-    expect(a1!.data['paidAmount'], 0);
-    expect(a1.revision, 1);
-    expect((await queued(SyncEntity.activity, 'a1'))!.operation,
-        SyncOperation.create);
-  });
-
-  test('pays an activity outside the cached window using its server copy as base',
-      () async {
-    await repo.savePaymentWithSettlements(
-      scope,
-      paymentId: 'p1',
-      payment: _payment('p1'),
-      settlements: [
-        ActivitySettlement(
-          activityId: 'old',
-          serverBase: _activity('old', paidAmount: 200),
-          buildPatch: _pay(500),
+      // A third payment that would exceed the amount is refused whole.
+      await expectLater(
+        repo.savePaymentWithSettlements(
+          scope,
+          paymentId: 'p3',
+          payment: _payment('p3'),
+          settlements: [
+            ActivitySettlement(activityId: 'a1', buildPatch: _pay(300)),
+          ],
         ),
-      ],
-    );
-
-    final old = await record(SyncEntity.activity, 'old');
-    expect(old!.data['paidAmount'], 700);
-    expect(old.data['dueAmount'], 300);
-    expect(old.isNew, isFalse);
-    expect(old.baseUpdatedAt, _serverUpdatedAt);
-    expect((await queued(SyncEntity.activity, 'old'))!.operation,
-        SyncOperation.update);
-
-    expect((await record(SyncEntity.payment, 'p1'))!.isNew, isTrue);
-    expect((await queued(SyncEntity.payment, 'p1'))!.operation,
-        SyncOperation.create);
-  });
-
-  test('settles against the local balance, which already holds earlier unsynced payments',
-      () async {
-    await seedLocalActivity('a1');
-
-    await repo.savePaymentWithSettlements(
-      scope,
-      paymentId: 'p1',
-      payment: _payment('p1'),
-      settlements: [ActivitySettlement(activityId: 'a1', buildPatch: _pay(500))],
-    );
-    await repo.savePaymentWithSettlements(
-      scope,
-      paymentId: 'p2',
-      payment: _payment('p2'),
-      settlements: [
-        // The stale server copy says 0 paid; the local record must win.
-        ActivitySettlement(
-          activityId: 'a1',
-          serverBase: _activity('a1'),
-          buildPatch: _pay(300),
-        ),
-      ],
-    );
-
-    expect((await record(SyncEntity.activity, 'a1'))!.data['paidAmount'], 800);
-
-    // A third payment that would exceed the amount is refused whole.
-    await expectLater(
-      repo.savePaymentWithSettlements(
-        scope,
-        paymentId: 'p3',
-        payment: _payment('p3'),
-        settlements: [ActivitySettlement(activityId: 'a1', buildPatch: _pay(300))],
-      ),
-      throwsA(isA<OfflineDataException>()),
-    );
-    expect(await record(SyncEntity.payment, 'p3'), isNull);
-    expect((await record(SyncEntity.activity, 'a1'))!.data['paidAmount'], 800);
-  });
+        throwsA(isA<OfflineDataException>()),
+      );
+      expect(await record(SyncEntity.payment, 'p3'), isNull);
+      expect(
+        (await record(SyncEntity.activity, 'a1'))!.data['paidAmount'],
+        800,
+      );
+    },
+  );
 
   test('refuses an activity that belongs to another customer', () async {
     await expectLater(
@@ -229,29 +252,44 @@ void main() {
     expect(await record(SyncEntity.activity, 'foreign'), isNull);
   });
 
-  test('refuses a settlement that has no local record and no server base', () async {
+  test(
+    'refuses a settlement that has no local record and no server base',
+    () async {
+      await expectLater(
+        repo.savePaymentWithSettlements(
+          scope,
+          paymentId: 'p1',
+          payment: _payment('p1'),
+          settlements: [
+            ActivitySettlement(activityId: 'ghost', buildPatch: _pay(500)),
+          ],
+        ),
+        throwsA(isA<OfflineDataException>()),
+      );
+      expect(await record(SyncEntity.payment, 'p1'), isNull);
+    },
+  );
+
+  test('never applies the same payment id twice', () async {
+    await seedLocalActivity('a1');
+    final settlements = [
+      ActivitySettlement(activityId: 'a1', buildPatch: _pay(500)),
+    ];
+
+    await repo.savePaymentWithSettlements(
+      scope,
+      paymentId: 'p1',
+      payment: _payment('p1'),
+      settlements: settlements,
+    );
+
     await expectLater(
       repo.savePaymentWithSettlements(
         scope,
         paymentId: 'p1',
         payment: _payment('p1'),
-        settlements: [ActivitySettlement(activityId: 'ghost', buildPatch: _pay(500))],
+        settlements: settlements,
       ),
-      throwsA(isA<OfflineDataException>()),
-    );
-    expect(await record(SyncEntity.payment, 'p1'), isNull);
-  });
-
-  test('never applies the same payment id twice', () async {
-    await seedLocalActivity('a1');
-    final settlements = [ActivitySettlement(activityId: 'a1', buildPatch: _pay(500))];
-
-    await repo.savePaymentWithSettlements(scope,
-        paymentId: 'p1', payment: _payment('p1'), settlements: settlements);
-
-    await expectLater(
-      repo.savePaymentWithSettlements(scope,
-          paymentId: 'p1', payment: _payment('p1'), settlements: settlements),
       throwsA(isA<OfflineDataException>()),
     );
     expect((await record(SyncEntity.activity, 'a1'))!.data['paidAmount'], 500);

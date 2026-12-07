@@ -29,9 +29,14 @@ class ActivityScreen extends StatelessWidget {
         actions: [
           Obx(() {
             final tabIndex = controller.currentPageIndex.value;
-            if ((tabIndex == 0 || tabIndex == 1) && Authz.can(Permissions.activityCreate)) {
+            if ((tabIndex == 0 || tabIndex == 1) &&
+                Authz.can(Permissions.activityCreate)) {
               return IconButton(
-                icon: const Icon(Icons.add_circle_outline, color: Colors.black, size: 26),
+                icon: const Icon(
+                  Icons.add_circle_outline,
+                  color: Colors.black,
+                  size: 26,
+                ),
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints(),
                 onPressed: controller.showAddActivityDialog,
@@ -39,7 +44,11 @@ class ActivityScreen extends StatelessWidget {
             }
             if (tabIndex == 2 && Authz.can(Permissions.expenseCreate)) {
               return IconButton(
-                icon: const Icon(Icons.add_circle_outline, color: Colors.black, size: 26),
+                icon: const Icon(
+                  Icons.add_circle_outline,
+                  color: Colors.black,
+                  size: 26,
+                ),
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints(),
                 onPressed: controller.showAddExpenseDialog,
@@ -64,18 +73,15 @@ class ActivityScreen extends StatelessWidget {
                     controller.changePageIndex(
                       controller.currentPageIndex.value + 1,
                     );
-                  }
-                  else {
+                  } else {
                     navigationController.onTabSelected(3);
                   }
-                }
-                else if (velocity > 0) {
+                } else if (velocity > 0) {
                   if (controller.currentPageIndex.value > 0) {
                     controller.changePageIndex(
                       controller.currentPageIndex.value - 1,
                     );
-                  }
-                  else {
+                  } else {
                     navigationController.onTabSelected(1);
                   }
                 }
@@ -90,26 +96,19 @@ class ActivityScreen extends StatelessWidget {
 
   Widget _buildStatusTabs(ActivityController controller) {
     return Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: 5,
-        vertical: 2,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
       child: Obx(
-            () => Row(
+        () => Row(
           mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-          children: List.generate(
-            controller.sections.length,
-                (index) {
-              return Expanded(
-                child: selectedTab(
-                  label: controller.sections[index],
-                  isSelected:
-                  controller.currentPageIndex.value == index,
-                  onTap: () => controller.changePageIndex(index),
-                ),
-              );
-            },
-          ),
+          children: List.generate(controller.sections.length, (index) {
+            return Expanded(
+              child: selectedTab(
+                label: controller.sections[index],
+                isSelected: controller.currentPageIndex.value == index,
+                onTap: () => controller.changePageIndex(index),
+              ),
+            );
+          }),
         ),
       ),
     );
@@ -153,16 +152,8 @@ class ActivityScreen extends StatelessWidget {
       child: Column(
         children: [
           const SizedBox(height: 4),
-          Expanded(
-            child: _buildActivityTable(
-              controller,
-              sectionEntries,
-            ),
-          ),
-          _buildDetails(
-            controller,
-            sectionEntries,
-          ),
+          Expanded(child: _buildActivityTable(controller, sectionEntries)),
+          _buildDetails(controller, sectionEntries),
           const SizedBox(height: 4),
           SummaryFooter(
             totalSeconds: totalSeconds,
@@ -189,7 +180,12 @@ class ActivityScreen extends StatelessWidget {
     }
   }
 
-  void _showContextMenu(BuildContext context,ActivityController controller,ActivityModel activity,TapUpDetails? details) {
+  void _showContextMenu(
+    BuildContext context,
+    ActivityController controller,
+    ActivityModel activity,
+    TapUpDetails? details,
+  ) {
     final RenderBox? overlay =
         Overlay.of(context).context.findRenderObject() as RenderBox?;
     if (overlay == null) return;
@@ -240,7 +236,10 @@ class ActivityScreen extends StatelessWidget {
     });
   }
 
-  Widget _buildActivityTable(ActivityController controller, List<ActivityModel> entries) {
+  Widget _buildActivityTable(
+    ActivityController controller,
+    List<ActivityModel> entries,
+  ) {
     return Builder(
       builder: (context) {
         return Stack(
@@ -252,7 +251,7 @@ class ActivityScreen extends StatelessWidget {
                     title: 'Activity ID',
                     isActive:
                         controller.selectedVehicleIds.isNotEmpty ||
-                            controller.selectedServiceFilter.value != 'All',
+                        controller.selectedServiceFilter.value != 'All',
                     onTap: controller.showAIdFilters,
                   ),
                   100,
@@ -267,14 +266,20 @@ class ActivityScreen extends StatelessWidget {
                 ),
                 _buildCell(
                   const Center(
-                    child: Text('Duration', style: TextStyle(fontWeight: FontWeight.bold)),
+                    child: Text(
+                      'Duration',
+                      style: TextStyle(fontWeight: FontWeight.bold),
+                    ),
                   ),
                   80,
                 ),
                 _buildCell(
                   const Align(
                     alignment: Alignment.centerRight,
-                    child: Text('Amount', style: TextStyle(fontWeight: FontWeight.bold)),
+                    child: Text(
+                      'Amount',
+                      style: TextStyle(fontWeight: FontWeight.bold),
+                    ),
                   ),
                   80,
                 ),
@@ -287,47 +292,45 @@ class ActivityScreen extends StatelessWidget {
                   130,
                 ),
               ],
-              rowValues: entries.map(
-                (activity) {
-                  return [
-                    _buildCell(
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: Text(activity.uId),
-                      ),
-                      100,
+              rowValues: entries.map((activity) {
+                return [
+                  _buildCell(
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(activity.uId),
                     ),
-                    _buildCell(
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: Text(controller.customerName(activity.customerId,))
-                      ),
-                      120,
+                    100,
+                  ),
+                  _buildCell(
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(controller.customerName(activity.customerId)),
                     ),
-                    _buildCell(
+                    120,
+                  ),
+                  _buildCell(
                     Align(
                       alignment: Alignment.center,
                       child: Text(secondsToHHMMSS(activity.duration)),
                     ),
                     80,
+                  ),
+                  _buildCell(
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: Text('रु ${activity.amount.toStringAsFixed(0)}'),
                     ),
-                    _buildCell(
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: Text('रु ${activity.amount.toStringAsFixed(0)}'),
-                      ),
-                      80,
+                    80,
+                  ),
+                  _buildCell(
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: Text(controller.formatDate(activity.createdAt)),
                     ),
-                    _buildCell(
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child:Text(controller.formatDate(activity.createdAt))
-                      ),
-                      130,
-                    ),
-                  ];
-                },
-              ).toList(),
+                    130,
+                  ),
+                ];
+              }).toList(),
               selectedIndex: controller.selectedIndex.value,
               onRowSelect: controller.selectIndex,
               onRowLongPress: (index) {
@@ -337,39 +340,79 @@ class ActivityScreen extends StatelessWidget {
               },
             ),
             if (entries.isEmpty)
-              const Center(
-                child: Text(
-                  'No records found for this section',
-                ),
-              ),
+              const Center(child: Text('No records found for this section')),
           ],
         );
       },
     );
   }
 
-  Widget _buildExpenseTable(ActivityController controller, List<ExpenseModel> expenses) {
+  Widget _buildExpenseTable(
+    ActivityController controller,
+    List<ExpenseModel> expenses,
+  ) {
     return Builder(
       builder: (context) {
         return Stack(
           children: [
             uDataTable(
               columns: [
-                _buildCell(Center(child: const Text('Exp. ID', style: TextStyle(fontWeight: FontWeight.bold))), 60),
-                _buildCell(Center(child: const Text('Expense Name', style: TextStyle(fontWeight: FontWeight.bold))), 150),
+                _buildCell(
+                  Center(
+                    child: const Text(
+                      'Exp. ID',
+                      style: TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                  60,
+                ),
+                _buildCell(
+                  Center(
+                    child: const Text(
+                      'Expense Name',
+                      style: TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                  150,
+                ),
                 _buildCell(
                   Center(
                     child: FilterHeader(
                       title: 'Type',
-                      isActive: controller.selectedExpenseTypeFilter.value != 'All',
+                      isActive:
+                          controller.selectedExpenseTypeFilter.value != 'All',
                       onTap: controller.showExpenseTypeFilter,
                     ),
                   ),
                   70,
                 ),
-                _buildCell(Center(child: const Text('Amount', style: TextStyle(fontWeight: FontWeight.bold))), 70),
-                _buildCell(Center(child: const Text('Paid', style: TextStyle(fontWeight: FontWeight.bold))), 70),
-                _buildCell(Center(child: const Text('Due', style: TextStyle(fontWeight: FontWeight.bold))), 70),
+                _buildCell(
+                  Center(
+                    child: const Text(
+                      'Amount',
+                      style: TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                  70,
+                ),
+                _buildCell(
+                  Center(
+                    child: const Text(
+                      'Paid',
+                      style: TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                  70,
+                ),
+                _buildCell(
+                  Center(
+                    child: const Text(
+                      'Due',
+                      style: TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                  70,
+                ),
                 _buildCell(
                   Center(
                     child: FilterHeader(
@@ -387,34 +430,100 @@ class ActivityScreen extends StatelessWidget {
                     : expense.categoryName;
 
                 return [
-                  _buildCell(Center(child: Text(expense.uId, textAlign: TextAlign.center)), 60),
-                  _buildCell(Center(child: Text(expenseName, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center)), 180),
-                  _buildCell(Center(child: Text(expense.expenseType, textAlign: TextAlign.center)), 70),
-                  _buildCell(Center(child: Text('रु ${expense.amount}', textAlign: TextAlign.center)), 70),
-                  _buildCell(Center(child: Text('रु ${expense.paidAmount}', textAlign: TextAlign.center)), 70),
-                  _buildCell(Center(child: Text('रु ${expense.dueAmount}', textAlign: TextAlign.center, style: TextStyle(color: expense.dueAmount > 0 ? Colors.red : null))), 70),
-                  _buildCell(Center(child: Text(controller.formatDate(expense.createdAt), textAlign: TextAlign.center)), 130),
+                  _buildCell(
+                    Center(
+                      child: Text(expense.uId, textAlign: TextAlign.center),
+                    ),
+                    60,
+                  ),
+                  _buildCell(
+                    Center(
+                      child: Text(
+                        expenseName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                    180,
+                  ),
+                  _buildCell(
+                    Center(
+                      child: Text(
+                        expense.expenseType,
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                    70,
+                  ),
+                  _buildCell(
+                    Center(
+                      child: Text(
+                        'रु ${expense.amount}',
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                    70,
+                  ),
+                  _buildCell(
+                    Center(
+                      child: Text(
+                        'रु ${expense.paidAmount}',
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                    70,
+                  ),
+                  _buildCell(
+                    Center(
+                      child: Text(
+                        'रु ${expense.dueAmount}',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: expense.dueAmount > 0 ? Colors.red : null,
+                        ),
+                      ),
+                    ),
+                    70,
+                  ),
+                  _buildCell(
+                    Center(
+                      child: Text(
+                        controller.formatDate(expense.createdAt),
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                    130,
+                  ),
                 ];
               }).toList(),
               selectedIndex: controller.selectedIndex.value,
               onRowSelect: controller.selectIndex,
               onRowLongPress: (index) {
                 if (index >= 0 && index < expenses.length) {
-                  _showExpenseContextMenu(context, controller, expenses[index], null);
+                  _showExpenseContextMenu(
+                    context,
+                    controller,
+                    expenses[index],
+                    null,
+                  );
                 }
               },
             ),
             if (expenses.isEmpty)
-              const Center(
-                child: Text('No expense records found'),
-              ),
+              const Center(child: Text('No expense records found')),
           ],
         );
       },
     );
   }
 
-  void _showExpenseContextMenu(BuildContext context, ActivityController controller, ExpenseModel expense, TapUpDetails? details) {
+  void _showExpenseContextMenu(
+    BuildContext context,
+    ActivityController controller,
+    ExpenseModel expense,
+    TapUpDetails? details,
+  ) {
     final RenderBox? overlay =
         Overlay.of(context).context.findRenderObject() as RenderBox?;
     if (overlay == null) return;
@@ -465,7 +574,10 @@ class ActivityScreen extends StatelessWidget {
     });
   }
 
-  Widget _buildExpenseDetails(ActivityController controller, List<ExpenseModel> expenses) {
+  Widget _buildExpenseDetails(
+    ActivityController controller,
+    List<ExpenseModel> expenses,
+  ) {
     final index = controller.selectedIndex.value;
 
     if (index == null || index < 0 || index >= expenses.length) {
@@ -484,7 +596,10 @@ class ActivityScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildExpenseSummary(ActivityController controller, List<ExpenseModel> expenses) {
+  Widget _buildExpenseSummary(
+    ActivityController controller,
+    List<ExpenseModel> expenses,
+  ) {
     final totalExp = expenses.fold(0, (sum, e) => sum + e.amount);
     final totalPaid = expenses.fold(0, (sum, e) => sum + e.paidAmount);
     final totalDue = expenses.fold(0, (sum, e) => sum + e.dueAmount);
@@ -521,12 +636,13 @@ class ActivityScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildDetails(ActivityController controller,List<ActivityModel> entries) {
+  Widget _buildDetails(
+    ActivityController controller,
+    List<ActivityModel> entries,
+  ) {
     final index = controller.selectedIndex.value;
 
-    if (index == null ||
-        index < 0 ||
-        index >= entries.length) {
+    if (index == null || index < 0 || index >= entries.length) {
       return const SizedBox.shrink();
     }
 
@@ -580,12 +696,16 @@ class _ExpenseDetailsCardFormState extends State<ExpenseDetailsCardForm> {
 
   void _fetchExpenseLocation() async {
     try {
-      final data = await FirebaseService().getRecordById('expense_locations', widget.expense.id);
+      final data = await FirebaseService().getRecordById(
+        'expense_locations',
+        widget.expense.id,
+      );
       if (data != null && data['location'] != null && data['location'] is Map) {
         final locMap = Map<String, dynamic>.from(data['location'] as Map);
         _lat = toDouble(locMap['latitude']);
         _lng = toDouble(locMap['longitude']);
-        final address = await LocationService.instance.getAddressFromCoordinates(_lat!, _lng!);
+        final address = await LocationService.instance
+            .getAddressFromCoordinates(_lat!, _lng!);
         if (mounted) {
           setState(() {
             _expenseLocationText = address;
@@ -615,9 +735,7 @@ class _ExpenseDetailsCardFormState extends State<ExpenseDetailsCardForm> {
 
     return Card(
       elevation: 3,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       color: const Color.fromARGB(255, 255, 243, 224),
       child: Padding(
         padding: const EdgeInsets.all(10),
@@ -627,15 +745,24 @@ class _ExpenseDetailsCardFormState extends State<ExpenseDetailsCardForm> {
             Row(
               children: [
                 Expanded(
-                  child: CustomDecoration.uTextField('Expense ID', widget.expense.uId),
+                  child: CustomDecoration.uTextField(
+                    'Expense ID',
+                    widget.expense.uId,
+                  ),
                 ),
                 const SizedBox(width: 5),
                 Expanded(
-                  child: CustomDecoration.uTextField('Type', widget.expense.expenseType),
+                  child: CustomDecoration.uTextField(
+                    'Type',
+                    widget.expense.expenseType,
+                  ),
                 ),
                 const SizedBox(width: 5),
                 Expanded(
-                  child: CustomDecoration.uTextField('Category', widget.expense.categoryName),
+                  child: CustomDecoration.uTextField(
+                    'Category',
+                    widget.expense.categoryName,
+                  ),
                 ),
               ],
             ),
@@ -643,15 +770,24 @@ class _ExpenseDetailsCardFormState extends State<ExpenseDetailsCardForm> {
             Row(
               children: [
                 Expanded(
-                  child: CustomDecoration.uTextField('Amount', 'रु ${widget.expense.amount}'),
+                  child: CustomDecoration.uTextField(
+                    'Amount',
+                    'रु ${widget.expense.amount}',
+                  ),
                 ),
                 const SizedBox(width: 5),
                 Expanded(
-                  child: CustomDecoration.uTextField('Paid', 'रु ${widget.expense.paidAmount}'),
+                  child: CustomDecoration.uTextField(
+                    'Paid',
+                    'रु ${widget.expense.paidAmount}',
+                  ),
                 ),
                 const SizedBox(width: 5),
                 Expanded(
-                  child: CustomDecoration.uTextField('Due', 'रु ${widget.expense.dueAmount}'),
+                  child: CustomDecoration.uTextField(
+                    'Due',
+                    'रु ${widget.expense.dueAmount}',
+                  ),
                 ),
               ],
             ),
@@ -659,15 +795,24 @@ class _ExpenseDetailsCardFormState extends State<ExpenseDetailsCardForm> {
             Row(
               children: [
                 Expanded(
-                  child: CustomDecoration.uTextField('Payment Method', widget.expense.paymentMethod.toUpperCase()),
+                  child: CustomDecoration.uTextField(
+                    'Payment Method',
+                    widget.expense.paymentMethod.toUpperCase(),
+                  ),
                 ),
                 const SizedBox(width: 5),
                 Expanded(
-                  child: CustomDecoration.uTextField('Reference No.', widget.expense.referenceNo ?? '-'),
+                  child: CustomDecoration.uTextField(
+                    'Reference No.',
+                    widget.expense.referenceNo ?? '-',
+                  ),
                 ),
                 const SizedBox(width: 5),
                 Expanded(
-                  child: CustomDecoration.uTextField('Date', widget.controller.formatDate(widget.expense.createdAt)),
+                  child: CustomDecoration.uTextField(
+                    'Date',
+                    widget.controller.formatDate(widget.expense.createdAt),
+                  ),
                 ),
               ],
             ),
@@ -678,7 +823,10 @@ class _ExpenseDetailsCardFormState extends State<ExpenseDetailsCardForm> {
                     onTap: () => LocationService.instance.openMap(_lat!, _lng!),
                     borderRadius: BorderRadius.circular(8),
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 8,
+                      ),
                       decoration: BoxDecoration(
                         color: Colors.white,
                         borderRadius: BorderRadius.circular(8),
@@ -686,7 +834,11 @@ class _ExpenseDetailsCardFormState extends State<ExpenseDetailsCardForm> {
                       ),
                       child: Row(
                         children: [
-                          const Icon(Icons.location_on, size: 18, color: Colors.orange),
+                          const Icon(
+                            Icons.location_on,
+                            size: 18,
+                            color: Colors.orange,
+                          ),
                           const SizedBox(width: 6),
                           Expanded(
                             child: Text(
@@ -700,13 +852,20 @@ class _ExpenseDetailsCardFormState extends State<ExpenseDetailsCardForm> {
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
-                          const Icon(Icons.open_in_new, size: 14, color: Colors.orange),
+                          const Icon(
+                            Icons.open_in_new,
+                            size: 14,
+                            color: Colors.orange,
+                          ),
                         ],
                       ),
                     ),
                   )
                 : Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 8,
+                    ),
                     decoration: BoxDecoration(
                       color: const Color.fromARGB(73, 249, 251, 250),
                       borderRadius: BorderRadius.circular(8),
@@ -714,7 +873,11 @@ class _ExpenseDetailsCardFormState extends State<ExpenseDetailsCardForm> {
                     ),
                     child: Row(
                       children: [
-                        const Icon(Icons.location_on_outlined, size: 18, color: Colors.grey),
+                        const Icon(
+                          Icons.location_on_outlined,
+                          size: 18,
+                          color: Colors.grey,
+                        ),
                         const SizedBox(width: 6),
                         Expanded(
                           child: Text(
@@ -730,9 +893,13 @@ class _ExpenseDetailsCardFormState extends State<ExpenseDetailsCardForm> {
                       ],
                     ),
                   ),
-            if (widget.expense.description != null && widget.expense.description!.isNotEmpty) ...[
+            if (widget.expense.description != null &&
+                widget.expense.description!.isNotEmpty) ...[
               const SizedBox(height: 8),
-              CustomDecoration.uTextField('Description', widget.expense.description!),
+              CustomDecoration.uTextField(
+                'Description',
+                widget.expense.description!,
+              ),
             ],
             const SizedBox(height: 8),
             Row(
@@ -740,16 +907,21 @@ class _ExpenseDetailsCardFormState extends State<ExpenseDetailsCardForm> {
               children: [
                 if (Authz.can(Permissions.expenseEdit))
                   TextButton.icon(
-                    onPressed: () => widget.controller.showEditExpenseDialog(widget.expense),
+                    onPressed: () =>
+                        widget.controller.showEditExpenseDialog(widget.expense),
                     icon: const Icon(Icons.edit, size: 16),
                     label: const Text('Edit'),
                   ),
                 const SizedBox(width: 8),
                 if (Authz.can(Permissions.expenseDelete))
                   TextButton.icon(
-                    onPressed: () => widget.controller.confirmDeleteExpense(widget.expense),
+                    onPressed: () =>
+                        widget.controller.confirmDeleteExpense(widget.expense),
                     icon: const Icon(Icons.delete, size: 16, color: Colors.red),
-                    label: const Text('Delete', style: TextStyle(color: Colors.red)),
+                    label: const Text(
+                      'Delete',
+                      style: TextStyle(color: Colors.red),
+                    ),
                   ),
               ],
             ),

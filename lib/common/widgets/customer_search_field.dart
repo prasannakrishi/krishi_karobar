@@ -104,8 +104,12 @@ class _CustomerSearchFieldState extends State<CustomerSearchField> {
     }
 
     final cache = DataCacheService.instance;
-    final matches = cache.customers.values.where((c) =>
-        c.name.toLowerCase().contains(query) || c.phone!.contains(query)).toList();
+    final matches = cache.customers.values
+        .where(
+          (c) =>
+              c.name.toLowerCase().contains(query) || c.phone!.contains(query),
+        )
+        .toList();
 
     filteredCustomers.assignAll(matches);
     if (matches.isNotEmpty && _nameFocusNode.hasFocus) {
@@ -120,8 +124,14 @@ class _CustomerSearchFieldState extends State<CustomerSearchField> {
               widget.nameController.text = customer.name;
               widget.phoneController.text = customer.phone!;
               widget.addressController.text = customer.address;
-              _hideOverlay(_customerOverlayEntry, () => _customerOverlayEntry = null);
-              _hideOverlay(_addressOverlayEntry, () => _addressOverlayEntry = null);
+              _hideOverlay(
+                _customerOverlayEntry,
+                () => _customerOverlayEntry = null,
+              );
+              _hideOverlay(
+                _addressOverlayEntry,
+                () => _addressOverlayEntry = null,
+              );
               _hideOverlay(_phoneOverlayEntry, () => _phoneOverlayEntry = null);
               if (widget.onCustomerSelected != null) {
                 widget.onCustomerSelected!(customer);
@@ -132,7 +142,11 @@ class _CustomerSearchFieldState extends State<CustomerSearchField> {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Icon(Icons.person_outline, size: 18, color: Colors.green),
+                  const Icon(
+                    Icons.person_outline,
+                    size: 18,
+                    color: Colors.green,
+                  ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Column(
@@ -145,7 +159,10 @@ class _CustomerSearchFieldState extends State<CustomerSearchField> {
                         const SizedBox(height: 2),
                         Text(
                           '📞 ${customer.phone!.isEmpty ? 'No Phone' : customer.phone}  •  📍 ${customer.address.isEmpty ? 'No Address' : customer.address}',
-                          style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: Colors.grey.shade700,
+                          ),
                         ),
                       ],
                     ),
@@ -194,13 +211,20 @@ class _CustomerSearchFieldState extends State<CustomerSearchField> {
           return InkWell(
             onTap: () {
               widget.addressController.text = addr;
-              _hideOverlay(_addressOverlayEntry, () => _addressOverlayEntry = null);
+              _hideOverlay(
+                _addressOverlayEntry,
+                () => _addressOverlayEntry = null,
+              );
             },
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               child: Row(
                 children: [
-                  const Icon(Icons.location_on_outlined, size: 16, color: Colors.orange),
+                  const Icon(
+                    Icons.location_on_outlined,
+                    size: 16,
+                    color: Colors.orange,
+                  ),
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
@@ -239,9 +263,7 @@ class _CustomerSearchFieldState extends State<CustomerSearchField> {
       if (c.phone!.isNotEmpty) phones.add(c.phone!);
     }
 
-    final matches = phones
-        .where((ph) => ph.contains(query))
-        .toList();
+    final matches = phones.where((ph) => ph.contains(query)).toList();
 
     filteredPhones.assignAll(matches);
     if (matches.isNotEmpty && _phoneFocusNode.hasFocus) {
@@ -260,7 +282,11 @@ class _CustomerSearchFieldState extends State<CustomerSearchField> {
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               child: Row(
                 children: [
-                  const Icon(Icons.phone_outlined, size: 16, color: Colors.green),
+                  const Icon(
+                    Icons.phone_outlined,
+                    size: 16,
+                    color: Colors.green,
+                  ),
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
@@ -357,7 +383,8 @@ class _CustomerSearchFieldState extends State<CustomerSearchField> {
                 focusNode: _nameFocusNode,
                 textCapitalization: TextCapitalization.words,
                 decoration: nameDecoration,
-                validator: (v) => v == null || v.trim().isEmpty ? 'Required' : null,
+                validator: (v) =>
+                    v == null || v.trim().isEmpty ? 'Required' : null,
               ),
             );
           },

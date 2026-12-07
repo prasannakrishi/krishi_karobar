@@ -116,10 +116,15 @@ class _UTextFieldState extends State<UTextField> {
   @override
   Widget build(BuildContext context) {
     return Obx(() {
-      final size = widget.displaySize ?? UDisplaySizeController.instance.displaySize.value;
+      final size =
+          widget.displaySize ??
+          UDisplaySizeController.instance.displaySize.value;
 
       Widget? suffix;
-      if (widget.showClearButton && _effectiveController.text.isNotEmpty && !widget.readOnly && widget.enabled) {
+      if (widget.showClearButton &&
+          _effectiveController.text.isNotEmpty &&
+          !widget.readOnly &&
+          widget.enabled) {
         suffix = IconButton(
           icon: Icon(Icons.clear, size: size.iconSize, color: Colors.grey),
           onPressed: () {
@@ -143,7 +148,9 @@ class _UTextFieldState extends State<UTextField> {
           },
           onSelected: (String selection) {
             _effectiveController.text = selection;
-            _effectiveController.selection = TextSelection.collapsed(offset: selection.length);
+            _effectiveController.selection = TextSelection.collapsed(
+              offset: selection.length,
+            );
             widget.onChanged?.call(selection);
           },
           fieldViewBuilder: (context, controller, focusNode, onSubmitted) {
@@ -162,7 +169,10 @@ class _UTextFieldState extends State<UTextField> {
                 elevation: 4.0,
                 borderRadius: BorderRadius.circular(size.borderRadius),
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxHeight: 220, maxWidth: 360),
+                  constraints: const BoxConstraints(
+                    maxHeight: 220,
+                    maxWidth: 360,
+                  ),
                   child: ListView.builder(
                     padding: EdgeInsets.zero,
                     shrinkWrap: true,
@@ -216,7 +226,10 @@ class _UTextFieldState extends State<UTextField> {
               if (widget.required)
                 const Text(
                   ' *',
-                  style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold),
+                  style: TextStyle(
+                    color: Colors.red,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
             ],
           )
@@ -225,7 +238,10 @@ class _UTextFieldState extends State<UTextField> {
     final inputDecoration = InputDecoration(
       label: labelWidget,
       hintText: widget.hintText,
-      hintStyle: TextStyle(fontSize: size.fontSize, color: Colors.grey.shade400),
+      hintStyle: TextStyle(
+        fontSize: size.fontSize,
+        color: Colors.grey.shade400,
+      ),
       prefixIcon: widget.prefixIcon,
       suffixIcon: suffix,
       prefixText: widget.prefixText,
@@ -241,7 +257,10 @@ class _UTextFieldState extends State<UTextField> {
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(size.borderRadius),
-        borderSide: BorderSide(color: Theme.of(context).primaryColor, width: 1.5),
+        borderSide: BorderSide(
+          color: Theme.of(context).primaryColor,
+          width: 1.5,
+        ),
       ),
     );
 

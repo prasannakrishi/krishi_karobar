@@ -6,10 +6,7 @@ import 'package:krishi_karobar/features/authentication/controllers/login_control
 class UserProfileIcon extends StatelessWidget {
   final MonitorController activityController;
 
-  const UserProfileIcon({
-    super.key,
-    required this.activityController,
-  });
+  const UserProfileIcon({super.key, required this.activityController});
 
   @override
   Widget build(BuildContext context) {
@@ -36,10 +33,7 @@ class UserProfileIcon extends StatelessWidget {
         const PopupMenuDivider(),
         const PopupMenuItem<String>(
           value: 'logout',
-          child: ListTile(
-            leading: Icon(Icons.logout),
-            title: Text('Logout'),
-          ),
+          child: ListTile(leading: Icon(Icons.logout), title: Text('Logout')),
         ),
       ],
     );

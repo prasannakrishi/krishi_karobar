@@ -34,11 +34,7 @@ class ServiceController extends GetxController {
   final descriptionController = TextEditingController();
   final rateController = TextEditingController();
 
-  static const List<String> vehicleTypes = [
-    'All',
-    'Tractor',
-    'Harvester',
-  ];
+  static const List<String> vehicleTypes = ['All', 'Tractor', 'Harvester'];
 
   final selectedVehicleType = 'All'.obs;
   final selectedUnit = 'hour'.obs;
@@ -54,9 +50,7 @@ class ServiceController extends GetxController {
   }
 
   void loadServices() {
-    services.assignAll(
-      cache.getCachedRecords<ServiceModel>('services'),
-    );
+    services.assignAll(cache.getCachedRecords<ServiceModel>('services'));
   }
 
   bool isSelected(String id) => selectedServiceIds.contains(id);
@@ -155,12 +149,10 @@ class ServiceController extends GetxController {
     rateController.text = _formatRate(service.rate);
 
     final String vType = (service.vehicleType as dynamic)?.toString() ?? 'All';
-    selectedVehicleType.value =
-        vehicleTypes.contains(vType) ? vType : 'All';
+    selectedVehicleType.value = vehicleTypes.contains(vType) ? vType : 'All';
 
     final String uVal = (service.unit as dynamic)?.toString() ?? 'hour';
-    selectedUnit.value =
-        units.contains(uVal) ? uVal : units.first;
+    selectedUnit.value = units.contains(uVal) ? uVal : units.first;
 
     selectedStatus.value = service.isActive ? 'active' : 'inactive';
   }
@@ -210,16 +202,8 @@ class ServiceController extends GetxController {
     }
 
     return isEditMode.value
-        ? _updateService(
-            name: name,
-            description: description,
-            rate: rate,
-          )
-        : _createService(
-            name: name,
-            description: description,
-            rate: rate,
-          );
+        ? _updateService(name: name, description: description, rate: rate)
+        : _createService(name: name, description: description, rate: rate);
   }
 
   Future<bool> _createService({
@@ -369,9 +353,9 @@ class ServiceController extends GetxController {
       _error(
         blockedNames.length == 1
             ? '"${blockedNames.first}" is already assigned to a vehicle or '
-                'activity and cannot be deleted.'
+                  'activity and cannot be deleted.'
             : 'These services are in use and cannot be deleted: '
-                '${blockedNames.join(', ')}.',
+                  '${blockedNames.join(', ')}.',
       );
     }
 
@@ -403,11 +387,7 @@ class ServiceController extends GetxController {
   }
 
   void _error(String message) {
-    Get.snackbar(
-      'Service',
-      message,
-      snackPosition: SnackPosition.BOTTOM,
-    );
+    Get.snackbar('Service', message, snackPosition: SnackPosition.BOTTOM);
   }
 
   @override

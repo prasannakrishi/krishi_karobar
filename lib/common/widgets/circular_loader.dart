@@ -1,5 +1,3 @@
-
-
 import 'package:flutter/material.dart';
 import '../../utils/constants/colors.dart';
 import '../../utils/constants/sizes.dart';
@@ -13,9 +11,9 @@ class UCircularLoader extends StatelessWidget {
       padding: const EdgeInsets.all(USizes.lg),
       decoration: const BoxDecoration(
         color: UColors.primary,
-        shape: BoxShape.circle
+        shape: BoxShape.circle,
       ),
-      child: const CircularProgressIndicator(color: UColors.white,)
+      child: const CircularProgressIndicator(color: UColors.white),
     );
   }
 }

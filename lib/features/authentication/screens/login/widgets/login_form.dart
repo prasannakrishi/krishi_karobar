@@ -23,9 +23,7 @@ class ULoginForm extends StatelessWidget {
       elevation: 5,
       color: Colors.white.withValues(alpha: 240 / 255),
       margin: const EdgeInsets.symmetric(horizontal: 1, vertical: 5),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(30),
-      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
       child: Padding(
         padding: const EdgeInsets.all(12),
         child: Obx(
@@ -58,10 +56,7 @@ class ULoginForm extends StatelessWidget {
     );
   }
 
-  Widget _welcomeHeader(
-    LoginController controller,
-    BuildContext context,
-  ) {
+  Widget _welcomeHeader(LoginController controller, BuildContext context) {
     return Column(
       children: [
         Text(
@@ -69,9 +64,9 @@ class ULoginForm extends StatelessWidget {
               ? UTexts.welcomeRegTitle
               : UTexts.welcomeLoginTitle,
           style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                color: UColors.primary,
-                fontWeight: FontWeight.bold,
-              ),
+            color: UColors.primary,
+            fontWeight: FontWeight.bold,
+          ),
           textAlign: TextAlign.center,
         ),
         const SizedBox(height: USizes.xs),
@@ -79,9 +74,9 @@ class ULoginForm extends StatelessWidget {
           controller.isNewUser.value
               ? UTexts.welcomeRegSubTitle
               : UTexts.welcomeLoginSubTitle,
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: Colors.grey,
-              ),
+          style: Theme.of(
+            context,
+          ).textTheme.bodySmall?.copyWith(color: Colors.grey),
           textAlign: TextAlign.center,
         ),
       ],
@@ -130,9 +125,7 @@ class ULoginForm extends StatelessWidget {
         labelText: UTexts.password,
         suffixIcon: IconButton(
           icon: Icon(
-            controller.hidePassword.value
-                ? Iconsax.eye_slash
-                : Iconsax.eye,
+            controller.hidePassword.value ? Iconsax.eye_slash : Iconsax.eye,
           ),
           onPressed: controller.hidePassword.toggle,
         ),
@@ -170,9 +163,7 @@ class ULoginForm extends StatelessWidget {
           ],
         ),
         TextButton(
-          onPressed: () => Get.to(
-            () => const ForgetPassScreen(),
-          ),
+          onPressed: () => Get.to(() => const ForgetPassScreen()),
           child: const Text(
             UTexts.forgetPassword,
             style: TextStyle(
@@ -187,9 +178,7 @@ class ULoginForm extends StatelessWidget {
 
   Widget _submitButton(LoginController controller) {
     return UButton(
-      text: controller.isNewUser.value
-          ? UTexts.registerAccount
-          : UTexts.signIn,
+      text: controller.isNewUser.value ? UTexts.registerAccount : UTexts.signIn,
       style: UButtonStyle.primary,
       isFullWidth: true,
       icon: const Icon(Icons.arrow_forward, color: Colors.white, size: 18),
@@ -202,22 +191,12 @@ class ULoginForm extends StatelessWidget {
   Widget _divider() {
     return Row(
       children: [
-        Expanded(
-          child: Divider(color: Colors.grey.shade300),
-        ),
+        Expanded(child: Divider(color: Colors.grey.shade300)),
         const Padding(
           padding: EdgeInsets.symmetric(horizontal: USizes.sm),
-          child: Text(
-            'OR',
-            style: TextStyle(
-              color: Colors.grey,
-              fontSize: 12,
-            ),
-          ),
+          child: Text('OR', style: TextStyle(color: Colors.grey, fontSize: 12)),
         ),
-        Expanded(
-          child: Divider(color: Colors.grey.shade300),
-        ),
+        Expanded(child: Divider(color: Colors.grey.shade300)),
       ],
     );
   }

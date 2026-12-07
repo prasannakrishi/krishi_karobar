@@ -20,12 +20,8 @@ class MonitorControls extends GetView<MonitorController> {
           final hasActiveId = currentId.isNotEmpty;
 
           // Online हुँदा मात्र live activity control restriction
-          if (isOnline &&
-              live != null &&
-              !controller.isController) {
-            return _ViewOnlyBanner(
-              startedBy: controller.startedByName(live),
-            );
+          if (isOnline && live != null && !controller.isController) {
+            return _ViewOnlyBanner(startedBy: controller.startedByName(live));
           }
 
           return _buildControls(
@@ -39,10 +35,10 @@ class MonitorControls extends GetView<MonitorController> {
   }
 
   Widget _buildControls(
-      BuildContext context, {
-        required TimerState state,
-        required bool hasActiveActivity,
-      }) {
+    BuildContext context, {
+    required TimerState state,
+    required bool hasActiveActivity,
+  }) {
     switch (state) {
       case TimerState.initial:
         if (hasActiveActivity) {
@@ -100,43 +96,31 @@ class MonitorControls extends GetView<MonitorController> {
   }
 
   Widget _controlRow(
-      BuildContext context, {
-        required String firstLabel,
-        required IconData firstIcon,
-        required VoidCallback firstAction,
-        required String secondLabel,
-        required IconData secondIcon,
-        required VoidCallback secondAction,
-      }) {
+    BuildContext context, {
+    required String firstLabel,
+    required IconData firstIcon,
+    required VoidCallback firstAction,
+    required String secondLabel,
+    required IconData secondIcon,
+    required VoidCallback secondAction,
+  }) {
     return Row(
       children: [
-        Expanded(
-          child: _button(
-            context,
-            firstLabel,
-            firstIcon,
-            firstAction,
-          ),
-        ),
+        Expanded(child: _button(context, firstLabel, firstIcon, firstAction)),
         const SizedBox(width: 8),
         Expanded(
-          child: _button(
-            context,
-            secondLabel,
-            secondIcon,
-            secondAction,
-          ),
+          child: _button(context, secondLabel, secondIcon, secondAction),
         ),
       ],
     );
   }
 
   Widget _button(
-      BuildContext context,
-      String label,
-      IconData icon,
-      VoidCallback onPressed,
-      ) {
+    BuildContext context,
+    String label,
+    IconData icon,
+    VoidCallback onPressed,
+  ) {
     return ElevatedButton.icon(
       onPressed: controller.isLoading.value ? null : onPressed,
       icon: Icon(icon),
@@ -146,19 +130,14 @@ class MonitorControls extends GetView<MonitorController> {
 }
 
 class _ViewOnlyBanner extends StatelessWidget {
-  const _ViewOnlyBanner({
-    required this.startedBy,
-  });
+  const _ViewOnlyBanner({required this.startedBy});
 
   final String startedBy;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(
-        vertical: 14,
-        horizontal: 12,
-      ),
+      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.surfaceContainerHighest,
         borderRadius: BorderRadius.circular(10),
@@ -170,7 +149,7 @@ class _ViewOnlyBanner extends StatelessWidget {
           Expanded(
             child: Text(
               'You are viewing this activity. Only $startedBy '
-                  '(who started it) can control it.',
+              '(who started it) can control it.',
             ),
           ),
         ],

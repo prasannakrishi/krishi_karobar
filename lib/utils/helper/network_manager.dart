@@ -16,20 +16,24 @@ class NetworkManager extends GetxController {
   @override
   void onInit() {
     super.onInit();
-    _connectivitySubscription =
-        _connectivity.onConnectivityChanged.listen(_updateConnectionStatus);
+    _connectivitySubscription = _connectivity.onConnectivityChanged.listen(
+      _updateConnectionStatus,
+    );
   }
 
   Future<void> _updateConnectionStatus(List<ConnectivityResult> result) async {
-    final connected = result.any((status) =>
-    status == ConnectivityResult.wifi ||
-        status == ConnectivityResult.mobile ||
-        status == ConnectivityResult.ethernet ||
-        status == ConnectivityResult.vpn);
+    final connected = result.any(
+      (status) =>
+          status == ConnectivityResult.wifi ||
+          status == ConnectivityResult.mobile ||
+          status == ConnectivityResult.ethernet ||
+          status == ConnectivityResult.vpn,
+    );
 
     if (connected) {
-      _connectionStatus.value =
-          result.firstWhere((status) => status != ConnectivityResult.none);
+      _connectionStatus.value = result.firstWhere(
+        (status) => status != ConnectivityResult.none,
+      );
     } else {
       _connectionStatus.value = ConnectivityResult.none;
       warningSnackBar(title: 'No Internet Connection');
@@ -40,11 +44,13 @@ class NetworkManager extends GetxController {
     try {
       final result = await _connectivity.checkConnectivity();
 
-      return result.any((status) =>
-      status == ConnectivityResult.wifi ||
-          status == ConnectivityResult.mobile ||
-          status == ConnectivityResult.ethernet ||
-          status == ConnectivityResult.vpn);
+      return result.any(
+        (status) =>
+            status == ConnectivityResult.wifi ||
+            status == ConnectivityResult.mobile ||
+            status == ConnectivityResult.ethernet ||
+            status == ConnectivityResult.vpn,
+      );
     } on PlatformException {
       return false;
     }

@@ -40,9 +40,7 @@ class _ULoginPhoneFormState extends State<ULoginPhoneForm> {
   }
 
   String _phoneNumber() {
-    return _loginController.phone.text
-        .trim()
-        .replaceAll(RegExp(r'[\s-]'), '');
+    return _loginController.phone.text.trim().replaceAll(RegExp(r'[\s-]'), '');
   }
 
   String _e164PhoneNumber() {
@@ -72,10 +70,7 @@ class _ULoginPhoneFormState extends State<ULoginPhoneForm> {
         verificationFailed: (error) {
           _isLoading.value = false;
 
-          errorSnackBar(
-            title: 'OTP Failed',
-            message: _phoneAuthError(error),
-          );
+          errorSnackBar(title: 'OTP Failed', message: _phoneAuthError(error));
         },
         codeSent: (verificationId, resendToken) {
           _verificationId = verificationId;
@@ -134,10 +129,7 @@ class _ULoginPhoneFormState extends State<ULoginPhoneForm> {
 
       await _loginController.completePhoneAuthentication(firebaseUser);
     } on FirebaseAuthException catch (error) {
-      errorSnackBar(
-        title: 'Login Failed',
-        message: _phoneAuthError(error),
-      );
+      errorSnackBar(title: 'Login Failed', message: _phoneAuthError(error));
     } catch (error) {
       errorSnackBar(
         title: 'Login Failed',
@@ -181,15 +173,13 @@ class _ULoginPhoneFormState extends State<ULoginPhoneForm> {
       elevation: 5,
       color: Colors.white.withAlpha(240),
       margin: const EdgeInsets.symmetric(horizontal: 1, vertical: 5),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(30),
-      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
       child: Padding(
         padding: const EdgeInsets.all(10),
         child: Form(
           key: _formKey,
           child: Obx(
-                () => Column(
+            () => Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 _header(context),
@@ -201,8 +191,7 @@ class _ULoginPhoneFormState extends State<ULoginPhoneForm> {
                   Align(
                     alignment: Alignment.centerRight,
                     child: TextButton(
-                      onPressed:
-                      _isLoading.value ? null : _changePhoneNumber,
+                      onPressed: _isLoading.value ? null : _changePhoneNumber,
                       child: const Text('Change phone number'),
                     ),
                   ),
@@ -301,9 +290,7 @@ class _ULoginPhoneFormState extends State<ULoginPhoneForm> {
       width: double.infinity,
       height: 60,
       child: ElevatedButton(
-        onPressed: isLoading
-            ? null
-            : (codeSent ? _verifyOtp : _sendOtp),
+        onPressed: isLoading ? null : (codeSent ? _verifyOtp : _sendOtp),
         style: ElevatedButton.styleFrom(
           backgroundColor: UColors.primary,
           shape: RoundedRectangleBorder(
@@ -312,21 +299,21 @@ class _ULoginPhoneFormState extends State<ULoginPhoneForm> {
         ),
         child: isLoading
             ? const SizedBox(
-          height: 22,
-          width: 22,
-          child: CircularProgressIndicator(
-            color: Colors.white,
-            strokeWidth: 2,
-          ),
-        )
+                height: 22,
+                width: 22,
+                child: CircularProgressIndicator(
+                  color: Colors.white,
+                  strokeWidth: 2,
+                ),
+              )
             : Text(
-          codeSent ? 'Verify OTP & Sign In' : 'Send OTP',
-          style: const TextStyle(
-            color: Colors.white,
-            fontSize: USizes.fontSizeLg,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
+                codeSent ? 'Verify OTP & Sign In' : 'Send OTP',
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: USizes.fontSizeLg,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
       ),
     );
   }

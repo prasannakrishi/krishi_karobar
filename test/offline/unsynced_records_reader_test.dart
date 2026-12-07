@@ -80,7 +80,11 @@ void main() {
 
   test('a status change shows the actual queue status', () async {
     await save('c1');
-    await storage.queue.markSyncing(scope.workspaceId, SyncEntity.customer, 'c1');
+    await storage.queue.markSyncing(
+      scope.workspaceId,
+      SyncEntity.customer,
+      'c1',
+    );
 
     final rows = await reader.load();
 
@@ -89,16 +93,16 @@ void main() {
 
   test('reading does not change any queue entry', () async {
     await save('c1');
-    final before = (await storage.queue.list(scope.workspaceId))
-        .map((e) => e.toMap())
-        .toList();
+    final before = (await storage.queue.list(
+      scope.workspaceId,
+    )).map((e) => e.toMap()).toList();
 
     await reader.load();
     await reader.watch().first;
 
-    final after = (await storage.queue.list(scope.workspaceId))
-        .map((e) => e.toMap())
-        .toList();
+    final after = (await storage.queue.list(
+      scope.workspaceId,
+    )).map((e) => e.toMap()).toList();
     expect(after, before);
   });
 

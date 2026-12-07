@@ -153,7 +153,8 @@ class SettingsScreen extends StatelessWidget {
                       return USettingsMenuTile(
                         icon: Iconsax.size,
                         title: 'Display Size',
-                        subtitle: 'Current: ${displaySizeCtrl.displaySize.value.label}',
+                        subtitle:
+                            'Current: ${displaySizeCtrl.displaySize.value.label}',
                         trailing: DropdownButtonHideUnderline(
                           child: DropdownButton<UDisplaySize>(
                             value: displaySizeCtrl.displaySize.value,
@@ -161,7 +162,10 @@ class SettingsScreen extends StatelessWidget {
                             items: UDisplaySize.values.map((size) {
                               return DropdownMenuItem(
                                 value: size,
-                                child: Text(size.label, style: const TextStyle(fontSize: 12)),
+                                child: Text(
+                                  size.label,
+                                  style: const TextStyle(fontSize: 12),
+                                ),
                               );
                             }).toList(),
                             onChanged: (newSize) {
@@ -200,7 +204,7 @@ class SettingsScreen extends StatelessWidget {
                   ),
                 ),
               ),
-            )
+            ),
           ],
         ),
       ),
@@ -222,10 +226,7 @@ class _SelectedVehicleRow extends StatelessWidget {
       final assigned = controller.assignedVehiclesForUser(user.id);
 
       if (assigned.isEmpty) {
-        return UDetailRow(
-          value: 'Not Assigned',
-          icon: Iconsax.truck,
-        );
+        return UDetailRow(value: 'Not Assigned', icon: Iconsax.truck);
       }
 
       if (assigned.length == 1) {
@@ -235,17 +236,16 @@ class _SelectedVehicleRow extends StatelessWidget {
             controller.setDefaultVehicle(single, showMessage: false);
           });
         }
-        return UDetailRow(
-          value: single.number,
-          icon: Iconsax.truck,
-        );
+        return UDetailRow(value: single.number, icon: Iconsax.truck);
       }
 
       // Resolve selected vehicle from controller or user's recentVehicleIds
       VehicleModel? selected = selectedVehicle;
 
       if (selected == null && user.recentVehicleIds != null) {
-        selected = assigned.firstWhereOrNull((v) => v.id == user.recentVehicleIds);
+        selected = assigned.firstWhereOrNull(
+          (v) => v.id == user.recentVehicleIds,
+        );
       }
 
       if (selected == null || !assigned.any((v) => v.id == selected!.id)) {
@@ -276,7 +276,8 @@ class _SelectedVehicleRow extends StatelessWidget {
               ),
               hint: const Text('Select Vehicle'),
               items: assigned
-                  .map((v) => DropdownMenuItem<String>(
+                  .map(
+                    (v) => DropdownMenuItem<String>(
                       value: v.id,
                       child: Text(v.number, overflow: TextOverflow.ellipsis),
                     ),

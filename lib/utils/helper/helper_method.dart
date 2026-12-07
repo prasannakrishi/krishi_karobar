@@ -1,36 +1,24 @@
 import 'package:nepali_utils/nepali_utils.dart';
 
-double toDouble(
-    dynamic value, {
-      double defaultValue = 0.0,
-    }) {
+double toDouble(dynamic value, {double defaultValue = 0.0}) {
   if (value == null) return defaultValue;
   if (value is num) return value.toDouble();
 
   return double.tryParse(value.toString()) ?? defaultValue;
 }
 
-int toInt(
-    dynamic value, {
-      int defaultValue = 0,
-    }) {
+int toInt(dynamic value, {int defaultValue = 0}) {
   if (value == null) return defaultValue;
   if (value is int) return value.toInt();
 
   return int.tryParse(value.toString()) ?? defaultValue;
 }
 
-String toStringValue(
-    dynamic value, {
-      String defaultValue = '',
-    }) {
+String toStringValue(dynamic value, {String defaultValue = ''}) {
   return value?.toString() ?? defaultValue;
 }
 
-bool toBool(
-    dynamic value, {
-      bool defaultValue = false,
-    }) {
+bool toBool(dynamic value, {bool defaultValue = false}) {
   if (value == null) return defaultValue;
   if (value is bool) return value;
   if (value is num) return value != 0;
@@ -137,20 +125,9 @@ List<T> removeDuplicates<T>(List<T> list) {
 }
 
 extension DateTimeExtensions on DateTime {
-  DateTime get dayStartTime => DateTime(
-    year,
-    month,
-    day,
-  );
+  DateTime get dayStartTime => DateTime(year, month, day);
 
-  DateTime get dayEndTime => DateTime(
-    year,
-    month,
-    day,
-    23,
-    59,
-    59,
-  );
+  DateTime get dayEndTime => DateTime(year, month, day, 23, 59, 59);
 }
 
 String secondsToHHMMSS(int totalSeconds) {

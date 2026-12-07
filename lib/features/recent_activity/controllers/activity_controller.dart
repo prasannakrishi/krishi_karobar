@@ -47,22 +47,17 @@ class ActivityController extends GetxController {
 
   final sections = ['Paid', 'Due', 'Expenses'];
 
-  List<ActivityModel> get allActivities =>
-      cache.activities.values
-          .where((activity) => activity.status != ActivityStatus.cancelled)
-          .toList();
+  List<ActivityModel> get allActivities => cache.activities.values
+      .where((activity) => activity.status != ActivityStatus.cancelled)
+      .toList();
 
-  List<VehicleModel> get vehicles =>
-      cache.vehicles.values.toList();
+  List<VehicleModel> get vehicles => cache.vehicles.values.toList();
 
-  List<UserModel> get users =>
-      cache.users.values.toList();
+  List<UserModel> get users => cache.users.values.toList();
 
-  List<CustomerModel> get customers =>
-      cache.customers.values.toList();
+  List<CustomerModel> get customers => cache.customers.values.toList();
 
-  List<ServiceModel> get services =>
-      cache.services.values.toList();
+  List<ServiceModel> get services => cache.services.values.toList();
 
   List<String> get availableServices {
     final names = services
@@ -148,8 +143,7 @@ class ActivityController extends GetxController {
     }
 
     final assignedVehicle = vehicles.firstWhereOrNull(
-      (vehicle) =>
-          assignedIds.contains(vehicle.id) && vehicle.isActive,
+      (vehicle) => assignedIds.contains(vehicle.id) && vehicle.isActive,
     );
 
     if (assignedVehicle != null) {
@@ -176,19 +170,13 @@ class ActivityController extends GetxController {
     switch (selectedFilter.value) {
       case 'Today':
         _filterStart = nepalCalendarDayBoundary(todayCalendarDay);
-        _filterEnd = nepalCalendarDayBoundary(
-          todayCalendarDay,
-          endOfDay: true,
-        );
+        _filterEnd = nepalCalendarDayBoundary(todayCalendarDay, endOfDay: true);
         break;
 
       case 'Week':
         final start = todayCalendarDay.subtract(const Duration(days: 6));
         _filterStart = nepalCalendarDayBoundary(start);
-        _filterEnd = nepalCalendarDayBoundary(
-          todayCalendarDay,
-          endOfDay: true,
-        );
+        _filterEnd = nepalCalendarDayBoundary(todayCalendarDay, endOfDay: true);
         break;
 
       case 'Month':
@@ -198,10 +186,7 @@ class ActivityController extends GetxController {
           1,
         ).toDateTime();
         _filterStart = nepalCalendarDayBoundary(bsMonthStart);
-        _filterEnd = nepalCalendarDayBoundary(
-          todayCalendarDay,
-          endOfDay: true,
-        );
+        _filterEnd = nepalCalendarDayBoundary(todayCalendarDay, endOfDay: true);
         break;
 
       case 'All':
@@ -247,14 +232,11 @@ class ActivityController extends GetxController {
       if (query.isNotEmpty) {
         final customer = cache.customers[activity.customerId];
 
-        final customerName =
-            customer?.name.toLowerCase() ?? '';
+        final customerName = customer?.name.toLowerCase() ?? '';
 
-        final customerPhone =
-            customer?.phone?.toLowerCase() ?? '';
+        final customerPhone = customer?.phone?.toLowerCase() ?? '';
 
-        if (!customerName.contains(query) &&
-            !customerPhone.contains(query)) {
+        if (!customerName.contains(query) && !customerPhone.contains(query)) {
           return false;
         }
       }
@@ -270,9 +252,7 @@ class ActivityController extends GetxController {
       return true;
     }).toList();
 
-    filtered.sort(
-          (a, b) => b.createdAt.compareTo(a.createdAt),
-    );
+    filtered.sort((a, b) => b.createdAt.compareTo(a.createdAt));
 
     activities.assignAll(filtered);
 
@@ -282,7 +262,7 @@ class ActivityController extends GetxController {
     }
   }
 
-  List<ActivityModel> activitiesForSection( ActivityState section) {
+  List<ActivityModel> activitiesForSection(ActivityState section) {
     return activities.where((activity) {
       final amount = activity.amount;
       final paid = activity.paidAmount;
@@ -291,7 +271,7 @@ class ActivityController extends GetxController {
 
       switch (section) {
         case ActivityState.payed:
-          return due <= 0;  //amount > 0 &&
+          return due <= 0; //amount > 0 &&
 
         case ActivityState.due:
           return due > 0; //amount > 0 &&
@@ -310,10 +290,14 @@ class ActivityController extends GetxController {
         title: const Text('Filter by Expense Type'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
-          children: ['All', 'General', 'Vehicle', 'Activity Related'].map((type) {
+          children: ['All', 'General', 'Vehicle', 'Activity Related'].map((
+            type,
+          ) {
             return ListTile(
               title: Text(type),
-              trailing: selectedExpenseTypeFilter.value == type ? const Icon(Icons.check) : null,
+              trailing: selectedExpenseTypeFilter.value == type
+                  ? const Icon(Icons.check)
+                  : null,
               onTap: () {
                 selectedExpenseTypeFilter.value = type;
                 Get.back();
@@ -367,7 +351,11 @@ class ActivityController extends GetxController {
 
   void showAddActivityDialog() {
     if (!Authz.can(Permissions.activityCreate)) {
-      Get.snackbar('Permission Denied', 'You do not have permission to create activities.', snackPosition: SnackPosition.BOTTOM);
+      Get.snackbar(
+        'Permission Denied',
+        'You do not have permission to create activities.',
+        snackPosition: SnackPosition.BOTTOM,
+      );
       return;
     }
     Get.dialog(const ActivityFormDialog());
@@ -375,7 +363,11 @@ class ActivityController extends GetxController {
 
   void showEditExpenseDialog(ExpenseModel expense) {
     if (!Authz.can(Permissions.expenseEdit)) {
-      Get.snackbar('Permission Denied', 'You do not have permission to edit expenses.', snackPosition: SnackPosition.BOTTOM);
+      Get.snackbar(
+        'Permission Denied',
+        'You do not have permission to edit expenses.',
+        snackPosition: SnackPosition.BOTTOM,
+      );
       return;
     }
     Get.dialog(ExpenseFormDialog(expense: expense));
@@ -383,18 +375,27 @@ class ActivityController extends GetxController {
 
   Future<void> confirmDeleteExpense(ExpenseModel expense) async {
     if (!Authz.can(Permissions.expenseDelete)) {
-      Get.snackbar('Permission Denied', 'Only Admin can delete expenses.', snackPosition: SnackPosition.BOTTOM);
+      Get.snackbar(
+        'Permission Denied',
+        'Only Admin can delete expenses.',
+        snackPosition: SnackPosition.BOTTOM,
+      );
       return;
     }
 
     Get.dialog(
       AlertDialog(
         title: const Text('Delete Expense'),
-        content: Text('Are you sure you want to cancel/delete expense "${expense.uId}"?'),
+        content: Text(
+          'Are you sure you want to cancel/delete expense "${expense.uId}"?',
+        ),
         actions: [
           TextButton(onPressed: Get.back, child: const Text('Cancel')),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.red, foregroundColor: Colors.white),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.red,
+              foregroundColor: Colors.white,
+            ),
             onPressed: () async {
               Get.back();
               try {
@@ -409,9 +410,17 @@ class ActivityController extends GetxController {
                   data: updateData,
                   isNew: false,
                 );
-                Get.snackbar('Success', 'Expense cancelled successfully.', snackPosition: SnackPosition.BOTTOM);
+                Get.snackbar(
+                  'Success',
+                  'Expense cancelled successfully.',
+                  snackPosition: SnackPosition.BOTTOM,
+                );
               } catch (e) {
-                Get.snackbar('Error', AppException.messageOf(e), snackPosition: SnackPosition.BOTTOM);
+                Get.snackbar(
+                  'Error',
+                  AppException.messageOf(e),
+                  snackPosition: SnackPosition.BOTTOM,
+                );
               }
             },
             child: const Text('Delete'),
@@ -422,7 +431,7 @@ class ActivityController extends GetxController {
   }
 
   List<ActivityModel> filteredActivities() {
-      return activities.toList();
+    return activities.toList();
   }
 
   void selectIndex(int? index) {
@@ -454,7 +463,7 @@ class ActivityController extends GetxController {
       AlertDialog(
         title: const Text('Filter'),
         content: Obx(
-              () => Column(
+          () => Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               DropdownButton<String>(
@@ -468,7 +477,7 @@ class ActivityController extends GetxController {
                     child: Text('All Vehicles'),
                   ),
                   ...vehicles.map(
-                        (vehicle) => DropdownMenuItem(
+                    (vehicle) => DropdownMenuItem(
                       value: vehicle.id,
                       child: Text(vehicle.number),
                     ),
@@ -487,18 +496,16 @@ class ActivityController extends GetxController {
               const SizedBox(height: 12),
               DropdownButton<String>(
                 isExpanded: true,
-                value: availableServices.contains(
-                  selectedServiceFilter.value,
-                )
+                value: availableServices.contains(selectedServiceFilter.value)
                     ? selectedServiceFilter.value
                     : 'All',
                 items: availableServices
                     .map(
                       (service) => DropdownMenuItem(
-                    value: service,
-                    child: Text(service),
-                  ),
-                )
+                        value: service,
+                        child: Text(service),
+                      ),
+                    )
                     .toList(),
                 onChanged: (value) {
                   if (value == null) return;
@@ -510,20 +517,13 @@ class ActivityController extends GetxController {
             ],
           ),
         ),
-        actions: [
-          TextButton(
-            onPressed: Get.back,
-            child: const Text('Close'),
-          ),
-        ],
+        actions: [TextButton(onPressed: Get.back, child: const Text('Close'))],
       ),
     );
   }
 
   void showNameSearch() {
-    final controller = TextEditingController(
-      text: nameSearchQuery.value,
-    );
+    final controller = TextEditingController(text: nameSearchQuery.value);
 
     Get.dialog(
       AlertDialog(
@@ -531,9 +531,7 @@ class ActivityController extends GetxController {
         content: TextField(
           controller: controller,
           autofocus: true,
-          decoration: const InputDecoration(
-            hintText: 'Name or phone',
-          ),
+          decoration: const InputDecoration(hintText: 'Name or phone'),
         ),
         actions: [
           TextButton(
@@ -608,9 +606,9 @@ class ActivityController extends GetxController {
   }
 
   Future<bool> updateDescription(
-      ActivityModel activity,
-      String description,
-      ) async {
+    ActivityModel activity,
+    String description,
+  ) async {
     final now = DateTime.now();
 
     try {
@@ -650,7 +648,11 @@ class ActivityController extends GetxController {
       activities.refresh();
 
       try {
-        await firebaseService.updateRecord('activities', activity.id, patchData);
+        await firebaseService.updateRecord(
+          'activities',
+          activity.id,
+          patchData,
+        );
       } catch (e) {
         debugPrint('ActivityController firebase description sync notice: $e');
       }
@@ -683,9 +685,12 @@ class ActivityController extends GetxController {
   }
 
   int customerTotalDue(String customerId) {
-    return allActivities.where((activity) =>activity.customerId == customerId
-        &&activity.dueAmount > 0)
-        .fold(0,(sum, activity) => sum + activity.dueAmount);
+    return allActivities
+        .where(
+          (activity) =>
+              activity.customerId == customerId && activity.dueAmount > 0,
+        )
+        .fold(0, (sum, activity) => sum + activity.dueAmount);
   }
 
   /// User-visible date - always Nepal Standard Time, Bikram Sambat.
@@ -704,22 +709,26 @@ class ActivityController extends GetxController {
   }
 
   int totalSecondsFor(List<ActivityModel> entries) {
-    return entries.fold(0,(sum, entry) => sum + entry.duration);
+    return entries.fold(0, (sum, entry) => sum + entry.duration);
   }
 
   int totalAmountFor(List<ActivityModel> entries) {
-    return entries.fold(0,(sum, entry) => (sum + entry.amount).toInt());
+    return entries.fold(0, (sum, entry) => (sum + entry.amount).toInt());
   }
 
   int totalPaidFor(List<ActivityModel> entries) {
-    return entries.fold(0,(sum, entry) => (sum + entry.paidAmount).toInt());
+    return entries.fold(0, (sum, entry) => (sum + entry.paidAmount).toInt());
   }
+
   int totalDiscountFor(List<ActivityModel> entries) {
-      return entries.fold(0,(sum, entry) => (sum + entry.discountAmount).toInt());
-    }
+    return entries.fold(
+      0,
+      (sum, entry) => (sum + entry.discountAmount).toInt(),
+    );
+  }
 
   int totalDueFor(List<ActivityModel> entries) {
-    return entries.fold(0,(sum, entry) => (sum + entry.dueAmount).toInt());
+    return entries.fold(0, (sum, entry) => (sum + entry.dueAmount).toInt());
   }
 
   List<String> get recentDescriptions {
@@ -738,12 +747,7 @@ class ActivityController extends GetxController {
   }
 
   void showEditActivityDialog(ActivityModel activity) {
-    Get.dialog(
-      EditActivityDialog(
-        activity: activity,
-        controller: this,
-      ),
-    );
+    Get.dialog(EditActivityDialog(activity: activity, controller: this));
   }
 
   Future<bool> updateActivity({
@@ -855,10 +859,7 @@ class ActivityController extends GetxController {
           'Are you sure you want to delete activity "${activity.uId}"? This action cannot be undone.',
         ),
         actions: [
-          TextButton(
-            onPressed: () => Get.back(),
-            child: const Text('Cancel'),
-          ),
+          TextButton(onPressed: () => Get.back(), child: const Text('Cancel')),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
               backgroundColor: Colors.red,
@@ -923,5 +924,4 @@ class ActivityController extends GetxController {
       return false;
     }
   }
-
 }

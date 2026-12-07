@@ -52,7 +52,8 @@ class UDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Obx(() {
-      final size = displaySize ?? UDisplaySizeController.instance.displaySize.value;
+      final size =
+          displaySize ?? UDisplaySizeController.instance.displaySize.value;
 
       return AlertDialog(
         shape: RoundedRectangleBorder(

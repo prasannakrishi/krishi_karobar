@@ -15,7 +15,8 @@ class DescriptionAutocomplete extends StatefulWidget {
   final int maxLines;
 
   @override
-  State<DescriptionAutocomplete> createState() => _DescriptionAutocompleteState();
+  State<DescriptionAutocomplete> createState() =>
+      _DescriptionAutocompleteState();
 }
 
 class _DescriptionAutocompleteState extends State<DescriptionAutocomplete> {
@@ -46,9 +47,7 @@ class _DescriptionAutocompleteState extends State<DescriptionAutocomplete> {
           return suggestions;
         }
 
-        return suggestions.where(
-          (desc) => desc.toLowerCase().contains(query),
-        );
+        return suggestions.where((desc) => desc.toLowerCase().contains(query));
       },
       onSelected: (String selection) {
         widget.controller.text = selection;
@@ -58,45 +57,46 @@ class _DescriptionAutocompleteState extends State<DescriptionAutocomplete> {
       },
       fieldViewBuilder:
           (context, textEditingController, focusNode, onFieldSubmitted) {
-        final defaultDeco = InputDecoration(
-          labelText: 'Description',
-          hintText: 'Type or select previous description',
-          suffixIcon: PopupMenuButton<String>(
-            icon: const Icon(Icons.arrow_drop_down),
-            tooltip: 'Previous Descriptions',
-            onSelected: (String value) {
-              widget.controller.text = value;
-              widget.controller.selection =
-                  TextSelection.collapsed(offset: value.length);
-            },
-            itemBuilder: (BuildContext context) {
-              final suggestions = widget.recentDescriptions;
-              if (suggestions.isEmpty) {
-                return const [
-                  PopupMenuItem<String>(
-                    enabled: false,
-                    child: Text('No previous descriptions found'),
-                  ),
-                ];
-              }
-              return suggestions.map((desc) {
-                return PopupMenuItem<String>(
-                  value: desc,
-                  child: Text(desc),
-                );
-              }).toList();
-            },
-          ),
-        );
+            final defaultDeco = InputDecoration(
+              labelText: 'Description',
+              hintText: 'Type or select previous description',
+              suffixIcon: PopupMenuButton<String>(
+                icon: const Icon(Icons.arrow_drop_down),
+                tooltip: 'Previous Descriptions',
+                onSelected: (String value) {
+                  widget.controller.text = value;
+                  widget.controller.selection = TextSelection.collapsed(
+                    offset: value.length,
+                  );
+                },
+                itemBuilder: (BuildContext context) {
+                  final suggestions = widget.recentDescriptions;
+                  if (suggestions.isEmpty) {
+                    return const [
+                      PopupMenuItem<String>(
+                        enabled: false,
+                        child: Text('No previous descriptions found'),
+                      ),
+                    ];
+                  }
+                  return suggestions.map((desc) {
+                    return PopupMenuItem<String>(
+                      value: desc,
+                      child: Text(desc),
+                    );
+                  }).toList();
+                },
+              ),
+            );
 
-        return TextFormField(
-          controller: textEditingController,
-          focusNode: focusNode,
-          maxLines: widget.maxLines,
-          decoration: widget.decoration ?? defaultDeco,
-          onFieldSubmitted: (_) => onFieldSubmitted(),
-        );
-      },
+            return TextFormField(
+              controller: textEditingController,
+              focusNode: focusNode,
+              maxLines: widget.maxLines,
+              decoration: widget.decoration ?? defaultDeco,
+              onFieldSubmitted: (_) => onFieldSubmitted(),
+            );
+          },
       optionsViewBuilder: (context, onSelected, options) {
         return Align(
           alignment: Alignment.topLeft,

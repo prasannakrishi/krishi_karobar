@@ -11,8 +11,8 @@ class ServiceModel {
   String? _vehicleType;
 
   String get vehicleType => _vehicleType ?? 'All';
-  set vehicleType(String? value) =>
-      _vehicleType = (value == null || value.trim().isEmpty) ? 'All' : value.trim();
+  set vehicleType(String? value) => _vehicleType =
+      (value == null || value.trim().isEmpty) ? 'All' : value.trim();
 
   bool isActive;
 
@@ -35,7 +35,9 @@ class ServiceModel {
     this.createdBy,
     this.updatedAt,
     this.updatedBy,
-  }) : _vehicleType = (vehicleType == null || vehicleType.trim().isEmpty) ? 'All' : vehicleType.trim();
+  }) : _vehicleType = (vehicleType == null || vehicleType.trim().isEmpty)
+           ? 'All'
+           : vehicleType.trim();
 
   factory ServiceModel.fromMap(Map<String, dynamic> map) {
     final rawVType = map['vehicleType']?.toString().trim();

@@ -55,7 +55,9 @@ class CustomerForm extends StatelessWidget {
                   ),
                   const SizedBox(height: 18),
                   UButton(
-                    text: controller.isEditMode.value ? 'Update Customer' : 'Save Customer',
+                    text: controller.isEditMode.value
+                        ? 'Update Customer'
+                        : 'Save Customer',
                     style: UButtonStyle.primary,
                     isFullWidth: true,
                     isLoading: controller.isLoading.value,

@@ -13,8 +13,8 @@ class LocalRecordDao {
   LocalRecordDao(this._db);
 
   final Database _db;
-  final StoreRef<String, Map<String, Object?>> _store =
-      stringMapStoreFactory.store(OfflineStores.opsRecords);
+  final StoreRef<String, Map<String, Object?>> _store = stringMapStoreFactory
+      .store(OfflineStores.opsRecords);
 
   DatabaseClient _c(DatabaseClient? client) => client ?? _db;
 
@@ -25,11 +25,13 @@ class LocalRecordDao {
     DatabaseClient? client,
   }) async {
     final value = await _store
-        .record(LocalRecord.keyOf(
-          workspaceId,
-          SyncEntity.canonical(entityType),
-          recordId,
-        ))
+        .record(
+          LocalRecord.keyOf(
+            workspaceId,
+            SyncEntity.canonical(entityType),
+            recordId,
+          ),
+        )
         .get(_c(client));
 
     if (value == null) return null;

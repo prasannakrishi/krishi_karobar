@@ -12,14 +12,9 @@ class ServiceForm extends StatelessWidget {
     final controller = Get.find<ServiceController>();
 
     return Dialog(
-      insetPadding: const EdgeInsets.symmetric(
-        horizontal: 10,
-        vertical: 16,
-      ),
+      insetPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 16),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(
-          maxWidth: 760,
-        ),
+        constraints: const BoxConstraints(maxWidth: 760),
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: SingleChildScrollView(
@@ -35,9 +30,7 @@ class ServiceForm extends StatelessWidget {
                           controller.isEditMode.value
                               ? controller.editingService?.name ?? 'Service'
                               : 'New Service',
-                          style: Theme.of(context)
-                              .textTheme
-                              .titleLarge
+                          style: Theme.of(context).textTheme.titleLarge
                               ?.copyWith(fontWeight: FontWeight.w700),
                         ),
                       ),
@@ -94,7 +87,12 @@ class ServiceForm extends StatelessWidget {
                           labelText: 'Unit',
                           value: controller.selectedUnit.value,
                           options: ServiceController.units
-                              .map((u) => UOption<String>(value: u, label: _unitLabel(u)))
+                              .map(
+                                (u) => UOption<String>(
+                                  value: u,
+                                  label: _unitLabel(u),
+                                ),
+                              )
                               .toList(),
                           onChanged: (value) {
                             if (value != null) {

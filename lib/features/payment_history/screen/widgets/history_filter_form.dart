@@ -5,10 +5,7 @@ import '../../../../utils/helper/nepali_date_time.dart';
 import '../../controllers/payment_history_controller.dart';
 
 class HistoryFilterForm extends StatelessWidget {
-  const HistoryFilterForm({
-    super.key,
-    required this.controller,
-  });
+  const HistoryFilterForm({super.key, required this.controller});
 
   final PaymentHistoryController controller;
 
@@ -18,17 +15,15 @@ class HistoryFilterForm extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         Obx(
-              () => DropdownButtonFormField<String>(
-            decoration: const InputDecoration(
-              labelText: 'Customer',
-            ),
+          () => DropdownButtonFormField<String>(
+            decoration: const InputDecoration(labelText: 'Customer'),
             items: [
               const DropdownMenuItem<String>(
                 value: '',
                 child: Text('All Customers'),
               ),
               ...controller.customers.map(
-                    (customer) => DropdownMenuItem<String>(
+                (customer) => DropdownMenuItem<String>(
                   value: customer.id,
                   child: Text(customer.name),
                 ),
@@ -41,27 +36,16 @@ class HistoryFilterForm extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         Obx(
-              () => DropdownButtonFormField<String>(
-            decoration: const InputDecoration(
-              labelText: 'Payment Method',
-            ),
+          () => DropdownButtonFormField<String>(
+            decoration: const InputDecoration(labelText: 'Payment Method'),
             items: const [
-              DropdownMenuItem(
-                value: 'All',
-                child: Text('All Methods'),
-              ),
-              DropdownMenuItem(
-                value: 'cash',
-                child: Text('Cash'),
-              ),
+              DropdownMenuItem(value: 'All', child: Text('All Methods')),
+              DropdownMenuItem(value: 'cash', child: Text('Cash')),
               DropdownMenuItem(
                 value: 'bankTransfer',
                 child: Text('Bank Transfer'),
               ),
-              DropdownMenuItem(
-                value: 'eSewa',
-                child: Text('eSewa'),
-              ),
+              DropdownMenuItem(value: 'eSewa', child: Text('eSewa')),
             ],
             onChanged: (value) {
               if (value != null) {
@@ -72,7 +56,7 @@ class HistoryFilterForm extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         Obx(
-              () => InkWell(
+          () => InkWell(
             borderRadius: BorderRadius.circular(8),
             onTap: () async {
               final range = await pickNepaliDateRange(
@@ -80,12 +64,12 @@ class HistoryFilterForm extends StatelessWidget {
                 firstDate: DateTime(2020),
                 lastDate: DateTime(2050),
                 initialDateRange:
-                controller.fromDate.value != null &&
-                    controller.toDate.value != null
+                    controller.fromDate.value != null &&
+                        controller.toDate.value != null
                     ? DateTimeRange(
-                  start: controller.fromDate.value!,
-                  end: controller.toDate.value!,
-                )
+                        start: controller.fromDate.value!,
+                        end: controller.toDate.value!,
+                      )
                     : null,
               );
 
@@ -94,12 +78,8 @@ class HistoryFilterForm extends StatelessWidget {
               }
             },
             child: InputDecorator(
-              decoration: const InputDecoration(
-                labelText: 'Date Range',
-              ),
-              child: Text(
-                _dateRangeText(),
-              ),
+              decoration: const InputDecoration(labelText: 'Date Range'),
+              child: Text(_dateRangeText()),
             ),
           ),
         ),
@@ -112,10 +92,7 @@ class HistoryFilterForm extends StatelessWidget {
               child: const Text('Clear'),
             ),
             const SizedBox(width: 8),
-            ElevatedButton(
-              onPressed: Get.back,
-              child: const Text('Apply'),
-            ),
+            ElevatedButton(onPressed: Get.back, child: const Text('Apply')),
           ],
         ),
       ],

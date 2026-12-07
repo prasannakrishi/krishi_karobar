@@ -39,7 +39,7 @@ abstract class ExpenseUidRemote {
 /// its counters are not touched.
 class FirebaseExpenseUidRemote implements ExpenseUidRemote {
   FirebaseExpenseUidRemote({DatabaseReference? databaseReference})
-      : _db = databaseReference ?? _defaultDbRef();
+    : _db = databaseReference ?? _defaultDbRef();
 
   final DatabaseReference _db;
 
@@ -79,8 +79,9 @@ class FirebaseExpenseUidRemote implements ExpenseUidRemote {
     required String vehicleCode,
     required int nepaliYear,
   }) async {
-    final result =
-        await _counter(vehicleCode, nepaliYear).runTransaction((data) {
+    final result = await _counter(vehicleCode, nepaliYear).runTransaction((
+      data,
+    ) {
       final current = _read(data);
       if (current == _invalid) return Transaction.abort();
       return Transaction.success((current ?? 0) + 1);
@@ -99,8 +100,9 @@ class FirebaseExpenseUidRemote implements ExpenseUidRemote {
     required int nepaliYear,
     required int sequence,
   }) async {
-    final result =
-        await _counter(vehicleCode, nepaliYear).runTransaction((data) {
+    final result = await _counter(vehicleCode, nepaliYear).runTransaction((
+      data,
+    ) {
       final current = _read(data);
       if (current == _invalid) return Transaction.abort();
 

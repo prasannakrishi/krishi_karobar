@@ -57,9 +57,9 @@ class WorkspaceAccess {
   }
 
   Map<String, Object?> toMap() => {
-        'userType': userType,
-        'roles': List<String>.from(roles),
-        'vehicleIds': List<String>.from(vehicleIds),
-        'allVehicles': allVehicles,
-      };
+    'userType': userType,
+    'roles': List<String>.from(roles),
+    'vehicleIds': List<String>.from(vehicleIds),
+    'allVehicles': allVehicles,
+  };
 }

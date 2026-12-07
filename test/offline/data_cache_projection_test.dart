@@ -29,68 +29,66 @@ UserModel _user(
   String id, {
   String userType = UserTypes.organization,
   List<String> roles = const ['admin'],
-}) =>
-    UserModel(
-      id: id,
-      uId: 'U-$id',
-      nId: 'n-$id',
-      fullname: 'User $id',
-      phone: '98000$id',
-      userType: userType,
-      roles: roles,
-      createdAt: DateTime.utc(2026, 12, 1),
-    );
+}) => UserModel(
+  id: id,
+  uId: 'U-$id',
+  nId: 'n-$id',
+  fullname: 'User $id',
+  phone: '98000$id',
+  userType: userType,
+  roles: roles,
+  createdAt: DateTime.utc(2026, 12, 1),
+);
 
 WorkspaceScope _scope(String owner) => WorkspaceScope(
-      environment: 'dev',
-      ownerUserId: owner,
-      authUid: 'auth-$owner',
-    );
+  environment: 'dev',
+  ownerUserId: owner,
+  authUid: 'auth-$owner',
+);
 
 Map<String, Object?> _customer(
   String id, {
   String name = 'Ram',
   String updatedAt = '2026-12-01T00:00:00.000Z',
-}) =>
-    {
-      'id': id,
-      'uId': 'C-$id',
-      'name': name,
-      'address': 'Kathmandu',
-      'createdAt': '2026-12-01T00:00:00.000Z',
-      'createdBy': 'creator-1',
-      'updatedAt': updatedAt,
-    };
+}) => {
+  'id': id,
+  'uId': 'C-$id',
+  'name': name,
+  'address': 'Kathmandu',
+  'createdAt': '2026-12-01T00:00:00.000Z',
+  'createdBy': 'creator-1',
+  'updatedAt': updatedAt,
+};
 
 Map<String, Object?> _activity(String id, {String vehicleId = 'veh-1'}) => {
-      'id': id,
-      'uId': 'A-$id',
-      'customerId': 'c1',
-      'vehicleId': vehicleId,
-      'serviceId': 'svc-1',
-      'supervisorId': 'sup-1',
-      'createdBy': 'creator-1',
-      // An unpaid balance keeps the activity inside the cache's record
-      // scope (today / has due / live), whatever today's date is.
-      'amount': 500,
-      'paidAmount': 0,
-      'createdAt': '2026-12-01T00:00:00.000Z',
-      'updatedAt': '2026-12-01T00:00:00.000Z',
-    };
+  'id': id,
+  'uId': 'A-$id',
+  'customerId': 'c1',
+  'vehicleId': vehicleId,
+  'serviceId': 'svc-1',
+  'supervisorId': 'sup-1',
+  'createdBy': 'creator-1',
+  // An unpaid balance keeps the activity inside the cache's record
+  // scope (today / has due / live), whatever today's date is.
+  'amount': 500,
+  'paidAmount': 0,
+  'createdAt': '2026-12-01T00:00:00.000Z',
+  'updatedAt': '2026-12-01T00:00:00.000Z',
+};
 
 Map<String, Object?> _expense(String id) => {
-      'id': id,
-      'uId': 'E-$id',
-      'createdAt': '2026-12-01T00:00:00.000Z',
-    };
+  'id': id,
+  'uId': 'E-$id',
+  'createdAt': '2026-12-01T00:00:00.000Z',
+};
 
 Map<String, Object?> _payment(String id) => {
-      'id': id,
-      'uId': 'P-$id',
-      'customerId': 'c1',
-      'amount': 100,
-      'receivedBy': 'u1',
-    };
+  'id': id,
+  'uId': 'P-$id',
+  'customerId': 'c1',
+  'amount': 100,
+  'receivedBy': 'u1',
+};
 
 void main() {
   late Database db;
@@ -99,10 +97,10 @@ void main() {
   late String authUid;
 
   Future<void> open(String owner) => storage.workspaces.open(
-        _scope(owner),
-        ownerPhone: '98000$owner',
-        access: _access,
-      );
+    _scope(owner),
+    ownerPhone: '98000$owner',
+    access: _access,
+  );
 
   Future<void> save(
     String owner,
@@ -215,16 +213,18 @@ void main() {
     test('the same record id in two workspaces stays separate', () async {
       await save('u1', 'customers', _customer('c1', name: 'From u1'));
       final now = DateTime.utc(2026, 12, 1);
-      await storage.records.put(LocalRecord(
-        workspaceId: 'dev|u2',
-        entityType: SyncEntity.customer,
-        recordId: 'c1',
-        data: _customer('c1', name: 'From u2'),
-        isNew: true,
-        revision: 1,
-        createdAt: now,
-        updatedAt: now,
-      ));
+      await storage.records.put(
+        LocalRecord(
+          workspaceId: 'dev|u2',
+          entityType: SyncEntity.customer,
+          recordId: 'c1',
+          data: _customer('c1', name: 'From u2'),
+          isNew: true,
+          revision: 1,
+          createdAt: now,
+          updatedAt: now,
+        ),
+      );
 
       final u1 = await storage.records.get('dev|u1', 'customer', 'c1');
       final u2 = await storage.records.get('dev|u2', 'customer', 'c1');
@@ -292,16 +292,15 @@ void main() {
       await save(
         'u1',
         'customers',
-        _customer(
-          'c1',
-          name: 'Edited',
-          updatedAt: '2026-12-02T00:00:00.000Z',
-        ),
+        _customer('c1', name: 'Edited', updatedAt: '2026-12-02T00:00:00.000Z'),
         isNew: false,
       );
 
-      final row = await storage.localRecords
-          .getRecord(_scope('u1'), 'customers', 'c1');
+      final row = await storage.localRecords.getRecord(
+        _scope('u1'),
+        'customers',
+        'c1',
+      );
       expect(row!.data['name'], 'Edited');
       expect(row.isNew, isTrue, reason: 'a create stays a create');
     });
@@ -337,11 +336,7 @@ void main() {
       await save(
         'u1',
         'customers',
-        _customer(
-          'c1',
-          name: 'Shyam',
-          updatedAt: '2026-12-02T00:00:00.000Z',
-        ),
+        _customer('c1', name: 'Shyam', updatedAt: '2026-12-02T00:00:00.000Z'),
         isNew: false,
       );
       await cache.refreshLocalProjection();
@@ -491,36 +486,35 @@ void main() {
       expect(cache.customers.length, 1);
     });
 
-    test('added then removed ends removed; removed then added ends present',
-        () async {
-      await cache.initializeForUser(_user('u1'));
+    test(
+      'added then removed ends removed; removed then added ends present',
+      () async {
+        await cache.initializeForUser(_user('u1'));
 
-      final added = remoteCustomer(_customer('c1'));
-      final removed = cache.debugRemoveRemote<CustomerModel>(
-        path: 'customers',
-        id: 'c1',
-      );
-      await Future.wait([added, removed]);
-      expect(cache.customers.containsKey('c1'), isFalse);
+        final added = remoteCustomer(_customer('c1'));
+        final removed = cache.debugRemoveRemote<CustomerModel>(
+          path: 'customers',
+          id: 'c1',
+        );
+        await Future.wait([added, removed]);
+        expect(cache.customers.containsKey('c1'), isFalse);
 
-      final removedAgain = cache.debugRemoveRemote<CustomerModel>(
-        path: 'customers',
-        id: 'c2',
-      );
-      final addedAgain = remoteCustomer(_customer('c2'));
-      await Future.wait([removedAgain, addedAgain]);
-      expect(cache.customers.containsKey('c2'), isTrue);
-    });
+        final removedAgain = cache.debugRemoveRemote<CustomerModel>(
+          path: 'customers',
+          id: 'c2',
+        );
+        final addedAgain = remoteCustomer(_customer('c2'));
+        await Future.wait([removedAgain, addedAgain]);
+        expect(cache.customers.containsKey('c2'), isTrue);
+      },
+    );
 
     test('a remote delete removes the record and its snapshot', () async {
       await putSynced('c1');
       await cache.initializeForUser(_user('u1'));
       expect(cache.customers.containsKey('c1'), isTrue);
 
-      await cache.debugRemoveRemote<CustomerModel>(
-        path: 'customers',
-        id: 'c1',
-      );
+      await cache.debugRemoveRemote<CustomerModel>(path: 'customers', id: 'c1');
 
       expect(cache.customers.containsKey('c1'), isFalse);
       expect(await storage.snapshots.get('dev|u1', 'customers', 'c1'), isNull);
@@ -530,10 +524,7 @@ void main() {
       await save('u1', 'customers', _customer('c1', name: 'Local edit'));
       await cache.initializeForUser(_user('u1'));
 
-      await cache.debugRemoveRemote<CustomerModel>(
-        path: 'customers',
-        id: 'c1',
-      );
+      await cache.debugRemoveRemote<CustomerModel>(path: 'customers', id: 'c1');
 
       expect(cache.customers['c1']!.name, 'Local edit');
       expect(

@@ -9,15 +9,14 @@ class SyncQueueDao {
   SyncQueueDao(this._db);
 
   final Database _db;
-  final StoreRef<String, Map<String, Object?>> _store =
-      stringMapStoreFactory.store(OfflineStores.syncQueue);
+  final StoreRef<String, Map<String, Object?>> _store = stringMapStoreFactory
+      .store(OfflineStores.syncQueue);
 
   DatabaseClient _c(DatabaseClient? client) => client ?? _db;
 
   /// Emits whenever the queue store changes (and once on subscription).
   /// Read-only: listeners only re-read; nothing here writes.
-  Stream<void> changes() =>
-      _store.query().onSnapshots(_db).map<void>((_) {});
+  Stream<void> changes() => _store.query().onSnapshots(_db).map<void>((_) {});
 
   Future<SyncQueueEntry?> get(
     String workspaceId,
@@ -135,7 +134,8 @@ class SyncQueueDao {
       return entry;
     }
 
-    final reopen = existing.status == QueueStatus.failed ||
+    final reopen =
+        existing.status == QueueStatus.failed ||
         existing.status == QueueStatus.blocked;
 
     if (!reopen) return existing;
@@ -178,7 +178,8 @@ class SyncQueueDao {
       return entry;
     }
 
-    final keepStatus = existing.status == QueueStatus.syncing ||
+    final keepStatus =
+        existing.status == QueueStatus.syncing ||
         existing.status == QueueStatus.conflict;
 
     final updated = existing.copyWith(
@@ -259,10 +260,7 @@ class SyncQueueDao {
     DatabaseClient? client,
   }) {
     return _update(workspaceId, entityType, recordId, client, (entry) {
-      return entry.copyWith(
-        status: QueueStatus.blocked,
-        lastError: message,
-      );
+      return entry.copyWith(status: QueueStatus.blocked, lastError: message);
     });
   }
 
@@ -351,10 +349,7 @@ class SyncQueueDao {
 
     for (final entry in stuck) {
       await _put(
-        entry.copyWith(
-          status: QueueStatus.pending,
-          clearNextAttemptAt: true,
-        ),
+        entry.copyWith(status: QueueStatus.pending, clearNextAttemptAt: true),
         client,
       );
     }

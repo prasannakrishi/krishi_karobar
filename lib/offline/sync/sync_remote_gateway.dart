@@ -41,11 +41,7 @@ abstract class SyncRemoteGateway {
 
   /// Merges [patch] into `path/id` (existing fields not in [patch] are
   /// kept).
-  Future<void> mergeRecord(
-    String path,
-    String id,
-    Map<String, Object?> patch,
-  );
+  Future<void> mergeRecord(String path, String id, Map<String, Object?> patch);
 
   /// Removes `path/id`. Idempotent: deleting a record that does not exist
   /// succeeds, so a retry after a lost acknowledgement is safe. A failure
@@ -58,8 +54,8 @@ class FirebaseSyncRemoteGateway implements SyncRemoteGateway {
     FirebaseService? firebaseService,
     DatabaseReference? databaseReference,
     this.timeout = const Duration(seconds: 20),
-  })  : _service = firebaseService ?? FirebaseService(),
-        _db = databaseReference ?? _defaultDbRef() {
+  }) : _service = firebaseService ?? FirebaseService(),
+       _db = databaseReference ?? _defaultDbRef() {
     _initConnectionListener();
   }
 
@@ -81,15 +77,20 @@ class FirebaseSyncRemoteGateway implements SyncRemoteGateway {
 
   void _initConnectionListener() {
     _connectionSub?.cancel();
-    _connectionSub = _db.child('.info/connected').onValue.listen(
-      (event) {
-        _connected = event.snapshot.value == true;
-        debugPrint('[GATEWAY_CONNECTION_STATE_UPDATED] connected=$_connected');
-      },
-      onError: (_) {
-        _connected = false;
-      },
-    );
+    _connectionSub = _db
+        .child('.info/connected')
+        .onValue
+        .listen(
+          (event) {
+            _connected = event.snapshot.value == true;
+            debugPrint(
+              '[GATEWAY_CONNECTION_STATE_UPDATED] connected=$_connected',
+            );
+          },
+          onError: (_) {
+            _connected = false;
+          },
+        );
   }
 
   /// Transactions wait for the server instead of failing offline, so every
@@ -98,22 +99,21 @@ class FirebaseSyncRemoteGateway implements SyncRemoteGateway {
 
   @override
   Stream<bool> connectionChanges() {
-    return _db
-        .child('.info/connected')
-        .onValue
-        .map((event) {
-          final val = event.snapshot.value == true;
-          _connected = val;
-          return val;
-        });
+    return _db.child('.info/connected').onValue.map((event) {
+      final val = event.snapshot.value == true;
+      _connected = val;
+      return val;
+    });
   }
 
   @override
   Future<bool> isConnected() async {
     if (_connected) return true;
     try {
-      final snapshot =
-          await _db.child('.info/connected').get().timeout(const Duration(seconds: 3));
+      final snapshot = await _db
+          .child('.info/connected')
+          .get()
+          .timeout(const Duration(seconds: 3));
       _connected = snapshot.value == true;
       return _connected;
     } catch (_) {
@@ -137,10 +137,13 @@ class FirebaseSyncRemoteGateway implements SyncRemoteGateway {
     _requireSegment(id, 'id');
 
     try {
-      final result = await _db.child('$path/$id').runTransaction((current) {
-        if (current != null) return Transaction.abort();
-        return Transaction.success(deepCopyMap(payload));
-      }).timeout(timeout);
+      final result = await _db
+          .child('$path/$id')
+          .runTransaction((current) {
+            if (current != null) return Transaction.abort();
+            return Transaction.success(deepCopyMap(payload));
+          })
+          .timeout(timeout);
 
       return result.committed
           ? RemoteCreateResult.created

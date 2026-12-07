@@ -20,19 +20,12 @@ class PaymentHistoryCard extends StatelessWidget {
     final payment = controller.filteredPayments[index];
 
     return Card(
-      margin: const EdgeInsets.symmetric(
-        horizontal: 8,
-        vertical: 4,
-      ),
+      margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       child: ListTile(
-        leading: const CircleAvatar(
-          child: Icon(Iconsax.receipt_item),
-        ),
+        leading: const CircleAvatar(child: Icon(Iconsax.receipt_item)),
         title: Text(
           controller.customerName(payment.customerId),
-          style: const TextStyle(
-            fontWeight: FontWeight.bold,
-          ),
+          style: const TextStyle(fontWeight: FontWeight.bold),
         ),
         subtitle: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -40,12 +33,10 @@ class PaymentHistoryCard extends StatelessWidget {
             Text(payment.uId),
             Text(
               '${controller.paymentMethodName(payment.paymentMethod)}'
-                  ' • ${controller.formatDate(payment.paidAt)}',
+              ' • ${controller.formatDate(payment.paidAt)}',
             ),
             if (payment.referenceNo != null)
-              Text(
-                'Ref: ${payment.referenceNo}',
-              ),
+              Text('Ref: ${payment.referenceNo}'),
           ],
         ),
         trailing: Column(
@@ -54,19 +45,13 @@ class PaymentHistoryCard extends StatelessWidget {
           children: [
             Text(
               controller.formatMoney(payment.amount),
-              style: const TextStyle(
-                fontWeight: FontWeight.bold,
-              ),
+              style: const TextStyle(fontWeight: FontWeight.bold),
             ),
             IconButton(
               visualDensity: VisualDensity.compact,
               tooltip: 'View Receipt',
               onPressed: () {
-                Get.dialog(
-                  PaymentSlip(
-                    payment: payment,
-                  ),
-                );
+                Get.dialog(PaymentSlip(payment: payment));
               },
               icon: const Icon(Iconsax.receipt),
             ),

@@ -15,20 +15,20 @@ class LocationSyncAdapter extends SyncAdapter {
   });
 
   const LocationSyncAdapter.activity()
-      : this._(
-          entityType: SyncEntity.activityLocation,
-          remotePath: 'activity_locations',
-          parentEntityType: SyncEntity.activity,
-          dependencyRank: 25,
-        );
+    : this._(
+        entityType: SyncEntity.activityLocation,
+        remotePath: 'activity_locations',
+        parentEntityType: SyncEntity.activity,
+        dependencyRank: 25,
+      );
 
   const LocationSyncAdapter.expense()
-      : this._(
-          entityType: SyncEntity.expenseLocation,
-          remotePath: 'expense_locations',
-          parentEntityType: SyncEntity.expense,
-          dependencyRank: 35,
-        );
+    : this._(
+        entityType: SyncEntity.expenseLocation,
+        remotePath: 'expense_locations',
+        parentEntityType: SyncEntity.expense,
+        dependencyRank: 35,
+      );
 
   @override
   final String entityType;

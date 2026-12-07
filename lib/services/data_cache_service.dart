@@ -35,8 +35,8 @@ class DataCacheService extends GetxController {
   DataCacheService({
     FirebaseService? firebaseService,
     String Function()? authUidProvider,
-  })  : _firebaseService = firebaseService ?? FirebaseService(),
-        _authUidProvider = authUidProvider ?? OfflineStorage.requireAuthUid;
+  }) : _firebaseService = firebaseService ?? FirebaseService(),
+       _authUidProvider = authUidProvider ?? OfflineStorage.requireAuthUid;
 
   final FirebaseService _firebaseService;
   final String Function() _authUidProvider;
@@ -186,7 +186,9 @@ class DataCacheService extends GetxController {
                   .map((vehicle) => vehicle.id),
             ),
           );
-          debugPrint('[SYNC_ENGINE_STARTED] Workspace activated successfully for user=${user.id}');
+          debugPrint(
+            '[SYNC_ENGINE_STARTED] Workspace activated successfully for user=${user.id}',
+          );
         }
       } catch (e) {
         debugPrint('DataCacheService activateWorkspace notice: $e');
@@ -335,9 +337,9 @@ class DataCacheService extends GetxController {
     // projected, so a patch never replaces a complete record with an
     // empty-looking one.
     Map<String, dynamic> merged(Map<String, dynamic>? base) => {
-          ...?base,
-          ...record.data,
-        };
+      ...?base,
+      ...record.data,
+    };
 
     try {
       switch (SyncEntity.canonical(record.entityType)) {
@@ -476,10 +478,7 @@ class DataCacheService extends GetxController {
     final isWindowed = limitToLast != null;
 
     try {
-      final query = _firebaseService.getQuery(
-        path,
-        limitToLast: limitToLast,
-      );
+      final query = _firebaseService.getQuery(path, limitToLast: limitToLast);
 
       _listeners.add(
         query.onChildAdded.listen(
@@ -489,7 +488,8 @@ class DataCacheService extends GetxController {
             snapshot: event.snapshot,
             fromMap: fromMap,
           ),
-          onError: (e) => debugPrint('DataCacheService $path onChildAdded notice: $e'),
+          onError: (e) =>
+              debugPrint('DataCacheService $path onChildAdded notice: $e'),
         ),
       );
 
@@ -501,7 +501,8 @@ class DataCacheService extends GetxController {
             snapshot: event.snapshot,
             fromMap: fromMap,
           ),
-          onError: (e) => debugPrint('DataCacheService $path onChildChanged notice: $e'),
+          onError: (e) =>
+              debugPrint('DataCacheService $path onChildChanged notice: $e'),
         ),
       );
 
@@ -513,7 +514,8 @@ class DataCacheService extends GetxController {
             snapshot: event.snapshot,
             isWindowed: isWindowed,
           ),
-          onError: (e) => debugPrint('DataCacheService $path onChildRemoved notice: $e'),
+          onError: (e) =>
+              debugPrint('DataCacheService $path onChildRemoved notice: $e'),
         ),
       );
     } catch (e) {
@@ -775,8 +777,8 @@ class DataCacheService extends GetxController {
               data: data,
             )
             .catchError((Object e) {
-          debugPrint('DataCacheService snapshot save notice: $e');
-        }),
+              debugPrint('DataCacheService snapshot save notice: $e');
+            }),
       );
     }
   }
@@ -799,7 +801,9 @@ class DataCacheService extends GetxController {
       )) {
         return false;
       }
-      final isToday = isTodayDateTime(record.createdAt) || isTodayDateTime(record.startTime);
+      final isToday =
+          isTodayDateTime(record.createdAt) ||
+          isTodayDateTime(record.startTime);
       final hasDue = (record.amount - record.paidAmount) > 0;
       final isLive = record.isLive;
       return isToday || hasDue || isLive;
@@ -921,15 +925,11 @@ class DataCacheService extends GetxController {
   Future<void> _cancelListeners() async {
     if (_listeners.isEmpty) return;
 
-    final listeners = List<StreamSubscription<DatabaseEvent>>.from(
-      _listeners,
-    );
+    final listeners = List<StreamSubscription<DatabaseEvent>>.from(_listeners);
 
     _listeners.clear();
 
-    await Future.wait(
-      listeners.map((listener) => listener.cancel()),
-    );
+    await Future.wait(listeners.map((listener) => listener.cancel()));
   }
 
   RxMap<String, T> getCache<T>(String path) {
@@ -959,18 +959,14 @@ class DataCacheService extends GetxController {
     return getCache<T>(path)[id.trim()];
   }
 
-  T? getRecordByValue<T>(String path,bool Function(T item) test,) {
+  T? getRecordByValue<T>(String path, bool Function(T item) test) {
     for (final item in getCache<T>(path).values) {
       if (test(item)) return item;
     }
     return null;
   }
 
-  void _logError(
-      String operation,
-      String? path,
-      Object error,
-      ) {
+  void _logError(String operation, String? path, Object error) {
     if (!kDebugMode) return;
 
     final location = path == null ? '' : ' [$path]';

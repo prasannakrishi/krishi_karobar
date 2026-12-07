@@ -88,12 +88,15 @@ class OfflineSchema {
 
   static final _ops = stringMapStoreFactory.store(OfflineStores.opsRecords);
   static final _queue = stringMapStoreFactory.store(OfflineStores.syncQueue);
-  static final _conflicts =
-      stringMapStoreFactory.store(OfflineStores.syncConflicts);
-  static final _snapshots =
-      stringMapStoreFactory.store(OfflineStores.refSnapshot);
-  static final _quarantine =
-      stringMapStoreFactory.store(OfflineStores.migrationQuarantine);
+  static final _conflicts = stringMapStoreFactory.store(
+    OfflineStores.syncConflicts,
+  );
+  static final _snapshots = stringMapStoreFactory.store(
+    OfflineStores.refSnapshot,
+  );
+  static final _quarantine = stringMapStoreFactory.store(
+    OfflineStores.migrationQuarantine,
+  );
 
   /// v1/v2 keys: `entityType|recordId`, no workspace part.
   static String _legacyKey(String entityType, String recordId) =>
@@ -179,7 +182,9 @@ class OfflineSchema {
         ),
       );
       for (final conflict in related) {
-        await _conflicts.record(conflict.key).put(
+        await _conflicts
+            .record(conflict.key)
+            .put(
               txn,
               Map<String, Object?>.from(conflict.value)
                 ..['entityType'] = type
@@ -259,8 +264,9 @@ class OfflineSchema {
     if (current == null) return;
 
     final migrated = Map<String, Object?>.from(current)
-      ..['workspaceId'] =
-          _targetWorkspace(current['workspaceId']?.toString() ?? '')
+      ..['workspaceId'] = _targetWorkspace(
+        current['workspaceId']?.toString() ?? '',
+      )
       ..remove('vehicleId');
     await store.record('current').put(txn, migrated);
   }
@@ -329,7 +335,8 @@ class OfflineSchema {
         final entryKeyed = _recordKey(oldKey, entry.value);
         if (entryKeyed.reason != null || entryKeyed.newKey != keyed.newKey) {
           reason = 'record-queue-mismatch';
-          detail = 'the record and its queue entry name different workspaces '
+          detail =
+              'the record and its queue entry name different workspaces '
               'or records';
         }
       }
@@ -349,43 +356,51 @@ class OfflineSchema {
       if (reason == null) {
         final newKey = keyed.newKey!;
         claimed[OfflineStores.opsRecords]![newKey] = oldKey;
-        plan.add(_Step.move(
-          OfflineStores.opsRecords,
-          oldKey,
-          newKey,
-          Map<String, Object?>.from(snap.value)
-            ..['entityType'] = keyed.entityType,
-        ));
+        plan.add(
+          _Step.move(
+            OfflineStores.opsRecords,
+            oldKey,
+            newKey,
+            Map<String, Object?>.from(snap.value)
+              ..['entityType'] = keyed.entityType,
+          ),
+        );
 
         if (entry != null) {
           handledQueue.add(oldKey);
           claimed[OfflineStores.syncQueue]![newKey] = oldKey;
-          plan.add(_Step.move(
-            OfflineStores.syncQueue,
-            oldKey,
-            newKey,
-            Map<String, Object?>.from(entry.value)
-              ..['entityType'] = keyed.entityType
-              ..['queueId'] = newKey,
-          ));
+          plan.add(
+            _Step.move(
+              OfflineStores.syncQueue,
+              oldKey,
+              newKey,
+              Map<String, Object?>.from(entry.value)
+                ..['entityType'] = keyed.entityType
+                ..['queueId'] = newKey,
+            ),
+          );
         }
       } else {
-        plan.add(_Step.quarantine(
-          OfflineStores.opsRecords,
-          oldKey,
-          snap.value,
-          reason,
-          detail,
-        ));
+        plan.add(
+          _Step.quarantine(
+            OfflineStores.opsRecords,
+            oldKey,
+            snap.value,
+            reason,
+            detail,
+          ),
+        );
         if (entry != null) {
           handledQueue.add(oldKey);
-          plan.add(_Step.quarantine(
-            OfflineStores.syncQueue,
-            oldKey,
-            entry.value,
-            'paired-record-quarantined',
-            'its record was quarantined: $reason',
-          ));
+          plan.add(
+            _Step.quarantine(
+              OfflineStores.syncQueue,
+              oldKey,
+              entry.value,
+              'paired-record-quarantined',
+              'its record was quarantined: $reason',
+            ),
+          );
         }
       }
     }
@@ -408,22 +423,26 @@ class OfflineSchema {
       if (reason == null) {
         final newKey = keyed.newKey!;
         claimed[OfflineStores.syncQueue]![newKey] = oldKey;
-        plan.add(_Step.move(
-          OfflineStores.syncQueue,
-          oldKey,
-          newKey,
-          Map<String, Object?>.from(snap.value)
-            ..['entityType'] = keyed.entityType
-            ..['queueId'] = newKey,
-        ));
+        plan.add(
+          _Step.move(
+            OfflineStores.syncQueue,
+            oldKey,
+            newKey,
+            Map<String, Object?>.from(snap.value)
+              ..['entityType'] = keyed.entityType
+              ..['queueId'] = newKey,
+          ),
+        );
       } else {
-        plan.add(_Step.quarantine(
-          OfflineStores.syncQueue,
-          oldKey,
-          snap.value,
-          reason,
-          detail,
-        ));
+        plan.add(
+          _Step.quarantine(
+            OfflineStores.syncQueue,
+            oldKey,
+            snap.value,
+            reason,
+            detail,
+          ),
+        );
       }
     }
 
@@ -443,21 +462,25 @@ class OfflineSchema {
       if (reason == null) {
         final newKey = keyed.newKey!;
         claimed[OfflineStores.syncConflicts]![newKey] = oldKey;
-        plan.add(_Step.move(
-          OfflineStores.syncConflicts,
-          oldKey,
-          newKey,
-          Map<String, Object?>.from(snap.value)
-            ..['conflictId'] = keyed.recordId,
-        ));
+        plan.add(
+          _Step.move(
+            OfflineStores.syncConflicts,
+            oldKey,
+            newKey,
+            Map<String, Object?>.from(snap.value)
+              ..['conflictId'] = keyed.recordId,
+          ),
+        );
       } else {
-        plan.add(_Step.quarantine(
-          OfflineStores.syncConflicts,
-          oldKey,
-          snap.value,
-          reason,
-          detail,
-        ));
+        plan.add(
+          _Step.quarantine(
+            OfflineStores.syncConflicts,
+            oldKey,
+            snap.value,
+            reason,
+            detail,
+          ),
+        );
       }
     }
 
@@ -477,20 +500,24 @@ class OfflineSchema {
       if (reason == null) {
         final newKey = keyed.newKey!;
         claimed[OfflineStores.refSnapshot]![newKey] = oldKey;
-        plan.add(_Step.move(
-          OfflineStores.refSnapshot,
-          oldKey,
-          newKey,
-          Map<String, Object?>.from(snap.value)..['type'] = keyed.entityType,
-        ));
+        plan.add(
+          _Step.move(
+            OfflineStores.refSnapshot,
+            oldKey,
+            newKey,
+            Map<String, Object?>.from(snap.value)..['type'] = keyed.entityType,
+          ),
+        );
       } else {
-        plan.add(_Step.quarantine(
-          OfflineStores.refSnapshot,
-          oldKey,
-          snap.value,
-          reason,
-          detail,
-        ));
+        plan.add(
+          _Step.quarantine(
+            OfflineStores.refSnapshot,
+            oldKey,
+            snap.value,
+            reason,
+            detail,
+          ),
+        );
       }
     }
 
@@ -522,12 +549,14 @@ class OfflineSchema {
         });
         await store.record(step.oldKey).delete(txn);
         quarantinedBy[step.store] = (quarantinedBy[step.store] ?? 0) + 1;
-        quarantined.add(QuarantinedRow(
-          store: step.store,
-          key: step.oldKey,
-          reason: step.reason!,
-          detail: step.detail,
-        ));
+        quarantined.add(
+          QuarantinedRow(
+            store: step.store,
+            key: step.oldKey,
+            reason: step.reason!,
+            detail: step.detail,
+          ),
+        );
       }
     }
 
@@ -658,13 +687,13 @@ class OfflineSchema {
 
 class _Keyed {
   const _Keyed(this.newKey, this.entityType, this.recordId)
-      : reason = null,
-        detail = null;
+    : reason = null,
+      detail = null;
 
   const _Keyed.bad(this.reason, this.detail)
-      : newKey = null,
-        entityType = '',
-        recordId = '';
+    : newKey = null,
+      entityType = '',
+      recordId = '';
 
   final String? newKey;
   final String entityType;
@@ -675,8 +704,8 @@ class _Keyed {
 
 class _Step {
   const _Step.move(this.store, this.oldKey, String this.newKey, this.value)
-      : reason = null,
-        detail = null;
+    : reason = null,
+      detail = null;
 
   const _Step.quarantine(
     this.store,

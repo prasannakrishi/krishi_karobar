@@ -18,9 +18,7 @@ import 'firebase_service.dart';
 import 'user_profile_resolver.dart';
 
 class SessionRestoreResult {
-  const SessionRestoreResult.restored()
-      : isRestored = true,
-        message = null;
+  const SessionRestoreResult.restored() : isRestored = true, message = null;
 
   const SessionRestoreResult.loginRequired([this.message]) : isRestored = false;
 
@@ -184,22 +182,26 @@ class SessionService extends GetxService with WidgetsBindingObserver {
   }
 
   void _backgroundProfileRefresh() {
-    _currentFirebaseUser().then((firebaseUser) {
-      if (firebaseUser != null) {
-        UserProfileResolver().resolve(firebaseUser).then((profile) {
-          _storage.write(_userSnapshotKey, profile.toMap());
-          LoginController.loginUser = profile;
-        }).catchError((_) {});
-      }
-    }).catchError((_) {});
+    _currentFirebaseUser()
+        .then((firebaseUser) {
+          if (firebaseUser != null) {
+            UserProfileResolver()
+                .resolve(firebaseUser)
+                .then((profile) {
+                  _storage.write(_userSnapshotKey, profile.toMap());
+                  LoginController.loginUser = profile;
+                })
+                .catchError((_) {});
+          }
+        })
+        .catchError((_) {});
   }
 
   Future<User?> _currentFirebaseUser() async {
     try {
-      return await _auth
-          .authStateChanges()
-          .first
-          .timeout(const Duration(seconds: 10));
+      return await _auth.authStateChanges().first.timeout(
+        const Duration(seconds: 10),
+      );
     } on TimeoutException {
       return _auth.currentUser;
     }

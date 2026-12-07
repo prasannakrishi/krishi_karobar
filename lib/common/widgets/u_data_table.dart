@@ -6,9 +6,7 @@ Widget uTableCell(Widget child, double width) {
   return SizedBox(
     width: width,
     height: 30,
-    child: MarqueeWidget(
-      child: child,
-    ),
+    child: MarqueeWidget(child: child),
   );
 }
 
@@ -128,19 +126,21 @@ class _UDataTableWidgetState extends State<UDataTableWidget> {
                 dataRowMaxHeight: 38.0,
                 dataRowMinHeight: 30.0,
                 columns: widget.columns
-                    .map((c) => DataColumn(
-                          label: SizedBox(
-                            width: 0,
-                            height: 0,
-                            child: Visibility(
-                              visible: false,
-                              maintainSize: true,
-                              maintainAnimation: true,
-                              maintainState: true,
-                              child: c,
-                            ),
+                    .map(
+                      (c) => DataColumn(
+                        label: SizedBox(
+                          width: 0,
+                          height: 0,
+                          child: Visibility(
+                            visible: false,
+                            maintainSize: true,
+                            maintainAnimation: true,
+                            maintainState: true,
+                            child: c,
                           ),
-                        ))
+                        ),
+                      ),
+                    )
                     .toList(),
                 rows: List.generate(widget.rowValues.length, (rowIndex) {
                   final selected = widget.selectedIndex == rowIndex;
@@ -152,23 +152,29 @@ class _UDataTableWidgetState extends State<UDataTableWidget> {
                       }
                     },
                     cells: widget.rowValues[rowIndex]
-                        .map((cellWidget) => DataCell(
-                              GestureDetector(
-                                behavior: HitTestBehavior.opaque,
-                                onLongPress: widget.onRowLongPress != null
-                                    ? () => widget.onRowLongPress!(rowIndex)
-                                    : null,
-                                onSecondaryTapUp: widget.onRowSecondaryTap != null
-                                    ? (details) =>
-                                        widget.onRowSecondaryTap!(rowIndex, details)
-                                    : null,
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                      vertical: 2, horizontal: 1),
-                                  child: cellWidget,
+                        .map(
+                          (cellWidget) => DataCell(
+                            GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onLongPress: widget.onRowLongPress != null
+                                  ? () => widget.onRowLongPress!(rowIndex)
+                                  : null,
+                              onSecondaryTapUp: widget.onRowSecondaryTap != null
+                                  ? (details) => widget.onRowSecondaryTap!(
+                                      rowIndex,
+                                      details,
+                                    )
+                                  : null,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 2,
+                                  horizontal: 1,
                                 ),
+                                child: cellWidget,
                               ),
-                            ))
+                            ),
+                          ),
+                        )
                         .toList(),
                   );
                 }),
@@ -245,7 +251,9 @@ class _MarqueeWidgetState extends State<MarqueeWidget>
       try {
         await _scrollController.animateTo(
           max,
-          duration: Duration(milliseconds: (max * 30).toInt().clamp(1000, 5000)),
+          duration: Duration(
+            milliseconds: (max * 30).toInt().clamp(1000, 5000),
+          ),
           curve: Curves.linear,
         );
         await Future.delayed(const Duration(seconds: 1));

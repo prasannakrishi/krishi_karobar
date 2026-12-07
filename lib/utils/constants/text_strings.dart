@@ -54,9 +54,11 @@ class UTexts {
 
   // Password
   static const forgetPasswordTitle = 'Forgot Password';
-  static const forgetPasswordSubTitle ='Enter your registered phone number and we will send you a password reset link.';
+  static const forgetPasswordSubTitle =
+      'Enter your registered phone number and we will send you a password reset link.';
   static const changeYourPasswordTitle = 'Password Reset Email Sent';
-  static const changeYourPasswordSubTitle ='We have sent a secure password reset link to your registered email address.';
+  static const changeYourPasswordSubTitle =
+      'We have sent a secure password reset link to your registered email address.';
   static const resendEmailIn = 'Resend email in';
 
   // Navigation

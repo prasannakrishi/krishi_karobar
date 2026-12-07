@@ -128,7 +128,8 @@ class HomeController extends GetxController {
             actCtrl.applyLocalFilters();
           }
         } else {
-          if (actCtrl.selectedVehicleIds.length != 1 || actCtrl.selectedVehicleIds.first != vId) {
+          if (actCtrl.selectedVehicleIds.length != 1 ||
+              actCtrl.selectedVehicleIds.first != vId) {
             actCtrl.selectedVehicleIds.assignAll([vId]);
             actCtrl.applyLocalFilters();
           }
@@ -318,8 +319,9 @@ class HomeController extends GetxController {
       final seen = <String>{};
       return _cache.vehicles.values.where((v) => seen.add(v.id)).toList();
     }
-    return _cache.vehicles.values.where((v) =>
-        v.ownerId == u.id || u.assignedVehicleIds.contains(v.id)).toList();
+    return _cache.vehicles.values
+        .where((v) => v.ownerId == u.id || u.assignedVehicleIds.contains(v.id))
+        .toList();
   }
 
   List<VehicleModel> get vehicles => assignedVehicles;
@@ -397,8 +399,9 @@ class HomeController extends GetxController {
   }
 
   List<ActivityModel> get _filteredActivities {
-    var acts = _cache.activities.values
-        .where((a) => a.status != ActivityStatus.cancelled);
+    var acts = _cache.activities.values.where(
+      (a) => a.status != ActivityStatus.cancelled,
+    );
 
     final currentUser = LoginController.loginUser;
     final assigned = assignedVehicles;
@@ -456,8 +459,10 @@ class HomeController extends GetxController {
     return _filteredActivities.length;
   }
 
-  double get dailyIncome => _filteredActivities.fold(0.0, (s, a) => s + a.paidAmount);
-  double get dailyExpense => _filteredExpenses.fold(0.0, (s, e) => s + e.amount);
+  double get dailyIncome =>
+      _filteredActivities.fold(0.0, (s, a) => s + a.paidAmount);
+  double get dailyExpense =>
+      _filteredExpenses.fold(0.0, (s, e) => s + e.amount);
   double get weeklyIncome => dailyIncome;
   double get weeklyExpense => dailyExpense;
   double get monthlyIncome => dailyIncome;
@@ -471,7 +476,9 @@ class HomeController extends GetxController {
         .where((a) => a.status != ActivityStatus.cancelled)
         .where((a) {
           final d = toNepaliCalendar(a.createdAt);
-          return d.year == today.year && d.month == today.month && d.day == today.day;
+          return d.year == today.year &&
+              d.month == today.month &&
+              d.day == today.day;
         })
         .length;
   }
@@ -482,7 +489,9 @@ class HomeController extends GetxController {
         .where((a) => a.status == ActivityStatus.running)
         .where((a) {
           final d = toNepaliCalendar(a.createdAt);
-          return d.year == today.year && d.month == today.month && d.day == today.day;
+          return d.year == today.year &&
+              d.month == today.month &&
+              d.day == today.day;
         })
         .length;
   }
@@ -493,7 +502,9 @@ class HomeController extends GetxController {
         .where((a) => a.status == ActivityStatus.completed)
         .where((a) {
           final d = toNepaliCalendar(a.createdAt);
-          return d.year == today.year && d.month == today.month && d.day == today.day;
+          return d.year == today.year &&
+              d.month == today.month &&
+              d.day == today.day;
         })
         .length;
   }
@@ -504,7 +515,9 @@ class HomeController extends GetxController {
         .where((a) => a.dueAmount > 0 && a.status != ActivityStatus.cancelled)
         .where((a) {
           final d = toNepaliCalendar(a.createdAt);
-          return d.year == today.year && d.month == today.month && d.day == today.day;
+          return d.year == today.year &&
+              d.month == today.month &&
+              d.day == today.day;
         })
         .length;
   }
@@ -515,7 +528,9 @@ class HomeController extends GetxController {
 
     for (final v in activeVehicles) {
       final vActs = _cache.activities.values
-          .where((a) => a.vehicleId == v.id && a.status != ActivityStatus.cancelled)
+          .where(
+            (a) => a.vehicleId == v.id && a.status != ActivityStatus.cancelled,
+          )
           .where((a) => _isDateInFilter(a.createdAt))
           .toList();
 
@@ -523,13 +538,15 @@ class HomeController extends GetxController {
       final servAmt = vActs.fold(0.0, (s, a) => s + a.amount);
       final dueAmt = vActs.fold(0.0, (s, a) => s + a.dueAmount);
 
-      items.add(VehiclePerformanceItem(
-        vehicleId: v.id,
-        vehicleNumber: v.number,
-        activitiesCount: count,
-        serviceAmount: servAmt,
-        dueAmount: dueAmt,
-      ));
+      items.add(
+        VehiclePerformanceItem(
+          vehicleId: v.id,
+          vehicleNumber: v.number,
+          activitiesCount: count,
+          serviceAmount: servAmt,
+          dueAmount: dueAmt,
+        ),
+      );
     }
 
     return items;
@@ -572,7 +589,8 @@ class HomeController extends GetxController {
 
   bool get isOffline {
     if (!Get.isRegistered<NetworkManager>()) return false;
-    return NetworkManager.instance.connectionStatus.value == ConnectivityResult.none;
+    return NetworkManager.instance.connectionStatus.value ==
+        ConnectivityResult.none;
   }
 
   /// Same rules as [syncStatusText]/[syncStatusColor], as a value.
@@ -589,7 +607,8 @@ class HomeController extends GetxController {
 
   String get syncStatusText {
     if (isOffline) return 'Offline';
-    if (pendingQueueCount.value > 0) return 'Waiting (${pendingQueueCount.value})';
+    if (pendingQueueCount.value > 0)
+      return 'Waiting (${pendingQueueCount.value})';
     return 'Online • Synced';
   }
 
@@ -601,7 +620,8 @@ class HomeController extends GetxController {
 
   Color get syncStatusBgColor {
     if (isOffline) return Colors.amber.withValues(alpha: 0.2);
-    if (pendingQueueCount.value > 0) return Colors.orange.withValues(alpha: 0.2);
+    if (pendingQueueCount.value > 0)
+      return Colors.orange.withValues(alpha: 0.2);
     return Colors.green.withValues(alpha: 0.15);
   }
 
@@ -654,7 +674,11 @@ class HomeController extends GetxController {
               children: [
                 const Text(
                   'Notifications',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF1B5E20)),
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF1B5E20),
+                  ),
                 ),
                 IconButton(
                   icon: const Icon(Icons.close),
@@ -667,9 +691,21 @@ class HomeController extends GetxController {
             Expanded(
               child: ListView(
                 children: [
-                  _notificationItem('Activity Started', 'Vehicle operation started successfully.', '10m ago'),
-                  _notificationItem('Payment Received', 'Collection recorded for recent activity.', '1h ago'),
-                  _notificationItem('System Synced', 'All offline records synchronized with server.', '3h ago'),
+                  _notificationItem(
+                    'Activity Started',
+                    'Vehicle operation started successfully.',
+                    '10m ago',
+                  ),
+                  _notificationItem(
+                    'Payment Received',
+                    'Collection recorded for recent activity.',
+                    '1h ago',
+                  ),
+                  _notificationItem(
+                    'System Synced',
+                    'All offline records synchronized with server.',
+                    '3h ago',
+                  ),
                 ],
               ),
             ),
@@ -686,16 +722,29 @@ class HomeController extends GetxController {
         children: [
           const CircleAvatar(
             backgroundColor: Color(0xFFE8F5E9),
-            child: Icon(Icons.notifications, color: Color(0xFF1B5E20), size: 20),
+            child: Icon(
+              Icons.notifications,
+              color: Color(0xFF1B5E20),
+              size: 20,
+            ),
           ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 13,
+                  ),
+                ),
                 const SizedBox(height: 2),
-                Text(subtitle, style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                Text(
+                  subtitle,
+                  style: const TextStyle(fontSize: 12, color: Colors.grey),
+                ),
               ],
             ),
           ),

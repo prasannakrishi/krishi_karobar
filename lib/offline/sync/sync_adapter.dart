@@ -77,7 +77,7 @@ class SyncAdapterContext {
 
   /// Reads a record from the reference snapshot (vehicle, service...).
   final Future<Map<String, Object?>?> Function(String type, String id)
-      reference;
+  reference;
 
   final ExpenseUidService expenseUid;
 
@@ -88,7 +88,8 @@ class SyncAdapterContext {
   final Future<String> Function({
     required String serviceType,
     required String vehicleUId,
-  }) generateActivityUid;
+  })
+  generateActivityUid;
 }
 
 /// Describes one entity type to the sync engine: where it lives, what it

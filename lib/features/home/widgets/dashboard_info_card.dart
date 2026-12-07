@@ -24,8 +24,9 @@ class DashboardInfoCard extends StatelessWidget {
         color: isTransparent ? Colors.transparent : Colors.white,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: isTransparent ? accentColor.withValues(alpha: 0.8) : const Color(
-              0x7EFDFDFD),
+          color: isTransparent
+              ? accentColor.withValues(alpha: 0.8)
+              : const Color(0x7EFDFDFD),
         ),
       ),
       child: Column(

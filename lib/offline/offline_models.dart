@@ -96,10 +96,10 @@ class WorkspaceInfo {
   bool get isLocked => state == WorkspaceState.locked;
 
   WorkspaceScope get scope => WorkspaceScope(
-        environment: environment,
-        ownerUserId: ownerUserId,
-        authUid: authUid,
-      );
+    environment: environment,
+    ownerUserId: ownerUserId,
+    authUid: authUid,
+  );
 
   WorkspaceInfo copyWith({
     String? authUid,
@@ -122,16 +122,16 @@ class WorkspaceInfo {
   }
 
   Map<String, Object?> toMap() => {
-        'workspaceId': workspaceId,
-        'environment': environment,
-        'ownerUserId': ownerUserId,
-        'authUid': authUid,
-        'ownerPhone': ownerPhone,
-        'state': state,
-        'createdAt': _iso(createdAt),
-        'updatedAt': _iso(updatedAt),
-        'access': access?.toMap(),
-      };
+    'workspaceId': workspaceId,
+    'environment': environment,
+    'ownerUserId': ownerUserId,
+    'authUid': authUid,
+    'ownerPhone': ownerPhone,
+    'state': state,
+    'createdAt': _iso(createdAt),
+    'updatedAt': _iso(updatedAt),
+    'access': access?.toMap(),
+  };
 }
 
 /// Sync health of a workspace. The workspace may only be cleared when
@@ -156,11 +156,11 @@ class WorkspaceCounts {
   int get unsynced => pending + failed + conflicts + orphanRecords;
 
   WorkspaceCounts operator +(WorkspaceCounts other) => WorkspaceCounts(
-        pending: pending + other.pending,
-        failed: failed + other.failed,
-        conflicts: conflicts + other.conflicts,
-        orphanRecords: orphanRecords + other.orphanRecords,
-      );
+    pending: pending + other.pending,
+    failed: failed + other.failed,
+    conflicts: conflicts + other.conflicts,
+    orphanRecords: orphanRecords + other.orphanRecords,
+  );
   bool get isClean => unsynced == 0;
 
   @override
@@ -253,11 +253,7 @@ class LocalRecord {
   bool get isDeleted => deletedAt != null;
 
   /// Sembast key: `environment|owner|entityType|recordId`.
-  static String keyOf(
-    String workspaceId,
-    String entityType,
-    String recordId,
-  ) =>
+  static String keyOf(String workspaceId, String entityType, String recordId) =>
       OfflineKeys.record(workspaceId, entityType, recordId);
 
   String get key => keyOf(workspaceId, entityType, recordId);
@@ -287,30 +283,31 @@ class LocalRecord {
       data: data ?? this.data,
       isNew: isNew ?? this.isNew,
       revision: revision ?? this.revision,
-      baseUpdatedAt:
-          clearBaseUpdatedAt ? null : (baseUpdatedAt ?? this.baseUpdatedAt),
+      baseUpdatedAt: clearBaseUpdatedAt
+          ? null
+          : (baseUpdatedAt ?? this.baseUpdatedAt),
       createdAt: createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
     );
   }
 
   Map<String, Object?> toMap() => {
-        'workspaceId': workspaceId,
-        'entityType': entityType,
-        'recordId': recordId,
-        'data': deepCopyMap(data),
-        'isNew': isNew,
-        'revision': revision,
-        'baseUpdatedAt': baseUpdatedAt,
-        'createdAt': _iso(createdAt),
-        'updatedAt': _iso(updatedAt),
-        'vehicleId': vehicleId,
-        'customerId': customerId,
-        'recordStatus': recordStatus,
-        'ownerType': ownerType,
-        'deletedAt': deletedAt == null ? null : _iso(deletedAt!),
-        'isDeleted': isDeleted,
-      };
+    'workspaceId': workspaceId,
+    'entityType': entityType,
+    'recordId': recordId,
+    'data': deepCopyMap(data),
+    'isNew': isNew,
+    'revision': revision,
+    'baseUpdatedAt': baseUpdatedAt,
+    'createdAt': _iso(createdAt),
+    'updatedAt': _iso(updatedAt),
+    'vehicleId': vehicleId,
+    'customerId': customerId,
+    'recordStatus': recordStatus,
+    'ownerType': ownerType,
+    'deletedAt': deletedAt == null ? null : _iso(deletedAt!),
+    'isDeleted': isDeleted,
+  };
 }
 
 /// What a user-requested delete did to a local record.
@@ -417,8 +414,9 @@ class SyncQueueEntry {
       attemptCount: attemptCount ?? this.attemptCount,
       createdAt: createdAt,
       lastAttemptAt: lastAttemptAt ?? this.lastAttemptAt,
-      nextAttemptAt:
-          clearNextAttemptAt ? null : (nextAttemptAt ?? this.nextAttemptAt),
+      nextAttemptAt: clearNextAttemptAt
+          ? null
+          : (nextAttemptAt ?? this.nextAttemptAt),
       lastError: clearError ? null : (lastError ?? this.lastError),
       lastErrorCategory: clearError
           ? null
@@ -428,22 +426,20 @@ class SyncQueueEntry {
   }
 
   Map<String, Object?> toMap() => {
-        'queueId': queueId,
-        'workspaceId': workspaceId,
-        'entityType': entityType,
-        'recordId': recordId,
-        'operation': operation,
-        'status': status,
-        'attemptCount': attemptCount,
-        'createdAt': _iso(createdAt),
-        'lastAttemptAt':
-            lastAttemptAt == null ? null : _iso(lastAttemptAt!),
-        'nextAttemptAt':
-            nextAttemptAt == null ? null : _iso(nextAttemptAt!),
-        'lastError': lastError,
-        'lastErrorCategory': lastErrorCategory,
-        'uidClaimed': uidClaimed,
-      };
+    'queueId': queueId,
+    'workspaceId': workspaceId,
+    'entityType': entityType,
+    'recordId': recordId,
+    'operation': operation,
+    'status': status,
+    'attemptCount': attemptCount,
+    'createdAt': _iso(createdAt),
+    'lastAttemptAt': lastAttemptAt == null ? null : _iso(lastAttemptAt!),
+    'nextAttemptAt': nextAttemptAt == null ? null : _iso(nextAttemptAt!),
+    'lastError': lastError,
+    'lastErrorCategory': lastErrorCategory,
+    'uidClaimed': uidClaimed,
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -516,17 +512,17 @@ class SyncConflict {
   }
 
   Map<String, Object?> toMap() => {
-        'conflictId': conflictId,
-        'workspaceId': workspaceId,
-        'entityType': entityType,
-        'recordId': recordId,
-        'conflictType': conflictType,
-        'status': status,
-        'detectedAt': _iso(detectedAt),
-        'resolvedAt': resolvedAt == null ? null : _iso(resolvedAt!),
-        'resolution': resolution,
-        'detail': detail,
-      };
+    'conflictId': conflictId,
+    'workspaceId': workspaceId,
+    'entityType': entityType,
+    'recordId': recordId,
+    'conflictType': conflictType,
+    'status': status,
+    'detectedAt': _iso(detectedAt),
+    'resolvedAt': resolvedAt == null ? null : _iso(resolvedAt!),
+    'resolution': resolution,
+    'detail': detail,
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -562,17 +558,18 @@ class LocalSequence {
   final DateTime updatedAt;
 
   /// The next number this device may hand out.
-  int get nextSequence => (lastIssuedSequence > lastKnownServerSequence
+  int get nextSequence =>
+      (lastIssuedSequence > lastKnownServerSequence
           ? lastIssuedSequence
           : lastKnownServerSequence) +
       1;
 
   Map<String, Object?> toMap() => {
-        'entityKey': entityKey,
-        'scopeKey': scopeKey,
-        'yearKey': yearKey,
-        'lastIssuedSequence': lastIssuedSequence,
-        'lastKnownServerSequence': lastKnownServerSequence,
-        'updatedAt': _iso(updatedAt),
-      };
+    'entityKey': entityKey,
+    'scopeKey': scopeKey,
+    'yearKey': yearKey,
+    'lastIssuedSequence': lastIssuedSequence,
+    'lastKnownServerSequence': lastKnownServerSequence,
+    'updatedAt': _iso(updatedAt),
+  };
 }

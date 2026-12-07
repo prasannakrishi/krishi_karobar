@@ -20,10 +20,8 @@ class AdminReauthException implements Exception {
   String toString() => message;
 }
 
-typedef ReauthenticateWithPassword = Future<void> Function(
-  String email,
-  String password,
-);
+typedef ReauthenticateWithPassword =
+    Future<void> Function(String email, String password);
 
 /// Confirms the signed-in user's password with Firebase Auth.
 ///
