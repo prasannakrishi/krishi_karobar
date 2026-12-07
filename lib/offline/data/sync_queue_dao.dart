@@ -328,9 +328,9 @@ class SyncQueueDao {
   }) {
     final encoded = jsonEncode(payload);
     return _update(workspaceId, entityType, recordId, client, (entry) {
-      final history = decodeSentPayloads(entry.sentPayloads)
-          .map((p) => jsonEncode(p))
-          .toList();
+      final history = decodeSentPayloads(
+        entry.sentPayloads,
+      ).map((p) => jsonEncode(p)).toList();
       if (history.isEmpty || history.last != encoded) history.add(encoded);
       final kept = history.length > 3
           ? history.sublist(history.length - 3)

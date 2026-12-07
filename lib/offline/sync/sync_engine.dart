@@ -220,9 +220,7 @@ class SyncEngine {
       final counts = await _storage.queue.countsByStatus(scope.workspaceId);
       final runnable = await _runnableCount(scope);
       _publish(pendingCount, runnable);
-      debugPrint(
-        '[SYNC_QUEUE_COUNTS] statusCounts=$counts runnable=$runnable',
-      );
+      debugPrint('[SYNC_QUEUE_COUNTS] statusCounts=$counts runnable=$runnable');
 
       if (runnable == 0 && !isManual) {
         _publish(progress, 1.0);
@@ -521,9 +519,7 @@ class SyncEngine {
           : await _remote.readRecord(adapter.remotePath, record.recordId);
       if (server == null ||
           !RecordComparator.matches(expected: payload, actual: server)) {
-        throw StateError(
-          'Firebase read-back did not match the saved payload.',
-        );
+        throw StateError('Firebase read-back did not match the saved payload.');
       }
       await _storage.localRecords.completeSync(
         scope,

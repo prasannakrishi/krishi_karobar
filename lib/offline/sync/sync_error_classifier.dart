@@ -167,10 +167,7 @@ class SyncErrorClassifier {
       );
     }
     if (_transientCodes.contains(code)) {
-      return SyncFailure(
-        category: SyncErrorCategory.network,
-        message: message,
-      );
+      return SyncFailure(category: SyncErrorCategory.network, message: message);
     }
     if (_permanentCodes.contains(code)) {
       return SyncFailure(

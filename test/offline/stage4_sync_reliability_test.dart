@@ -213,11 +213,7 @@ void main() {
       expect(remote.store['customers/c1']!['id'], 'c1');
       expect(await entry(SyncEntity.customer, 'c1'), isNull);
       expect(
-        await storage.localRecords.getRecord(
-          scope,
-          SyncEntity.customer,
-          'c1',
-        ),
+        await storage.localRecords.getRecord(scope, SyncEntity.customer, 'c1'),
         isNull,
       );
     });
@@ -266,8 +262,10 @@ void main() {
         ),
         1,
       );
-      expect((await entry(SyncEntity.customer, 'c1'))!.status,
-          QueueStatus.pending);
+      expect(
+        (await entry(SyncEntity.customer, 'c1'))!.status,
+        QueueStatus.pending,
+      );
     });
 
     test('a conflicted entry can not be reopened by a stale writer', () async {
@@ -290,30 +288,34 @@ void main() {
         category: SyncErrorCategory.network,
         message: 'late',
       );
-      expect((await entry(SyncEntity.customer, 'c1'))!.status,
-          QueueStatus.conflict);
+      expect(
+        (await entry(SyncEntity.customer, 'c1'))!.status,
+        QueueStatus.conflict,
+      );
     });
 
-    test('an entry left syncing by a dead worker is recovered by the next run',
-        () async {
-      await saveCustomer('c1');
-      final short = SyncEngine(
-        storage: storage,
-        remote: remote,
-        sequences: _FakeSequences(),
-        expenseUid: _FakeExpenseUid(),
-        staleLease: Duration.zero,
-      );
-      await short.start(scope);
-      await storage.queue.markSyncing(
-        scope.workspaceId,
-        SyncEntity.customer,
-        'c1',
-      );
-      await short.syncNow();
-      expect(remote.store.containsKey('customers/c1'), isTrue);
-      await short.dispose();
-    });
+    test(
+      'an entry left syncing by a dead worker is recovered by the next run',
+      () async {
+        await saveCustomer('c1');
+        final short = SyncEngine(
+          storage: storage,
+          remote: remote,
+          sequences: _FakeSequences(),
+          expenseUid: _FakeExpenseUid(),
+          staleLease: Duration.zero,
+        );
+        await short.start(scope);
+        await storage.queue.markSyncing(
+          scope.workspaceId,
+          SyncEntity.customer,
+          'c1',
+        );
+        await short.syncNow();
+        expect(remote.store.containsKey('customers/c1'), isTrue);
+        await short.dispose();
+      },
+    );
   });
 
   group('retry and recovery', () {
@@ -335,27 +337,29 @@ void main() {
       expect(remote.store.containsKey('customers/c1'), isTrue);
     });
 
-    test('permission denied fails once and is not retried automatically',
-        () async {
-      await saveCustomer('c1');
-      remote.failNextWrite = FirebaseException(
-        plugin: 'db',
-        code: 'permission-denied',
-      );
-      await engine.syncNow();
+    test(
+      'permission denied fails once and is not retried automatically',
+      () async {
+        await saveCustomer('c1');
+        remote.failNextWrite = FirebaseException(
+          plugin: 'db',
+          code: 'permission-denied',
+        );
+        await engine.syncNow();
 
-      final e = (await entry(SyncEntity.customer, 'c1'))!;
-      expect(e.status, QueueStatus.failed);
-      expect(e.lastErrorCategory, SyncErrorCategory.permission);
+        final e = (await entry(SyncEntity.customer, 'c1'))!;
+        expect(e.status, QueueStatus.failed);
+        expect(e.lastErrorCategory, SyncErrorCategory.permission);
 
-      await engine.syncNow();
-      expect(remote.createCalls, 1);
+        await engine.syncNow();
+        expect(remote.createCalls, 1);
 
-      // Manual retry runs it again.
-      await storage.queue.retryFailed(scope.workspaceId);
-      await engine.syncNow(isManual: true);
-      expect(remote.store.containsKey('customers/c1'), isTrue);
-    });
+        // Manual retry runs it again.
+        await storage.queue.retryFailed(scope.workspaceId);
+        await engine.syncNow(isManual: true);
+        expect(remote.store.containsKey('customers/c1'), isTrue);
+      },
+    );
 
     test('retries stop at the limit and keep the real category', () async {
       final limited = SyncEngine(
@@ -398,41 +402,49 @@ void main() {
       remote.connected = false;
       await engine.syncNow();
       expect(remote.createCalls, 0);
-      expect((await entry(SyncEntity.customer, 'c1'))!.status,
-          QueueStatus.pending);
+      expect(
+        (await entry(SyncEntity.customer, 'c1'))!.status,
+        QueueStatus.pending,
+      );
     });
   });
 
   group('idempotency', () {
-    test('write succeeded but acknowledgement lost: retry does not conflict',
-        () async {
-      await saveCustomer('c1');
-      remote.loseNextCreateAck = true;
-      await engine.syncNow();
+    test(
+      'write succeeded but acknowledgement lost: retry does not conflict',
+      () async {
+        await saveCustomer('c1');
+        remote.loseNextCreateAck = true;
+        await engine.syncNow();
 
-      expect(remote.store.containsKey('customers/c1'), isTrue);
-      expect((await entry(SyncEntity.customer, 'c1'))!.status,
-          QueueStatus.pending);
+        expect(remote.store.containsKey('customers/c1'), isTrue);
+        expect(
+          (await entry(SyncEntity.customer, 'c1'))!.status,
+          QueueStatus.pending,
+        );
 
-      await engine.syncNow(isManual: true);
+        await engine.syncNow(isManual: true);
 
-      expect(await entry(SyncEntity.customer, 'c1'), isNull);
-      expect(await storage.conflicts.listOpen(scope.workspaceId), isEmpty);
-      expect(remote.store.length, 1);
-    });
+        expect(await entry(SyncEntity.customer, 'c1'), isNull);
+        expect(await storage.conflicts.listOpen(scope.workspaceId), isEmpty);
+        expect(remote.store.length, 1);
+      },
+    );
 
-    test('lost acknowledgement then a local edit: server gets the edit',
-        () async {
-      await saveCustomer('c1');
-      remote.loseNextCreateAck = true;
-      await engine.syncNow();
+    test(
+      'lost acknowledgement then a local edit: server gets the edit',
+      () async {
+        await saveCustomer('c1');
+        remote.loseNextCreateAck = true;
+        await engine.syncNow();
 
-      await saveCustomer('c1', name: 'Ram Edited');
-      await engine.syncNow(isManual: true);
+        await saveCustomer('c1', name: 'Ram Edited');
+        await engine.syncNow(isManual: true);
 
-      expect(remote.store['customers/c1']!['name'], 'Ram Edited');
-      expect(await storage.conflicts.listOpen(scope.workspaceId), isEmpty);
-    });
+        expect(remote.store['customers/c1']!['name'], 'Ram Edited');
+        expect(await storage.conflicts.listOpen(scope.workspaceId), isEmpty);
+      },
+    );
 
     test('a different server record on the same id conflicts', () async {
       remote.store['customers/c1'] = {'id': 'c1', 'name': 'Someone Else'};
@@ -462,29 +474,33 @@ void main() {
   });
 
   group('dependencies', () {
-    test('child waits for a failed parent, then syncs after parent retry',
-        () async {
-      await saveCustomer('c1');
-      await saveActivity('a1', 'c1');
-      remote.failNextWrite = FirebaseException(
-        plugin: 'db',
-        code: 'permission-denied',
-      );
-      await engine.syncNow();
+    test(
+      'child waits for a failed parent, then syncs after parent retry',
+      () async {
+        await saveCustomer('c1');
+        await saveActivity('a1', 'c1');
+        remote.failNextWrite = FirebaseException(
+          plugin: 'db',
+          code: 'permission-denied',
+        );
+        await engine.syncNow();
 
-      expect((await entry(SyncEntity.customer, 'c1'))!.status,
-          QueueStatus.failed);
-      final child = (await entry(SyncEntity.activity, 'a1'))!;
-      expect(child.status, QueueStatus.blocked);
-      expect(child.blockedBy, 'customer/c1');
-      expect(child.attemptCount, 0);
-      expect(remote.store.containsKey('activities/a1'), isFalse);
+        expect(
+          (await entry(SyncEntity.customer, 'c1'))!.status,
+          QueueStatus.failed,
+        );
+        final child = (await entry(SyncEntity.activity, 'a1'))!;
+        expect(child.status, QueueStatus.blocked);
+        expect(child.blockedBy, 'customer/c1');
+        expect(child.attemptCount, 0);
+        expect(remote.store.containsKey('activities/a1'), isFalse);
 
-      await storage.queue.retryFailed(scope.workspaceId);
-      await engine.syncNow(isManual: true);
-      expect(remote.store.containsKey('customers/c1'), isTrue);
-      expect(remote.store.containsKey('activities/a1'), isTrue);
-    });
+        await storage.queue.retryFailed(scope.workspaceId);
+        await engine.syncNow(isManual: true);
+        expect(remote.store.containsKey('customers/c1'), isTrue);
+        expect(remote.store.containsKey('activities/a1'), isTrue);
+      },
+    );
 
     test('parent syncs before child in one run', () async {
       await saveActivity('a1', 'c1');
@@ -532,8 +548,10 @@ void main() {
         'c1',
       );
       expect(local!.data['name'], 'Local');
-      expect((await entry(SyncEntity.customer, 'c1'))!.status,
-          QueueStatus.conflict);
+      expect(
+        (await entry(SyncEntity.customer, 'c1'))!.status,
+        QueueStatus.conflict,
+      );
     });
 
     test('keep local retries on top of the seen server state', () async {
@@ -550,8 +568,9 @@ void main() {
         'updatedAt': '2026-12-02T00:00:00.000Z',
       };
       await engine.syncNow();
-      final conflict =
-          (await storage.conflicts.listOpen(scope.workspaceId)).single;
+      final conflict = (await storage.conflicts.listOpen(
+        scope.workspaceId,
+      )).single;
 
       await storage.localRecords.resolveConflict(
         scope,
@@ -564,35 +583,42 @@ void main() {
       expect(await storage.conflicts.listOpen(scope.workspaceId), isEmpty);
     });
 
-    test('keep server discards the local copy only on explicit choice',
-        () async {
-      await saveCustomer(
-        'c1',
-        isNew: false,
-        name: 'Local',
-        baseUpdatedAt: '2026-12-01T00:00:00.000Z',
-      );
-      remote.store['customers/c1'] = {
-        'id': 'c1',
-        'name': 'Remote',
-        'updatedAt': '2026-12-02T00:00:00.000Z',
-      };
-      await engine.syncNow();
-      final conflict =
-          (await storage.conflicts.listOpen(scope.workspaceId)).single;
-      await storage.localRecords.resolveConflict(
-        scope,
-        conflictId: conflict.conflictId,
-        resolution: ConflictResolution.keepServer,
-      );
+    test(
+      'keep server discards the local copy only on explicit choice',
+      () async {
+        await saveCustomer(
+          'c1',
+          isNew: false,
+          name: 'Local',
+          baseUpdatedAt: '2026-12-01T00:00:00.000Z',
+        );
+        remote.store['customers/c1'] = {
+          'id': 'c1',
+          'name': 'Remote',
+          'updatedAt': '2026-12-02T00:00:00.000Z',
+        };
+        await engine.syncNow();
+        final conflict = (await storage.conflicts.listOpen(
+          scope.workspaceId,
+        )).single;
+        await storage.localRecords.resolveConflict(
+          scope,
+          conflictId: conflict.conflictId,
+          resolution: ConflictResolution.keepServer,
+        );
 
-      expect(
-        await storage.localRecords.getRecord(scope, SyncEntity.customer, 'c1'),
-        isNull,
-      );
-      expect(await entry(SyncEntity.customer, 'c1'), isNull);
-      expect(remote.store['customers/c1']!['name'], 'Remote');
-    });
+        expect(
+          await storage.localRecords.getRecord(
+            scope,
+            SyncEntity.customer,
+            'c1',
+          ),
+          isNull,
+        );
+        expect(await entry(SyncEntity.customer, 'c1'), isNull);
+        expect(remote.store['customers/c1']!['name'], 'Remote');
+      },
+    );
 
     test('delete vs update: the changed server copy is not deleted', () async {
       remote.store['customers/c1'] = {
@@ -626,8 +652,9 @@ void main() {
         baseUpdatedAt: '2026-12-01T00:00:00.000Z',
       );
       await engine.syncNow();
-      final conflict =
-          (await storage.conflicts.listOpen(scope.workspaceId)).single;
+      final conflict = (await storage.conflicts.listOpen(
+        scope.workspaceId,
+      )).single;
       expect(conflict.conflictType, ConflictType.updateVsDelete);
       expect(remote.store, isEmpty);
 
@@ -656,8 +683,10 @@ void main() {
       await engine.syncNow(isManual: true);
 
       expect(await storage.conflicts.listOpen(scope.workspaceId), hasLength(1));
-      expect((await entry(SyncEntity.customer, 'c1'))!.status,
-          QueueStatus.conflict);
+      expect(
+        (await entry(SyncEntity.customer, 'c1'))!.status,
+        QueueStatus.conflict,
+      );
     });
   });
 
@@ -679,8 +708,10 @@ void main() {
         'c1',
       );
       expect(tomb!.isDeleted, isTrue);
-      expect((await entry(SyncEntity.customer, 'c1'))!.operation,
-          SyncOperation.delete);
+      expect(
+        (await entry(SyncEntity.customer, 'c1'))!.operation,
+        SyncOperation.delete,
+      );
     });
 
     test('after an account switch other workspaces are untouched', () async {
@@ -737,53 +768,61 @@ void main() {
       return gate;
     }
 
-    test('dispose while a write is in flight is safe once it completes',
-        () async {
-      await saveCustomer('c1');
-      final gate = await holdCreate();
+    test(
+      'dispose while a write is in flight is safe once it completes',
+      () async {
+        await saveCustomer('c1');
+        final gate = await holdCreate();
 
-      final run = engine.syncNow(isManual: true);
-      await remote.createEntered!.future;
+        final run = engine.syncNow(isManual: true);
+        await remote.createEntered!.future;
 
-      final disposing = engine.dispose();
-      Timer(const Duration(milliseconds: 20), gate.complete);
-      await disposing;
-      await run; // must not throw "ValueNotifier used after being disposed"
+        final disposing = engine.dispose();
+        Timer(const Duration(milliseconds: 20), gate.complete);
+        await disposing;
+        await run; // must not throw "ValueNotifier used after being disposed"
 
-      expect(remote.store.containsKey('customers/c1'), isTrue);
-      final left = await entry(SyncEntity.customer, 'c1');
-      expect(left?.status, isNot(QueueStatus.syncing));
-    });
+        expect(remote.store.containsKey('customers/c1'), isTrue);
+        final left = await entry(SyncEntity.customer, 'c1');
+        expect(left?.status, isNot(QueueStatus.syncing));
+      },
+    );
 
-    test('a write that outlives the grace period leaves the entry pending',
-        () async {
-      await engine.dispose();
-      engine = SyncEngine(
-        storage: storage,
-        remote: remote,
-        sequences: _FakeSequences(),
-        expenseUid: _FakeExpenseUid(),
-        shutdownGrace: const Duration(milliseconds: 30),
-      );
-      await engine.start(scope);
-      await saveCustomer('c1');
-      final gate = await holdCreate();
+    test(
+      'a write that outlives the grace period leaves the entry pending',
+      () async {
+        await engine.dispose();
+        engine = SyncEngine(
+          storage: storage,
+          remote: remote,
+          sequences: _FakeSequences(),
+          expenseUid: _FakeExpenseUid(),
+          shutdownGrace: const Duration(milliseconds: 30),
+        );
+        await engine.start(scope);
+        await saveCustomer('c1');
+        final gate = await holdCreate();
 
-      final run = engine.syncNow(isManual: true);
-      await remote.createEntered!.future;
-      expect((await entry(SyncEntity.customer, 'c1'))!.status,
-          QueueStatus.syncing);
+        final run = engine.syncNow(isManual: true);
+        await remote.createEntered!.future;
+        expect(
+          (await entry(SyncEntity.customer, 'c1'))!.status,
+          QueueStatus.syncing,
+        );
 
-      await engine.stop();
-      expect((await entry(SyncEntity.customer, 'c1'))!.status,
-          QueueStatus.pending);
+        await engine.stop();
+        expect(
+          (await entry(SyncEntity.customer, 'c1'))!.status,
+          QueueStatus.pending,
+        );
 
-      await engine.dispose();
-      gate.complete();
-      await run; // late completion after dispose must not touch notifiers
-      final left = await entry(SyncEntity.customer, 'c1');
-      expect(left?.status, isNot(QueueStatus.syncing));
-    });
+        await engine.dispose();
+        gate.complete();
+        await run; // late completion after dispose must not touch notifiers
+        final left = await entry(SyncEntity.customer, 'c1');
+        expect(left?.status, isNot(QueueStatus.syncing));
+      },
+    );
 
     test('stop and dispose can be repeated', () async {
       await engine.stop();
@@ -837,35 +876,39 @@ void main() {
         'c1',
       );
       expect(local!.data['name'], 'Mine');
-      expect((await entry(SyncEntity.customer, 'c1'))!.status,
-          QueueStatus.conflict);
+      expect(
+        (await entry(SyncEntity.customer, 'c1'))!.status,
+        QueueStatus.conflict,
+      );
       expect(remote.mergeCalls, 0);
     });
 
-    test('raising the same conflict again updates it, never duplicates',
-        () async {
-      await saveCustomer('c1');
-      for (var i = 0; i < 3; i++) {
-        await storage.localRecords.raiseConflict(
-          scope,
-          entityType: SyncEntity.customer,
-          recordId: 'c1',
-          conflictType: ConflictType.idConflict,
-          remoteData: {'id': 'c1', 'name': 'Remote $i'},
-        );
-      }
-      final all = await storage.conflicts.listOpen(scope.workspaceId);
-      expect(all, hasLength(1));
-      expect(all.single.remoteData!['name'], 'Remote 2');
-    });
+    test(
+      'raising the same conflict again updates it, never duplicates',
+      () async {
+        await saveCustomer('c1');
+        for (var i = 0; i < 3; i++) {
+          await storage.localRecords.raiseConflict(
+            scope,
+            entityType: SyncEntity.customer,
+            recordId: 'c1',
+            conflictType: ConflictType.idConflict,
+            remoteData: {'id': 'c1', 'name': 'Remote $i'},
+          );
+        }
+        final all = await storage.conflicts.listOpen(scope.workspaceId);
+        expect(all, hasLength(1));
+        expect(all.single.remoteData!['name'], 'Remote 2');
+      },
+    );
 
-    test('keep server after an id collision keeps the local copy',
-        () async {
+    test('keep server after an id collision keeps the local copy', () async {
       remote.store['customers/c1'] = {'id': 'c1', 'name': 'Someone Else'};
       await saveCustomer('c1', name: 'Mine');
       await engine.syncNow();
-      final conflict =
-          (await storage.conflicts.listOpen(scope.workspaceId)).single;
+      final conflict = (await storage.conflicts.listOpen(
+        scope.workspaceId,
+      )).single;
 
       await storage.localRecords.resolveConflict(
         scope,
@@ -890,25 +933,27 @@ void main() {
   });
 
   group('migration safety', () {
-    test('entries written before Stage 4 (no opId) still load and sync',
-        () async {
-      final legacy = SyncQueueEntry.fromMap({
-        'workspaceId': scope.workspaceId,
-        'entityType': SyncEntity.customer,
-        'recordId': 'c1',
-        'operation': SyncOperation.create,
-        'status': QueueStatus.pending,
-        'attemptCount': 0,
-        'createdAt': '2026-11-01T00:00:00.000Z',
-      });
-      expect(legacy.opId, isNull);
-      expect(legacy.blockedBy, isNull);
-      expect(legacy.sentPayloads, isNull);
+    test(
+      'entries written before Stage 4 (no opId) still load and sync',
+      () async {
+        final legacy = SyncQueueEntry.fromMap({
+          'workspaceId': scope.workspaceId,
+          'entityType': SyncEntity.customer,
+          'recordId': 'c1',
+          'operation': SyncOperation.create,
+          'status': QueueStatus.pending,
+          'attemptCount': 0,
+          'createdAt': '2026-11-01T00:00:00.000Z',
+        });
+        expect(legacy.opId, isNull);
+        expect(legacy.blockedBy, isNull);
+        expect(legacy.sentPayloads, isNull);
 
-      await saveCustomer('c1');
-      await engine.syncNow();
-      expect(remote.store.containsKey('customers/c1'), isTrue);
-    });
+        await saveCustomer('c1');
+        await engine.syncNow();
+        expect(remote.store.containsKey('customers/c1'), isTrue);
+      },
+    );
 
     test('queue entry round-trips the new fields', () {
       final e = SyncQueueEntry(
