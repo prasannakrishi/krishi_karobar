@@ -40,6 +40,7 @@ class SyncEngine {
     SyncAdapterRegistry? registry,
     this.maxAttempts = 12,
     this.staleLease = const Duration(minutes: 3),
+    this.shutdownGrace = const Duration(seconds: 5),
   }) : _storage = storage,
        _remote = remote,
        _sequences = sequences,
@@ -58,7 +59,14 @@ class SyncEngine {
   /// mistaken for a dead one.
   final Duration staleLease;
 
+  /// How long [stop] / [dispose] wait for the entry being written right now
+  /// before giving its claim back. Writes are never abandoned: a late result
+  /// is still applied, and a claim released early is only a `pending` entry
+  /// that the idempotent create/update/delete logic runs again safely.
+  final Duration shutdownGrace;
+
   WorkspaceScope? _scope;
+  _InFlight? _inFlight;
   StreamSubscription<bool>? _connectionSubscription;
   Future<void>? _running;
   Timer? _retryTimer;
@@ -69,6 +77,11 @@ class SyncEngine {
   final ValueNotifier<int> syncedCount = ValueNotifier<int>(0);
   final ValueNotifier<int> pendingCount = ValueNotifier<int>(0);
   final ValueNotifier<double> progress = ValueNotifier<double>(0);
+
+  /// A run can finish after [dispose]; its notifiers are gone by then.
+  void _publish<T>(ValueNotifier<T> notifier, T value) {
+    if (!_disposed) notifier.value = value;
+  }
 
   /// Must be called only after WorkspaceRepository.open(scope) succeeds.
   Future<void> start(WorkspaceScope scope) async {
@@ -98,10 +111,11 @@ class SyncEngine {
     if (await _remote.isConnected()) unawaited(syncNow());
   }
 
-  /// Stops syncing for the current workspace (logout, account switch). A run
-  /// already in flight notices the cleared scope before its next entry and
-  /// stops; the entry it is writing right now finishes or is recovered by the
-  /// stale-claim rule. Nothing is deleted.
+  /// Stops syncing for the current workspace (logout, account switch, lock).
+  /// A run in flight stops before its next entry; the entry being written
+  /// right now gets [shutdownGrace] to finish, and if it does not, its claim
+  /// is given back so it can never stay `syncing`. Nothing is deleted.
+  /// Safe to call repeatedly and while a sync is running.
   Future<void> stop() async {
     _scope = null;
     _retryTimer?.cancel();
@@ -109,6 +123,30 @@ class SyncEngine {
     final subscription = _connectionSubscription;
     _connectionSubscription = null;
     await subscription?.cancel();
+    await _settleActiveRun();
+  }
+
+  /// Waits for the active run (bounded) and releases the claim it still
+  /// holds. Never throws: the run reports its own failures.
+  Future<void> _settleActiveRun() async {
+    final active = _running;
+    if (active != null) {
+      await active
+          .timeout(shutdownGrace, onTimeout: () {})
+          .catchError((Object _) {});
+    }
+    final stuck = _inFlight;
+    _inFlight = null;
+    if (stuck == null) return;
+    try {
+      await _storage.queue.releaseClaim(
+        stuck.workspaceId,
+        stuck.entityType,
+        stuck.recordId,
+      );
+    } catch (error) {
+      debugPrint('[SYNC_CLAIM_RELEASE_FAILED] $error');
+    }
   }
 
   /// Startup recovery: puts entries an INTERRUPTED run left in `syncing` back
@@ -167,8 +205,8 @@ class SyncEngine {
 
     if (!connected) return;
 
-    isSyncing.value = true;
-    syncedCount.value = 0;
+    _publish(isSyncing, true);
+    _publish(syncedCount, 0);
     _pausedByAuth = false;
     try {
       final recovered = await _storage.queue.resetStaleSyncing(
@@ -180,22 +218,23 @@ class SyncEngine {
       }
 
       final counts = await _storage.queue.countsByStatus(scope.workspaceId);
-      pendingCount.value = await _runnableCount(scope);
+      final runnable = await _runnableCount(scope);
+      _publish(pendingCount, runnable);
       debugPrint(
-        '[SYNC_QUEUE_COUNTS] statusCounts=$counts runnable=${pendingCount.value}',
+        '[SYNC_QUEUE_COUNTS] statusCounts=$counts runnable=$runnable',
       );
 
-      if (pendingCount.value == 0 && !isManual) {
-        progress.value = 1;
+      if (runnable == 0 && !isManual) {
+        _publish(progress, 1.0);
         return;
       }
-      progress.value = 0;
+      _publish(progress, 0.0);
 
       // Repeat passes so child records blocked by a parent in the first pass
       // can sync after that parent has completed. Every pass is finite.
       var madeProgress = true;
       var passes = 0;
-      while (madeProgress && passes++ < 4 && !_disposed) {
+      while (madeProgress && passes++ < 4 && _scope != null && !_disposed) {
         madeProgress = false;
         final entries = _orderForSync(
           await _storage.queue.nextRunnable(
@@ -216,25 +255,34 @@ class SyncEngine {
           debugPrint(
             '[SYNC_QUEUE_ITEM_SELECTED] id=${entry.recordId} entityType=${entry.entityType} op=${entry.operation}',
           );
-          final didSync = await _syncEntry(scope, entry);
+          final bool didSync;
+          try {
+            didSync = await _syncEntry(scope, entry);
+          } finally {
+            _inFlight = null;
+          }
           if (didSync) {
             madeProgress = true;
-            syncedCount.value++;
+            _publish(syncedCount, syncedCount.value + 1);
             debugPrint(
               '[SYNC_QUEUE_COMPLETED] Successfully completed id=${entry.recordId} entityType=${entry.entityType}',
             );
           }
-          pendingCount.value = await _runnableCount(scope);
+          if (_disposed) return;
+          _publish(pendingCount, await _runnableCount(scope));
           final total = syncedCount.value + pendingCount.value;
-          progress.value = total == 0
-              ? 1
-              : (syncedCount.value / total).clamp(0.0, 1.0).toDouble();
+          _publish(
+            progress,
+            total == 0
+                ? 1.0
+                : (syncedCount.value / total).clamp(0.0, 1.0).toDouble(),
+          );
         }
       }
     } catch (error, stack) {
       debugPrint('Offline SyncEngine queue error: $error\n$stack');
     } finally {
-      isSyncing.value = false;
+      _publish(isSyncing, false);
       await _scheduleNextRetry(scope);
     }
   }
@@ -393,6 +441,11 @@ class SyncEngine {
         );
         return false;
       }
+      _inFlight = _InFlight(
+        scope.workspaceId,
+        entry.entityType,
+        entry.recordId,
+      );
 
       final context = SyncAdapterContext(
         scope: scope,
@@ -505,7 +558,9 @@ class SyncEngine {
       record.recordId,
     );
     if (server == null) {
-      throw TimeoutException('Firebase write was not visible during read-back.');
+      throw TimeoutException(
+        'Firebase write was not visible during read-back.',
+      );
     }
 
     if (result == RemoteCreateResult.alreadyExists &&
@@ -672,10 +727,13 @@ class SyncEngine {
       if (parentEntry != null) {
         final reason = switch (parentEntry.status) {
           QueueStatus.failed => 'Parent $blockedBy failed and needs a retry.',
-          QueueStatus.conflict => 'Parent $blockedBy has an unresolved conflict.',
+          QueueStatus.conflict =>
+            'Parent $blockedBy has an unresolved conflict.',
           _ => 'Waiting for local parent $blockedBy.',
         };
-        debugPrint('[SYNC_BLOCKED] ${entry.entityType}/${entry.recordId}: $reason');
+        debugPrint(
+          '[SYNC_BLOCKED] ${entry.entityType}/${entry.recordId}: $reason',
+        );
         await _storage.queue.markBlocked(
           scope.workspaceId,
           entry.entityType,
@@ -749,7 +807,11 @@ class SyncEngine {
         );
         if (queued == null) continue;
         path.add(key);
-        final found = await visit(parent.entityType, parent.recordId, depth + 1);
+        final found = await visit(
+          parent.entityType,
+          parent.recordId,
+          depth + 1,
+        );
         if (found != null) return found;
         path.removeLast();
       }
@@ -797,6 +859,11 @@ class SyncEngine {
         lease: staleLease,
       );
       if (!claimed) return false;
+      _inFlight = _InFlight(
+        scope.workspaceId,
+        entry.entityType,
+        entry.recordId,
+      );
 
       debugPrint(
         '[SYNC_DELETE_STARTED] id=${entry.recordId} entityType=$type path=${adapter.remotePath}',
@@ -820,7 +887,8 @@ class SyncEngine {
         return true;
       }
 
-      if (record != null && await _deleteHitsNewerServerCopy(scope, adapter, record)) {
+      if (record != null &&
+          await _deleteHitsNewerServerCopy(scope, adapter, record)) {
         return false;
       }
 
@@ -987,13 +1055,24 @@ class SyncEngine {
 
   String _canonicalType(String type) => SyncEntity.canonical(type);
 
+  /// Idempotent. Stops syncing, then disposes the notifiers; a run that is
+  /// still unwinding checks `_disposed` before it touches them.
   Future<void> dispose() async {
+    if (_disposed) return;
     _disposed = true;
-    _retryTimer?.cancel();
-    await _connectionSubscription?.cancel();
+    await stop();
     isSyncing.dispose();
     syncedCount.dispose();
     pendingCount.dispose();
     progress.dispose();
   }
+}
+
+/// The queue entry this engine currently holds a claim on.
+class _InFlight {
+  const _InFlight(this.workspaceId, this.entityType, this.recordId);
+
+  final String workspaceId;
+  final String entityType;
+  final String recordId;
 }

@@ -33,6 +33,7 @@ class SyncConflictDao {
     required String recordId,
     required String conflictType,
     String? detail,
+    Map<String, Object?>? localData,
     Map<String, Object?>? remoteData,
     String? remoteUpdatedAt,
     bool remoteDeleted = false,
@@ -49,6 +50,7 @@ class SyncConflictDao {
       final updated = existing.copyWith(
         conflictType: conflictType,
         detail: detail,
+        localData: localData,
         remoteData: remoteData,
         remoteUpdatedAt: remoteUpdatedAt,
         remoteDeleted: remoteDeleted,
@@ -66,6 +68,7 @@ class SyncConflictDao {
       status: ConflictStatus.open,
       detectedAt: DateTime.now().toUtc(),
       detail: detail,
+      localData: localData,
       remoteData: remoteData,
       remoteUpdatedAt: remoteUpdatedAt,
       remoteDeleted: remoteDeleted,

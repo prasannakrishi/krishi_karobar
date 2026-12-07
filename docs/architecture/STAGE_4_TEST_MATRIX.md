@@ -11,6 +11,8 @@ All tests are in `test/offline/stage4_sync_reliability_test.dart` unless noted. 
 | Dependencies | failed parent blocks child, recovers after retry; parent-before-child order; independent entry unaffected |
 | Conflicts | update/update keeps both versions; keep local; keep server explicit; delete-vs-update not deleted; update-vs-delete recreate on keep local; persists across engine restart |
 | Integrity | failed delete keeps tombstone; other-workspace entries never synced; queue lookup is workspace scoped |
+| Shutdown | dispose during in-flight write; write outliving the grace period leaves entry pending; repeated stop/dispose; stopped engine does not sync until restarted |
+| Id collision | exactly one conflict with local and remote versions; repeated raise never duplicates; keep server retains local copy; conflicts workspace-scoped |
 | Migration | pre-Stage-4 entry (no opId) loads and syncs; new fields round-trip |
 
 Not covered by automated tests: Android/Web builds, real Firebase rules, multi-tab claim races on web, logout during an in-flight Firebase call (relies on per-entry scope check, reviewed by reading only).

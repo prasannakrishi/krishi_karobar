@@ -490,6 +490,7 @@ class SyncConflict {
     this.resolvedAt,
     this.resolution,
     this.detail,
+    this.localData,
     this.remoteData,
     this.remoteUpdatedAt,
     this.remoteDeleted = false,
@@ -507,6 +508,9 @@ class SyncConflict {
       resolvedAt: _timeOrNull(map['resolvedAt']),
       resolution: map['resolution']?.toString(),
       detail: map['detail']?.toString(),
+      localData: map['localData'] is Map
+          ? deepCopyMap(map['localData'] as Map)
+          : null,
       remoteData: map['remoteData'] is Map
           ? deepCopyMap(map['remoteData'] as Map)
           : null,
@@ -528,8 +532,12 @@ class SyncConflict {
   /// Short human-readable note (never a copy of the record).
   final String? detail;
 
-  /// The server copy seen when the conflict was detected. The local version
-  /// stays in `ops_records`, so both sides remain available until resolved.
+  /// The local version at detection time. Kept on the conflict itself, so
+  /// "keep server" (which removes the local record) never erases the only
+  /// copy of what the user typed.
+  final Map<String, Object?>? localData;
+
+  /// The server copy seen when the conflict was detected.
   final Map<String, Object?>? remoteData;
 
   /// `updatedAt` of [remoteData]. Keeping the local version means the user
@@ -547,6 +555,7 @@ class SyncConflict {
     DateTime? resolvedAt,
     String? resolution,
     String? detail,
+    Map<String, Object?>? localData,
     Map<String, Object?>? remoteData,
     String? remoteUpdatedAt,
     bool? remoteDeleted,
@@ -562,6 +571,7 @@ class SyncConflict {
       resolvedAt: resolvedAt ?? this.resolvedAt,
       resolution: resolution ?? this.resolution,
       detail: detail ?? this.detail,
+      localData: localData ?? this.localData,
       remoteData: remoteData ?? this.remoteData,
       remoteUpdatedAt: remoteUpdatedAt ?? this.remoteUpdatedAt,
       remoteDeleted: remoteDeleted ?? this.remoteDeleted,
@@ -579,6 +589,7 @@ class SyncConflict {
     'resolvedAt': resolvedAt == null ? null : _iso(resolvedAt!),
     'resolution': resolution,
     'detail': detail,
+    'localData': localData,
     'remoteData': remoteData,
     'remoteUpdatedAt': remoteUpdatedAt,
     'remoteDeleted': remoteDeleted,

@@ -1123,6 +1123,7 @@ class LocalRecordRepository {
         recordId: recordId,
         conflictType: conflictType,
         detail: detail,
+        localData: deepCopyMap(record.data),
         remoteData: remoteData == null ? null : deepCopyMap(remoteData),
         remoteUpdatedAt: remoteData?['updatedAt']?.toString(),
         remoteDeleted: remoteDeleted,

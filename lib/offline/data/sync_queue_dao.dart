@@ -447,6 +447,25 @@ class SyncQueueDao {
     return stuck.length;
   }
 
+  /// Gives a claim back without counting an attempt: used when the worker
+  /// that holds it is shut down (logout, account switch) before finishing.
+  /// Only a `syncing` entry moves; a result already recorded is kept.
+  Future<bool> releaseClaim(
+    String workspaceId,
+    String entityType,
+    String recordId, {
+    DatabaseClient? client,
+  }) {
+    return _update(
+      workspaceId,
+      entityType,
+      recordId,
+      client,
+      (entry) => entry.copyWith(status: QueueStatus.pending),
+      guard: (entry) => entry.status == QueueStatus.syncing,
+    );
+  }
+
   /// Puts `syncing` entries whose [lease] ran out back to pending. Their
   /// worker stopped without reporting (app killed, database error inside a
   /// failure handler); a live worker keeps its entry because every claim is

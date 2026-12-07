@@ -30,6 +30,11 @@ class _Remote implements SyncRemoteGateway {
   /// The next createIfAbsent lands, then reports a timeout (lost ack).
   bool loseNextCreateAck = false;
 
+  /// When set, createIfAbsent signals [createEntered] and waits for the gate
+  /// before writing: a Firebase call that is still in flight.
+  Completer<void>? createGate;
+  Completer<void>? createEntered;
+
   @override
   Stream<bool> connectionChanges() => const Stream<bool>.empty();
 
@@ -57,6 +62,11 @@ class _Remote implements SyncRemoteGateway {
     Map<String, Object?> payload,
   ) async {
     createCalls++;
+    final gate = createGate;
+    if (gate != null) {
+      createEntered?.complete();
+      await gate.future;
+    }
     _maybeFail();
     if (store.containsKey('$path/$id')) return RemoteCreateResult.alreadyExists;
     store['$path/$id'] = deepCopyMap(payload);
@@ -220,7 +230,7 @@ void main() {
       expect((await entry(SyncEntity.customer, 'c1'))!.opId, first);
     });
 
-    test('a live claim is refused to a second worker, a stale one is not', () async {
+    test('a live claim is refused, a stale one is reclaimed', () async {
       await saveCustomer('c1');
       final ws = scope.workspaceId;
       expect(
@@ -424,7 +434,7 @@ void main() {
       expect(await storage.conflicts.listOpen(scope.workspaceId), isEmpty);
     });
 
-    test('a different server record on the same id is an id conflict', () async {
+    test('a different server record on the same id conflicts', () async {
       remote.store['customers/c1'] = {'id': 'c1', 'name': 'Someone Else'};
       await saveCustomer('c1');
       await engine.syncNow();
@@ -498,7 +508,7 @@ void main() {
   });
 
   group('conflicts', () {
-    test('update vs update raises a conflict and keeps both versions', () async {
+    test('update vs update raises a conflict, keeps both', () async {
       await saveCustomer(
         'c1',
         isNew: false,
@@ -673,8 +683,7 @@ void main() {
           SyncOperation.delete);
     });
 
-    test('after an account switch the old workspace is never synced and the new one is not touched',
-        () async {
+    test('after an account switch other workspaces are untouched', () async {
       await saveCustomer('c1');
       await storage.localRecords.deleteLocalOnly(
         scope,
@@ -720,6 +729,166 @@ void main() {
     });
   });
 
+  group('shutdown during an active sync', () {
+    Future<Completer<void>> holdCreate() async {
+      final gate = Completer<void>();
+      remote.createGate = gate;
+      remote.createEntered = Completer<void>();
+      return gate;
+    }
+
+    test('dispose while a write is in flight is safe once it completes',
+        () async {
+      await saveCustomer('c1');
+      final gate = await holdCreate();
+
+      final run = engine.syncNow(isManual: true);
+      await remote.createEntered!.future;
+
+      final disposing = engine.dispose();
+      Timer(const Duration(milliseconds: 20), gate.complete);
+      await disposing;
+      await run; // must not throw "ValueNotifier used after being disposed"
+
+      expect(remote.store.containsKey('customers/c1'), isTrue);
+      final left = await entry(SyncEntity.customer, 'c1');
+      expect(left?.status, isNot(QueueStatus.syncing));
+    });
+
+    test('a write that outlives the grace period leaves the entry pending',
+        () async {
+      await engine.dispose();
+      engine = SyncEngine(
+        storage: storage,
+        remote: remote,
+        sequences: _FakeSequences(),
+        expenseUid: _FakeExpenseUid(),
+        shutdownGrace: const Duration(milliseconds: 30),
+      );
+      await engine.start(scope);
+      await saveCustomer('c1');
+      final gate = await holdCreate();
+
+      final run = engine.syncNow(isManual: true);
+      await remote.createEntered!.future;
+      expect((await entry(SyncEntity.customer, 'c1'))!.status,
+          QueueStatus.syncing);
+
+      await engine.stop();
+      expect((await entry(SyncEntity.customer, 'c1'))!.status,
+          QueueStatus.pending);
+
+      await engine.dispose();
+      gate.complete();
+      await run; // late completion after dispose must not touch notifiers
+      final left = await entry(SyncEntity.customer, 'c1');
+      expect(left?.status, isNot(QueueStatus.syncing));
+    });
+
+    test('stop and dispose can be repeated', () async {
+      await engine.stop();
+      await engine.stop();
+      await engine.dispose();
+      await engine.dispose();
+      await engine.stop();
+      await engine.syncNow(); // no-op after dispose
+    });
+
+    test('a stopped engine does not sync until it is started again', () async {
+      await saveCustomer('c1');
+      await engine.stop();
+      await engine.syncNow(isManual: true);
+      expect(remote.createCalls, 0);
+
+      await engine.start(scope);
+      await engine.syncNow(isManual: true);
+      expect(remote.store.containsKey('customers/c1'), isTrue);
+    });
+  });
+
+  group('create id collision conflict', () {
+    test('persists exactly one conflict with both versions', () async {
+      remote.store['customers/c1'] = {
+        'id': 'c1',
+        'name': 'Someone Else',
+        'updatedAt': '2026-12-02T00:00:00.000Z',
+      };
+      await saveCustomer('c1', name: 'Mine');
+
+      await engine.syncNow();
+      await engine.syncNow(isManual: true);
+      await engine.syncNow(isManual: true);
+
+      final all = await storage.conflicts.listOpen(scope.workspaceId);
+      expect(all, hasLength(1));
+      final conflict = all.single;
+      expect(conflict.conflictType, ConflictType.idConflict);
+      expect(conflict.workspaceId, scope.workspaceId);
+      expect(conflict.entityType, SyncEntity.customer);
+      expect(conflict.recordId, 'c1');
+      expect(conflict.localData!['name'], 'Mine');
+      expect(conflict.remoteData!['name'], 'Someone Else');
+
+      // Neither side was overwritten, and queue state matches the conflict.
+      expect(remote.store['customers/c1']!['name'], 'Someone Else');
+      final local = await storage.localRecords.getRecord(
+        scope,
+        SyncEntity.customer,
+        'c1',
+      );
+      expect(local!.data['name'], 'Mine');
+      expect((await entry(SyncEntity.customer, 'c1'))!.status,
+          QueueStatus.conflict);
+      expect(remote.mergeCalls, 0);
+    });
+
+    test('raising the same conflict again updates it, never duplicates',
+        () async {
+      await saveCustomer('c1');
+      for (var i = 0; i < 3; i++) {
+        await storage.localRecords.raiseConflict(
+          scope,
+          entityType: SyncEntity.customer,
+          recordId: 'c1',
+          conflictType: ConflictType.idConflict,
+          remoteData: {'id': 'c1', 'name': 'Remote $i'},
+        );
+      }
+      final all = await storage.conflicts.listOpen(scope.workspaceId);
+      expect(all, hasLength(1));
+      expect(all.single.remoteData!['name'], 'Remote 2');
+    });
+
+    test('keep server after an id collision keeps the local copy',
+        () async {
+      remote.store['customers/c1'] = {'id': 'c1', 'name': 'Someone Else'};
+      await saveCustomer('c1', name: 'Mine');
+      await engine.syncNow();
+      final conflict =
+          (await storage.conflicts.listOpen(scope.workspaceId)).single;
+
+      await storage.localRecords.resolveConflict(
+        scope,
+        conflictId: conflict.conflictId,
+        resolution: ConflictResolution.keepServer,
+      );
+
+      final resolved = await storage.conflicts.get(
+        scope.workspaceId,
+        conflict.conflictId,
+      );
+      expect(resolved!.localData!['name'], 'Mine');
+      expect(remote.store['customers/c1']!['name'], 'Someone Else');
+    });
+
+    test('conflicts are scoped to their workspace', () async {
+      remote.store['customers/c1'] = {'id': 'c1', 'name': 'Someone Else'};
+      await saveCustomer('c1');
+      await engine.syncNow();
+      expect(await storage.conflicts.listOpen('dev|user-2'), isEmpty);
+    });
+  });
+
   group('migration safety', () {
     test('entries written before Stage 4 (no opId) still load and sync',
         () async {
@@ -743,7 +912,7 @@ void main() {
 
     test('queue entry round-trips the new fields', () {
       final e = SyncQueueEntry(
-        workspaceId: 'w',
+        workspaceId: 'dev|user-1',
         entityType: 't',
         recordId: 'r',
         operation: SyncOperation.create,
