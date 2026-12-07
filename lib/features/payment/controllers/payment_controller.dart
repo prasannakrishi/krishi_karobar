@@ -42,10 +42,9 @@ class PaymentController extends GetxController {
   final isSaving = false.obs;
 
   int get totalDue {
-    return customerActivities.fold(
-      0,
-      (sum, activity) => sum + _activityDue(activity),
-    );
+    return customerActivities
+        .where((activity) => activity.status != ActivityStatus.cancelled)
+        .fold(0, (sum, activity) => sum + _activityDue(activity));
   }
 
   int get totalDuration {
@@ -65,6 +64,7 @@ class PaymentController extends GetxController {
 
   List<ActivityModel> get dueActivities {
     final list = customerActivities.where((activity) {
+      if (activity.status == ActivityStatus.cancelled) return false;
       return _activityDue(activity) > 0;
     }).toList();
 
@@ -93,17 +93,25 @@ class PaymentController extends GetxController {
 
     try {
       final activities = <ActivityModel>[];
+      final tombstoneIds = <String>{};
 
-      // 1. Load locally from Sembast and memory cache first (offline-first support)
+      // Load local tombstones first so deleted activities are never shown
       if (OfflineStorage.isAvailable) {
         final info = await OfflineStorage.instance.workspaces.current();
         if (info != null) {
+          final tombstones = await OfflineStorage.instance.localRecords
+              .tombstones(info.scope, entityType: 'activities');
+          tombstoneIds.addAll(tombstones.map((t) => t.recordId));
+
           final localRecords = await OfflineStorage.instance.localRecords
               .listRecords(info.scope, entityType: 'activities');
           for (final record in localRecords) {
-            if (record.isDeleted) continue;
+            if (record.isDeleted || tombstoneIds.contains(record.recordId)) {
+              continue;
+            }
             try {
               final activity = ActivityModel.fromMap(record.data);
+              if (activity.status == ActivityStatus.cancelled) continue;
               if (activity.customerId == customerId) {
                 final paid = activity.paidAmount;
                 final due = activity.amount - paid;
@@ -120,6 +128,10 @@ class PaymentController extends GetxController {
       }
 
       for (final activity in cache.activities.values) {
+        if (activity.status == ActivityStatus.cancelled ||
+            tombstoneIds.contains(activity.id)) {
+          continue;
+        }
         if (activity.customerId == customerId) {
           final paid = activity.paidAmount;
           final due = activity.amount - paid;
@@ -158,6 +170,10 @@ class PaymentController extends GetxController {
               activityData['id'] ??= entry.key?.toString();
 
               final activity = ActivityModel.fromMap(activityData);
+              if (activity.status == ActivityStatus.cancelled ||
+                  tombstoneIds.contains(activity.id)) {
+                continue;
+              }
               final paid = activity.paidAmount;
               final due = activity.amount - paid;
 
