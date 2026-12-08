@@ -199,12 +199,19 @@ class MonitorController extends GetxController {
       try {
         final info = await OfflineStorage.instance.workspaces.current();
         if (info != null) {
-          await OfflineStorage.instance.localRecords.patchRecord(
-            info.scope,
-            entityType: 'activities',
-            recordId: id,
-            patch: data,
+          final record = await OfflineStorage.instance.records.get(
+            info.workspaceId,
+            SyncEntity.activity,
+            id,
           );
+          if (record != null) {
+            await OfflineStorage.instance.localRecords.patchRecord(
+              info.scope,
+              entityType: 'activities',
+              recordId: id,
+              patch: data,
+            );
+          }
         }
       } catch (e) {
         // Ignored in tests where local activity record is not stored
