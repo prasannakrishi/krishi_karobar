@@ -950,6 +950,10 @@ void main() {
         expect(legacy.sentPayloads, isNull);
 
         await saveCustomer('c1');
+        await stringMapStoreFactory
+            .store('ops_sync_queue')
+            .record('${scope.workspaceId}|customer|c1')
+            .put(db, legacy.toMap());
         await engine.syncNow();
         expect(remote.store.containsKey('customers/c1'), isTrue);
       },

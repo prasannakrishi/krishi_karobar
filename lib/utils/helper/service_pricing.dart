@@ -1,5 +1,7 @@
 import 'dart:math' as math;
 
+import '../../models/service_model.dart';
+
 /// Pricing modes a service can use. `standard` is the existing time-based
 /// rate-per-hour billing and stays the default for every existing service.
 class ServicePricingType {
@@ -106,5 +108,41 @@ class ServicePricing {
         ? 0.0
         : quantity;
     return (min + q * r).round();
+  }
+
+  /// Calculates total activity amount based on pricing mode and inputs.
+  static int calculateTotal({
+    ServiceModel? service,
+    required int rate,
+    required int durationSeconds,
+    double? manualDistanceKm,
+    double? extraHours,
+    int? minimumAmount,
+    int? ratePerKm,
+    int? ratePerHour,
+  }) {
+    final type = ServicePricingType.normalize(service?.pricingType);
+
+    if (type == ServicePricingType.trolly) {
+      final min = minimumAmount ?? service?.minimumAmount ?? 0;
+      final perKm = ratePerKm ?? service?.ratePerKm ?? rate;
+      final distance = manualDistanceKm ?? 0.0;
+      return fixedPlusQuantityAmount(
+        minimumAmount: min,
+        rate: perKm,
+        quantity: distance,
+      );
+    } else if (type == ServicePricingType.dayRent) {
+      final min = minimumAmount ?? service?.minimumAmount ?? 0;
+      final perHour = ratePerHour ?? service?.ratePerHour ?? rate;
+      final extra = extraHours ?? 0.0;
+      return fixedPlusQuantityAmount(
+        minimumAmount: min,
+        rate: perHour,
+        quantity: extra,
+      );
+    } else {
+      return ((durationSeconds / 3600.0) * rate).round();
+    }
   }
 }
