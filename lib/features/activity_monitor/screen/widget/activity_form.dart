@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 
 import '../../../../models/models.dart';
 import '../../../../utils/constants/enums.dart';
+import '../../../../utils/helper/service_pricing.dart';
 import '../../../authentication/controllers/login_controllers.dart';
 import '../../controllers/monitor_controller.dart';
 
@@ -18,31 +19,91 @@ class ActivityForm extends StatelessWidget {
 
     return Column(
       children: [
-        // Service and Rate
+        // Service, Rate and (Trolly: Distance / Day Rent: Extra Time)
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 8), // समान padding
-          child: Row(
-            children: [
-              Expanded(
-                child: _ServiceSelector(controller: controller),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: TextFormField(
-                  controller: controller.rate,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  inputFormatters: [
-                    FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,2}')),
-                  ],
-                  decoration: const InputDecoration(
-                    labelText: 'Rate / Hour',
-                    prefixText: 'Rs. ',
+          child: Obx(() {
+            final type = controller.activePricingType.value;
+            final isTrolly = type == ServicePricingType.trolly;
+            final isDayRent = type == ServicePricingType.dayRent;
+            return Row(
+              children: [
+                Expanded(
+                  flex: 3,
+                  child: _ServiceSelector(controller: controller),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  flex: 2,
+                  child: TextFormField(
+                    controller: controller.rate,
+                    keyboardType:
+                        const TextInputType.numberWithOptions(decimal: true),
+                    inputFormatters: [
+                      FilteringTextInputFormatter.allow(
+                          RegExp(r'^\d*\.?\d{0,2}')),
+                    ],
+                    decoration: InputDecoration(
+                      labelText: isTrolly
+                          ? 'Rate / Km'
+                          : 'Rate / Hour',
+                      prefixText: 'Rs. ',
+                    ),
                   ),
                 ),
-              ),
-            ],
-          ),
+                if (isTrolly || isDayRent) ...[
+                  const SizedBox(width: 10),
+                  Expanded(
+                    flex: 2,
+                    child: TextFormField(
+                      controller:
+                          isTrolly ? controller.distanceKm : controller.extraHours,
+                      readOnly: controller.isViewOnly,
+                      keyboardType:
+                          const TextInputType.numberWithOptions(decimal: true),
+                      inputFormatters: [
+                        FilteringTextInputFormatter.allow(
+                            RegExp(r'^\d*\.?\d{0,2}')),
+                      ],
+                      decoration: InputDecoration(
+                        labelText:
+                            isTrolly ? 'Distance (Km)' : 'Extra Time (Hours)',
+                        hintText: isTrolly &&
+                                controller.calculatedDistanceKm.value > 0
+                            ? 'Auto ${controller.calculatedDistanceKm.value.toStringAsFixed(2)}'
+                            : null,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            );
+          }),
         ),
+        Obx(() {
+          if (controller.activePricingType.value != ServicePricingType.trolly) {
+            return const SizedBox.shrink();
+          }
+          final id = controller.currentActivityId.value;
+          final live = controller.liveActivity ??
+              (id.isEmpty ? null : controller.cache.activities[id]);
+          final start = live?.startLocation;
+          final end = controller.capturedEndLocation.value ?? live?.stopLocation;
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(8, 10, 8, 0),
+            child: Row(
+              children: [
+                Expanded(
+                  child: _LocationField(label: 'Start Location', point: start),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: _LocationField(label: 'End Location', point: end),
+                ),
+              ],
+            ),
+          );
+        }),
         const SizedBox(height: 10),
 
         Padding(
@@ -281,6 +342,27 @@ class _DescriptionAutocompleteState extends State<_DescriptionAutocomplete> {
           ),
         );
       },
+    );
+  }
+}
+
+class _LocationField extends StatelessWidget {
+  const _LocationField({required this.label, required this.point});
+
+  final String label;
+  final ActivityLocationModel? point;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = point;
+    return InputDecorator(
+      decoration: InputDecoration(labelText: label),
+      child: Text(
+        p == null
+            ? '-'
+            : '${p.latitude.toStringAsFixed(5)}, ${p.longitude.toStringAsFixed(5)}',
+        overflow: TextOverflow.ellipsis,
+      ),
     );
   }
 }

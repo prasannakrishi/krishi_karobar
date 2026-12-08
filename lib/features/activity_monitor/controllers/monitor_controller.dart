@@ -11,6 +11,7 @@ import '../../../offline/offline_storage.dart';
 import '../../../offline/offline_constants.dart';
 import '../../../utils/constants/enums.dart';
 import '../../../utils/exceptions/app_exceptions.dart';
+import '../../../utils/helper/service_pricing.dart';
 
 class MonitorController extends GetxController {
   static MonitorController get instance => Get.find();
@@ -35,6 +36,16 @@ class MonitorController extends GetxController {
   final description = TextEditingController();
   final rate = TextEditingController(text: '0');
   final serviceType = TextEditingController();
+
+  // Trolly / Day Rent pricing. [activePricingType] and [_activeMinimumAmount]
+  // come from the selected service, or from the activity's own snapshot once
+  // an activity is bound, so later service edits never change its amount.
+  final distanceKm = TextEditingController();
+  final extraHours = TextEditingController();
+  final activePricingType = ServicePricingType.standard.obs;
+  final calculatedDistanceKm = 0.0.obs;
+  final capturedEndLocation = Rxn<ActivityLocationModel>();
+  int _activeMinimumAmount = 0;
 
   final vehicleCollapsed = true.obs;
   final customerCollapsed = false.obs;
@@ -188,7 +199,30 @@ class MonitorController extends GetxController {
     super.onInit();
     loadDefaultVehicle();
 
-    rate.addListener(() => _debouncedSync('rate', {'rate': _rate}));
+    rate.addListener(() {
+      _recomputeFixedPlusQuantityAmount();
+      _debouncedSync('rate', {'rate': _rate});
+    });
+    distanceKm.addListener(() {
+      _recomputeFixedPlusQuantityAmount();
+      _debouncedSync('distanceKm', {
+        'distanceKm': ServicePricing.parseNonNegative(distanceKm.text),
+      });
+    });
+    extraHours.addListener(() {
+      _recomputeFixedPlusQuantityAmount();
+      _debouncedSync('extraHours', {
+        'extraHours': ServicePricing.parseNonNegative(extraHours.text),
+      });
+    });
+    ever(selectedService, (ServiceModel? service) {
+      if (currentActivityId.value.isEmpty) _applyServicePricing(service);
+    });
+    ever(cache.activities, (_) {
+      if (activePricingType.value == ServicePricingType.trolly) {
+        _recomputeFixedPlusQuantityAmount();
+      }
+    });
     description.addListener(() => _debouncedSync('description', {
       'description': description.text.trim().isEmpty
           ? null
@@ -591,7 +625,92 @@ class MonitorController extends GetxController {
           ? (activity.resumeTime ?? activity.startTime)
           : null,
     );
-    timerController.computeAmount(activity.rate);
+    activePricingType.value = ServicePricingType.normalize(activity.pricingType);
+    _activeMinimumAmount = activity.minimumAmount;
+    final distanceText = activity.distanceKm == null
+        ? ''
+        : _formatQuantity(activity.distanceKm!);
+    if (distanceKm.text != distanceText) distanceKm.text = distanceText;
+    final extraText =
+        activity.extraHours == null ? '' : _formatQuantity(activity.extraHours!);
+    if (extraHours.text != extraText) extraHours.text = extraText;
+    _recomputeAmount();
+  }
+
+  static String _formatQuantity(double value) => value == value.roundToDouble()
+      ? value.toStringAsFixed(0)
+      : value.toString();
+
+  void _applyServicePricing(ServiceModel? service) {
+    activePricingType.value =
+        ServicePricingType.normalize(service?.pricingType);
+    _activeMinimumAmount = service?.minimumAmount ?? 0;
+    _recomputeFixedPlusQuantityAmount();
+  }
+
+  bool get _usesFixedPlusQuantity =>
+      ServicePricingType.isFixedPlusQuantity(activePricingType.value);
+
+  ActivityLocationModel? get _startLocationPoint {
+    final id = currentActivityId.value;
+    return (liveActivity ?? (id.isEmpty ? null : cache.activities[id]))
+        ?.startLocation;
+  }
+
+  ActivityLocationModel? get _endLocationPoint {
+    final id = currentActivityId.value;
+    return capturedEndLocation.value ??
+        (id.isEmpty ? null : cache.activities[id]?.stopLocation);
+  }
+
+  /// Distance used for Trolly pricing: a valid manual value wins, otherwise
+  /// the distance between the captured start and end locations.
+  double get _pricingDistanceKm {
+    final start = _startLocationPoint;
+    final end = _endLocationPoint;
+    return ServicePricing.resolveDistanceKm(
+      manualKm: ServicePricing.parseNonNegative(distanceKm.text),
+      startLat: start?.latitude,
+      startLng: start?.longitude,
+      endLat: end?.latitude,
+      endLng: end?.longitude,
+    );
+  }
+
+  double get _pricingExtraHours =>
+      ServicePricing.parseNonNegative(extraHours.text) ?? 0;
+
+  /// Recomputes the Trolly / Day Rent amount only; a no-op for standard
+  /// services so their timer-based amount is untouched.
+  void _recomputeFixedPlusQuantityAmount() {
+    if (!_usesFixedPlusQuantity) return;
+    if (timerController.state.value == TimerState.initial) return;
+
+    final isTrolly = activePricingType.value == ServicePricingType.trolly;
+    if (isTrolly) {
+      final start = _startLocationPoint;
+      final end = _endLocationPoint;
+      calculatedDistanceKm.value = (start == null || end == null)
+          ? 0
+          : ServicePricing.haversineKm(
+              start.latitude, start.longitude, end.latitude, end.longitude);
+    }
+
+    timerController.amount.value = ServicePricing.fixedPlusQuantityAmount(
+      minimumAmount: _activeMinimumAmount,
+      rate: _rate,
+      quantity: isTrolly ? _pricingDistanceKm : _pricingExtraHours,
+    ).toDouble();
+  }
+
+  /// Single entry point for amount calculation. Standard services keep the
+  /// existing time-based calculation.
+  void _recomputeAmount() {
+    if (_usesFixedPlusQuantity) {
+      _recomputeFixedPlusQuantityAmount();
+    } else {
+      timerController.computeAmount(_rate);
+    }
   }
 
   void selectService(ServiceModel service) {
@@ -607,7 +726,8 @@ class MonitorController extends GetxController {
     rate.text = service.rate.toStringAsFixed(0);
 
     closeServiceSuggestions();
-    timerController.computeAmount(service.rate);
+    _applyServicePricing(service);
+    _recomputeAmount();
 
     final vehicle = selectedVehicle.value;
     if (vehicle != null) {
@@ -619,7 +739,12 @@ class MonitorController extends GetxController {
       });
     }
 
-    _syncNow({'serviceId': service.id, 'rate': service.rate});
+    _syncNow({
+      'serviceId': service.id,
+      'rate': service.rate,
+      'pricingType': activePricingType.value,
+      'minimumAmount': _activeMinimumAmount,
+    });
   }
 
   void selectDriver(UserModel user) {
@@ -837,6 +962,10 @@ class MonitorController extends GetxController {
       duration: 0,
       rate: _rate,
       amount: 0,
+      pricingType: activePricingType.value,
+      minimumAmount: _activeMinimumAmount,
+      distanceKm: ServicePricing.parseNonNegative(distanceKm.text),
+      extraHours: ServicePricing.parseNonNegative(extraHours.text),
       status: ActivityStatus.running,
       createdBy: LoginController.loginUser.id,
       createdAt: now,
@@ -883,6 +1012,7 @@ class MonitorController extends GetxController {
     await _markVehicleActive();
 
     timerController.start();
+    if (_usesFixedPlusQuantity) _recomputeFixedPlusQuantityAmount();
     debugPrint('[ACTIVITY_TIMER_STARTED] id=$id timer started running.');
     supervisor.text = LoginController.loginUser.fullname;
     timerController.start();
@@ -1147,7 +1277,7 @@ class MonitorController extends GetxController {
     if (!_requireControl()) return;
 
     timerController.pause();
-    timerController.computeAmount(_rate);
+    _recomputeAmount();
 
     final id = currentActivityId.value;
     if (id.isEmpty) return;
@@ -1195,15 +1325,23 @@ class MonitorController extends GetxController {
     if (!_requireControl()) return;
 
     timerController.stop();
-    timerController.computeAmount(_rate);
+    _recomputeAmount();
 
     // Track Stop Location IMMEDIATELY when Stop button is pressed
-    _capturedStopLocation = null;
+    _setCapturedStopLocation(null);
     LocationService.instance.captureCurrentLocation().then((stopLoc) {
-      _capturedStopLocation = stopLoc;
+      _setCapturedStopLocation(stopLoc);
+      if (timerController.state.value == TimerState.stopped) {
+        _recomputeFixedPlusQuantityAmount();
+      }
     }).catchError((error) {
       debugPrint('MonitorController stop location capture error: $error');
     });
+  }
+
+  void _setCapturedStopLocation(ActivityLocationModel? location) {
+    _capturedStopLocation = location;
+    capturedEndLocation.value = location;
   }
 
   Future<void> saveActivity() async {
@@ -1342,8 +1480,17 @@ class MonitorController extends GetxController {
     }
 
     final finalRate = _rate;
+    final finalPricingType = activePricingType.value;
+    final finalMinimumAmount = _activeMinimumAmount;
+    final finalDistanceKm = finalPricingType == ServicePricingType.trolly
+        ? _pricingDistanceKm
+        : null;
+    final finalExtraHours = finalPricingType == ServicePricingType.dayRent
+        ? _pricingExtraHours
+        : null;
+    _recomputeAmount();
     int finalAmount = timerController.amount.value.toInt();
-    if (finalAmount <= 0 && finalRate > 0) {
+    if (!_usesFixedPlusQuantity && finalAmount <= 0 && finalRate > 0) {
       final billableMinutes = (finalDuration / 60.0).ceil();
       final ratePerMinute = finalRate / 60;
       final rawAmount = billableMinutes * ratePerMinute;
@@ -1391,8 +1538,10 @@ class MonitorController extends GetxController {
     // Clean form and reset local timer IMMEDIATELY so new activity can start right away
     _isFinalizingActivity = true;
     currentActivityId.value = '';
-    _capturedStopLocation = null;
+    _setCapturedStopLocation(null);
     timerController.reset();
+    distanceKm.clear();
+    extraHours.clear();
     resetForm();
     _isFinalizingActivity = false;
 
@@ -1417,6 +1566,10 @@ class MonitorController extends GetxController {
       duration: finalDuration,
       rate: finalRate,
       amount: finalAmount,
+      pricingType: finalPricingType,
+      minimumAmount: finalMinimumAmount,
+      distanceKm: finalDistanceKm,
+      extraHours: finalExtraHours,
       description: finalDescription,
       preCapturedStopLoc: preCapturedStopLoc,
       rollbackCache: rollbackCache,
@@ -1436,6 +1589,10 @@ class MonitorController extends GetxController {
     required int duration,
     required int rate,
     required int amount,
+    String pricingType = ServicePricingType.standard,
+    int minimumAmount = 0,
+    double? distanceKm,
+    double? extraHours,
     String? description,
     ActivityLocationModel? preCapturedStopLoc,
     void Function()? rollbackCache,
@@ -1507,6 +1664,12 @@ class MonitorController extends GetxController {
         'createdBy': existingAct?.createdBy ?? LoginController.loginUser.id,
         'createdAt': createdAtStr,
         'updatedAt': now.toUtc().toIso8601String(),
+        if (ServicePricingType.isFixedPlusQuantity(pricingType)) ...{
+          'pricingType': pricingType,
+          'minimumAmount': minimumAmount,
+          if (distanceKm != null) 'distanceKm': distanceKm,
+          if (extraHours != null) 'extraHours': extraHours,
+        },
       };
 
       // 1. FIRST: Save Activity to Local Database (Sembast). A failure aborts
@@ -1791,6 +1954,8 @@ class MonitorController extends GetxController {
 
     description.dispose();
     rate.dispose();
+    distanceKm.dispose();
+    extraHours.dispose();
     serviceType.dispose();
 
     if (Get.isRegistered<TimerController>()) {
