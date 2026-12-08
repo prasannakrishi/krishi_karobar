@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../../../models/models.dart';
+import '../../../../utils/helper/service_pricing.dart';
 import '../../controllers/activity_controller.dart';
 
 class EditActivityDialog extends StatefulWidget {
@@ -67,9 +68,19 @@ class _EditActivityDialogState extends State<EditActivityDialog> {
   }
 
   void _recalculateAmount() {
+    final service = widget.controller.services.firstWhereOrNull((s) => s.id == selectedServiceId);
     final minutes = int.tryParse(durationMinutesController.text.trim()) ?? 0;
     final rate = int.tryParse(rateController.text.trim()) ?? 0;
-    final calculated = ((minutes / 60.0) * rate).round();
+
+    final calculated = ServicePricing.calculateTotal(
+      service: service,
+      rate: rate,
+      durationSeconds: minutes * 60,
+      manualDistanceKm: widget.activity.distanceKm,
+      extraHours: widget.activity.extraHours,
+      minimumAmount: widget.activity.minimumAmount,
+    );
+
     amountController.text = calculated.toString();
   }
 

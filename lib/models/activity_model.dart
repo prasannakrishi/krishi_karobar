@@ -1,4 +1,5 @@
 import '../utils/helper/helper_method.dart';
+import '../utils/helper/service_pricing.dart';
 
 /// Activity lifecycle states (spec section 10).
 class ActivityStatus {
@@ -65,6 +66,12 @@ class ActivityModel {
   int duration;
   int rate;
   int amount;
+  // Pricing snapshot taken from the service when the activity starts, so a
+  // later change to the service configuration never changes saved amounts.
+  String pricingType;
+  int minimumAmount;
+  double? distanceKm;
+  double? extraHours;
   int paidAmount;
   int discountAmount;
   int dueAmount;
@@ -98,6 +105,10 @@ class ActivityModel {
     required this.duration,
     required this.rate,
     required this.amount,
+    this.pricingType = ServicePricingType.standard,
+    this.minimumAmount = 0,
+    this.distanceKm,
+    this.extraHours,
     this.paidAmount = 0,
     this.discountAmount = 0,
     this.dueAmount = 0,
@@ -135,6 +146,10 @@ class ActivityModel {
       duration: toInt(map['duration']),
       rate: toInt(map['rate']),
       amount: toInt(map['amount']),
+      pricingType: ServicePricingType.normalize(map['pricingType']?.toString()),
+      minimumAmount: toInt(map['minimumAmount']) < 0 ? 0 : toInt(map['minimumAmount']),
+      distanceKm: map['distanceKm'] == null ? null : toDouble(map['distanceKm']),
+      extraHours: map['extraHours'] == null ? null : toDouble(map['extraHours']),
       paidAmount: toInt(map['paidAmount']),
       discountAmount: toInt(map['discountAmount']),
       dueAmount: toInt(map['dueAmount']),
@@ -223,6 +238,14 @@ class ActivityModel {
       'createdAt': createdAt.toUtc().toIso8601String(),
       'updatedAt': updatedAt.toUtc().toIso8601String(),
     };
+    // Pricing snapshot is written only for Trolly / Day Rent so standard
+    // activities keep exactly their existing payload.
+    if (ServicePricingType.isFixedPlusQuantity(pricingType)) {
+      map['pricingType'] = pricingType;
+      map['minimumAmount'] = minimumAmount;
+      if (distanceKm != null) map['distanceKm'] = distanceKm;
+      if (extraHours != null) map['extraHours'] = extraHours;
+    }
     if (startLocation != null) map['startLocation'] = startLocation!.toMap();
     if (stopLocation != null) map['stopLocation'] = stopLocation!.toMap();
     return map;
