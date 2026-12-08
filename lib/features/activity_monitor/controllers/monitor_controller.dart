@@ -183,8 +183,33 @@ class MonitorController extends GetxController {
 
     _syncTimers[key]?.cancel();
     _syncTimers[key] = Timer(const Duration(milliseconds: 600), () {
-      _background('activities', id, data);
+      _syncActivityFields(data);
     });
+  }
+
+  Future<void> _syncActivityFields(Map<String, dynamic> data) async {
+    final id = currentActivityId.value;
+    if (id.isEmpty || !isController) return;
+
+    data['updatedAt'] = DateTime.now().toUtc().toIso8601String();
+
+    _background('activities', id, data);
+
+    if (OfflineStorage.isAvailable) {
+      try {
+        final info = await OfflineStorage.instance.workspaces.current();
+        if (info != null) {
+          await OfflineStorage.instance.localRecords.patchRecord(
+            info.scope,
+            entityType: 'activities',
+            recordId: id,
+            patch: data,
+          );
+        }
+      } catch (e) {
+        // Ignored in tests where local activity record is not stored
+      }
+    }
   }
 
   void _background(String path, String id, Map<String, dynamic> data) {
@@ -707,7 +732,7 @@ class MonitorController extends GetxController {
     for (final timer in _syncTimers.values) {
       timer.cancel();
     }
-    _background('activities', id, data);
+    _syncActivityFields(data);
   }
 
   /// Enforces: sync the customer onto the live activity ONLY when there's
@@ -1234,7 +1259,7 @@ class MonitorController extends GetxController {
     final id = currentActivityId.value;
     if (id.isEmpty) return;
 
-    _background('activities', id, {
+    _syncActivityFields({
       'status': ActivityStatus.paused,
       'pauseTime': DateTime.now().toUtc().toIso8601String(),
       'duration': timerController.durationSeconds,
@@ -1258,7 +1283,7 @@ class MonitorController extends GetxController {
     final id = currentActivityId.value;
     if (id.isEmpty) return;
 
-    _background('activities', id, {
+    _syncActivityFields({
       'status': ActivityStatus.running,
       'resumeTime': DateTime.now().toUtc().toIso8601String(),
     });
