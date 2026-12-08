@@ -508,7 +508,7 @@ class SyncEngine {
         uidClaimed: adapter.entityType == SyncEntity.expense,
       );
     }
-    final payload = adapter.buildCreatePayload(record);
+    final payload = adapter.buildCreatePayload(record, opId: entry.opId);
 
     if (adapter.writeMode == SyncWriteMode.merge) {
       await _remote.mergeRecord(adapter.remotePath, record.recordId, payload);
@@ -562,9 +562,11 @@ class SyncEngine {
     if (result == RemoteCreateResult.alreadyExists &&
         !RecordComparator.matches(expected: payload, actual: server)) {
       final earlier = SyncQueueDao.decodeSentPayloads(entry.sentPayloads);
-      final isOwnEarlierWrite = earlier.any(
-        (sent) => RecordComparator.matches(expected: sent, actual: server),
-      );
+      final isOwnEarlierWrite =
+          (server['_lastOpId']?.toString() == entry.opId) ||
+          earlier.any(
+            (sent) => RecordComparator.matches(expected: sent, actual: server),
+          );
 
       if (!isOwnEarlierWrite) {
         await _storage.localRecords.raiseConflict(
@@ -661,7 +663,7 @@ class SyncEngine {
       }
     }
 
-    final patch = adapter.buildUpdatePatch(record);
+    final patch = adapter.buildUpdatePatch(record, opId: entry.opId);
     await _remote.mergeRecord(adapter.remotePath, record.recordId, patch);
     final verified = adapter.verification == SyncVerification.writeAcknowledged
         ? {...?server, ...patch}

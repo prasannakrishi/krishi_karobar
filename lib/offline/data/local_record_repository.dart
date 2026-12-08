@@ -5,6 +5,7 @@ import '../core/workspace_scope.dart';
 import '../offline_constants.dart';
 import '../offline_exceptions.dart';
 import '../offline_models.dart';
+import '../sync/three_way_merger.dart';
 import 'local_record_dao.dart';
 import 'reference_snapshot_dao.dart';
 import 'sync_conflict_dao.dart';
@@ -1186,7 +1187,38 @@ class LocalRecordRepository {
         client: txn,
       );
 
-      if (resolution == ConflictResolution.keepServer) {
+      if (resolution == ConflictResolution.merge &&
+          record != null &&
+          conflict.remoteData != null) {
+        final mergeResult = ThreeWayMerger.merge(
+          base: conflict.localData,
+          local: record.data,
+          remote: conflict.remoteData!,
+        );
+
+        if (!mergeResult.success) {
+          throw OfflineDataException.invalid(
+            message:
+                'Field merge failed due to overlapping edits on: '
+                '${mergeResult.conflictingFields.join(', ')}. Please select Keep Local or Keep Server.',
+          );
+        }
+
+        final mergedRecord = record.copyWith(
+          data: mergeResult.mergedData!,
+          baseUpdatedAt: conflict.remoteUpdatedAt ?? record.baseUpdatedAt,
+        );
+        await _records.put(mergedRecord, client: txn);
+
+        await _queue.resetToPending(
+          scope.workspaceId,
+          type,
+          conflict.recordId,
+          operation: SyncOperation.update,
+          resetAttempts: true,
+          client: txn,
+        );
+      } else if (resolution == ConflictResolution.keepServer) {
         if (record != null) {
           await _records.delete(
             scope.workspaceId,

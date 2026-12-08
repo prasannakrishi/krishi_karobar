@@ -16,6 +16,7 @@ import 'authorization_service.dart';
 import 'data_cache_service.dart';
 import 'firebase_service.dart';
 import 'user_profile_resolver.dart';
+import '../offline/offline_storage.dart';
 
 class SessionRestoreResult {
   const SessionRestoreResult.restored() : isRestored = true, message = null;
@@ -295,16 +296,19 @@ class SessionService extends GetxService with WidgetsBindingObserver {
     final userId = LoginController.loginUser.id;
     if (userId.isEmpty) return false;
 
-    if (Get.isRegistered<MonitorController>() &&
-        Get.find<MonitorController>().currentActivityId.value.isNotEmpty) {
-      return true;
+    if (Get.isRegistered<MonitorController>()) {
+      final monitor = Get.find<MonitorController>();
+      final live = monitor.liveActivity;
+      if (live != null && live.isLive && live.startedByUserId == userId) {
+        return true;
+      }
     }
 
     if (!Get.isRegistered<DataCacheService>()) return false;
 
     return DataCacheService.instance.activities.values.any(
       (activity) =>
-          ActivityStatus.liveStates.contains(activity.status) &&
+          activity.isLive &&
           activity.startedByUserId == userId,
     );
   }
@@ -353,6 +357,48 @@ class SessionService extends GetxService with WidgetsBindingObserver {
           TextButton(
             onPressed: () => Get.back(),
             child: const Text('Continue Activity'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF1B5E20),
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () async {
+              Get.back();
+              if (Get.isRegistered<MonitorController>()) {
+                final monitor = Get.find<MonitorController>();
+                final live = monitor.liveActivity;
+                if (live != null) {
+                  monitor.stopActivity();
+                }
+              }
+              if (Get.isRegistered<DataCacheService>()) {
+                final userId = LoginController.loginUser.id;
+                final lives = DataCacheService.instance.activities.values.where(
+                  (a) => a.isLive && a.startedByUserId == userId,
+                );
+                for (final act in lives) {
+                  act.status = ActivityStatus.completed;
+                  act.endTime = DateTime.now().toUtc();
+                  if (OfflineStorage.isAvailable) {
+                    final info = await OfflineStorage.instance.workspaces.current();
+                    if (info != null) {
+                      await OfflineStorage.instance.localRecords.patchRecord(
+                        info.scope,
+                        entityType: 'activities',
+                        recordId: act.id,
+                        patch: {
+                          'status': ActivityStatus.completed,
+                          'endTime': act.endTime!.toIso8601String(),
+                          'updatedAt': DateTime.now().toUtc().toIso8601String(),
+                        },
+                      );
+                    }
+                  }
+                }
+              }
+            },
+            child: const Text('Start New Day Activity'),
           ),
         ],
       ),

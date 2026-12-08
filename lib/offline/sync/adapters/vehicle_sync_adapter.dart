@@ -29,8 +29,8 @@ class VehicleSyncAdapter extends SyncAdapter {
   int get dependencyRank => 3;
 
   @override
-  Map<String, Object?> buildCreatePayload(LocalRecord record) {
-    final payload = super.buildCreatePayload(record);
+  Map<String, Object?> buildCreatePayload(LocalRecord record, {String? opId}) {
+    final payload = super.buildCreatePayload(record, opId: opId);
     for (final field in dynamicFields) {
       payload.remove(field);
     }
@@ -38,8 +38,8 @@ class VehicleSyncAdapter extends SyncAdapter {
   }
 
   @override
-  Map<String, Object?> buildUpdatePatch(LocalRecord record) {
-    final patch = super.buildUpdatePatch(record);
+  Map<String, Object?> buildUpdatePatch(LocalRecord record, {String? opId}) {
+    final patch = super.buildUpdatePatch(record, opId: opId);
     for (final field in dynamicFields) {
       patch.remove(field);
     }

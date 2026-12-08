@@ -57,17 +57,38 @@ class _CustomerSearchFieldState extends State<CustomerSearchField> {
 
     _nameFocusNode.addListener(() {
       if (!_nameFocusNode.hasFocus) {
-        _hideOverlay(_customerOverlayEntry, () => _customerOverlayEntry = null);
+        Future.delayed(const Duration(milliseconds: 200), () {
+          if (!mounted) return;
+          if (!_nameFocusNode.hasFocus) {
+            _hideOverlay(
+              _customerOverlayEntry,
+              () => _customerOverlayEntry = null,
+            );
+          }
+        });
       }
     });
     _addressFocusNode.addListener(() {
       if (!_addressFocusNode.hasFocus) {
-        _hideOverlay(_addressOverlayEntry, () => _addressOverlayEntry = null);
+        Future.delayed(const Duration(milliseconds: 200), () {
+          if (!mounted) return;
+          if (!_addressFocusNode.hasFocus) {
+            _hideOverlay(
+              _addressOverlayEntry,
+              () => _addressOverlayEntry = null,
+            );
+          }
+        });
       }
     });
     _phoneFocusNode.addListener(() {
       if (!_phoneFocusNode.hasFocus) {
-        _hideOverlay(_phoneOverlayEntry, () => _phoneOverlayEntry = null);
+        Future.delayed(const Duration(milliseconds: 200), () {
+          if (!mounted) return;
+          if (!_phoneFocusNode.hasFocus) {
+            _hideOverlay(_phoneOverlayEntry, () => _phoneOverlayEntry = null);
+          }
+        });
       }
     });
   }

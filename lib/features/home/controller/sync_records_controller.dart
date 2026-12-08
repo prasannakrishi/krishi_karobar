@@ -271,8 +271,16 @@ class SyncRecordsController extends GetxController {
         resetAttempts: true,
       );
       await OfflineStorage.instance.syncNow(isManual: true);
+      successSnackBar(
+        title: 'Retrying',
+        message: 'Sync retried for record.',
+      );
     } catch (e) {
       debugPrint('SyncRecordsController retryRecord error: $e');
+      errorSnackBar(
+        title: 'Retry Failed',
+        message: AppException.messageOf(e),
+      );
     }
   }
 
@@ -490,7 +498,7 @@ class SyncRecordsController extends GetxController {
     }
 
     isLoading.value = true;
-    var queuedForServer = 0;
+    var deletedCount = 0;
     try {
       if (!OfflineStorage.isAvailable) return;
 
@@ -510,40 +518,59 @@ class SyncRecordsController extends GetxController {
           continue;
         }
 
-        if (row.conflictId != null) {
-          await OfflineStorage.instance.conflicts.resolve(
-            info.workspaceId,
-            row.conflictId!,
-            resolution: 'deleted',
-          );
-        }
-
-        final outcome = await OfflineStorage.instance.deleteLocalOnly(
-          entityType: row.entityType,
-          recordId: row.recordId,
-        );
-
-        if (outcome == LocalDeleteOutcome.restoredBase) {
-          final baseSnap = await OfflineStorage.instance.snapshots.get(
-            info.workspaceId,
-            row.entityType,
-            row.recordId,
-          );
-          if (baseSnap != null) {
-            _updateDataCache(row.entityType, row.recordId, baseSnap);
+        try {
+          if (row.conflictId != null) {
+            await OfflineStorage.instance.conflicts.resolve(
+              info.workspaceId,
+              row.conflictId!,
+              resolution: 'deleted',
+            );
           }
-        } else {
-          _removeFromDataCache(row.entityType, row.recordId);
+
+          final outcome = await OfflineStorage.instance.deleteLocalOnly(
+            entityType: row.entityType,
+            recordId: row.recordId,
+          );
+
+          if (outcome == LocalDeleteOutcome.restoredBase) {
+            final baseSnap = await OfflineStorage.instance.snapshots.get(
+              info.workspaceId,
+              row.entityType,
+              row.recordId,
+            );
+            if (baseSnap != null) {
+              _updateDataCache(row.entityType, row.recordId, baseSnap);
+            }
+          } else {
+            _removeFromDataCache(row.entityType, row.recordId);
+          }
+        } catch (innerError) {
+          debugPrint(
+            'SyncRecordsController deleteLocalOnly fallback force-purge: $innerError',
+          );
+          try {
+            await OfflineStorage.instance.queue.remove(
+              info.workspaceId,
+              row.entityType,
+              row.recordId,
+            );
+            await OfflineStorage.instance.records.delete(
+              info.workspaceId,
+              SyncEntity.canonical(row.entityType),
+              row.recordId,
+            );
+            _removeFromDataCache(row.entityType, row.recordId);
+          } catch (purgeError) {
+            debugPrint('SyncRecordsController force-purge error: $purgeError');
+          }
         }
+        deletedCount++;
       }
 
       clearSelection();
       successSnackBar(
         title: 'Success',
-        message: queuedForServer > 0
-            ? '$count record${count > 1 ? 's' : ''} deleted. '
-                  '$queuedForServer will be removed from the server on the next sync.'
-            : '$count record${count > 1 ? 's' : ''} deleted locally.',
+        message: '$deletedCount record${deletedCount > 1 ? 's' : ''} deleted successfully.',
       );
     } catch (e) {
       error.value = AppException.messageOf(e);

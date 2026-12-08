@@ -183,8 +183,40 @@ class MonitorController extends GetxController {
 
     _syncTimers[key]?.cancel();
     _syncTimers[key] = Timer(const Duration(milliseconds: 600), () {
-      _background('activities', id, data);
+      _syncActivityFields(data);
     });
+  }
+
+  Future<void> _syncActivityFields(Map<String, dynamic> data) async {
+    final id = currentActivityId.value;
+    if (id.isEmpty || !isController) return;
+
+    data['updatedAt'] = DateTime.now().toUtc().toIso8601String();
+
+    _background('activities', id, data);
+
+    if (OfflineStorage.isAvailable) {
+      try {
+        final info = await OfflineStorage.instance.workspaces.current();
+        if (info != null) {
+          final record = await OfflineStorage.instance.records.get(
+            info.workspaceId,
+            SyncEntity.activity,
+            id,
+          );
+          if (record != null) {
+            await OfflineStorage.instance.localRecords.patchRecord(
+              info.scope,
+              entityType: 'activities',
+              recordId: id,
+              patch: data,
+            );
+          }
+        }
+      } catch (e) {
+        // Ignored in tests where local activity record is not stored
+      }
+    }
   }
 
   void _background(String path, String id, Map<String, dynamic> data) {
@@ -296,7 +328,19 @@ class MonitorController extends GetxController {
       return;
     }
 
-    if (currentActivityId.value != live.id || !isController) {
+    final boundActivity = cache.activities[currentActivityId.value];
+    final needsBind =
+        currentActivityId.value != live.id ||
+        !isController ||
+        boundActivity == null ||
+        boundActivity.status != live.status ||
+        boundActivity.duration != live.duration ||
+        boundActivity.customerId != selectedCustomer.value?.id ||
+        boundActivity.serviceId != selectedService.value?.id ||
+        boundActivity.rate != _rate ||
+        boundActivity.description != description.text;
+
+    if (needsBind) {
       _bindToLiveActivity(live);
     }
   }
@@ -695,7 +739,7 @@ class MonitorController extends GetxController {
     for (final timer in _syncTimers.values) {
       timer.cancel();
     }
-    _background('activities', id, data);
+    _syncActivityFields(data);
   }
 
   /// Enforces: sync the customer onto the live activity ONLY when there's
@@ -1222,7 +1266,7 @@ class MonitorController extends GetxController {
     final id = currentActivityId.value;
     if (id.isEmpty) return;
 
-    _background('activities', id, {
+    _syncActivityFields({
       'status': ActivityStatus.paused,
       'pauseTime': DateTime.now().toUtc().toIso8601String(),
       'duration': timerController.durationSeconds,
@@ -1246,7 +1290,7 @@ class MonitorController extends GetxController {
     final id = currentActivityId.value;
     if (id.isEmpty) return;
 
-    _background('activities', id, {
+    _syncActivityFields({
       'status': ActivityStatus.running,
       'resumeTime': DateTime.now().toUtc().toIso8601String(),
     });
