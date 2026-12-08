@@ -79,15 +79,9 @@ class ThreeWayMerger {
     }
 
     if (conflictingFields.isNotEmpty) {
-      return MergeResult(
-        success: false,
-        conflictingFields: conflictingFields,
-      );
+      return MergeResult(success: false, conflictingFields: conflictingFields);
     }
 
-    return MergeResult(
-      success: true,
-      mergedData: result,
-    );
+    return MergeResult(success: true, mergedData: result);
   }
 }

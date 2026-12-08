@@ -296,7 +296,19 @@ class MonitorController extends GetxController {
       return;
     }
 
-    if (currentActivityId.value != live.id || !isController) {
+    final boundActivity = cache.activities[currentActivityId.value];
+    final needsBind =
+        currentActivityId.value != live.id ||
+        !isController ||
+        boundActivity == null ||
+        boundActivity.status != live.status ||
+        boundActivity.duration != live.duration ||
+        boundActivity.customerId != selectedCustomer.value?.id ||
+        boundActivity.serviceId != selectedService.value?.id ||
+        boundActivity.rate != _rate ||
+        boundActivity.description != description.text;
+
+    if (needsBind) {
       _bindToLiveActivity(live);
     }
   }

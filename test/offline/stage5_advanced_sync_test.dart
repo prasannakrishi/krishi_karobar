@@ -8,7 +8,11 @@ void main() {
       final local = {'id': 'c1', 'name': 'B', 'phone': '111', 'address': 'X'};
       final remote = {'id': 'c1', 'name': 'A', 'phone': '222', 'address': 'X'};
 
-      final result = ThreeWayMerger.merge(base: base, local: local, remote: remote);
+      final result = ThreeWayMerger.merge(
+        base: base,
+        local: local,
+        remote: remote,
+      );
       expect(result.success, isTrue);
       expect(result.mergedData!['name'], 'B');
       expect(result.mergedData!['phone'], '222');
@@ -19,7 +23,11 @@ void main() {
       final local = {'id': 'c1', 'name': 'B', 'phone': '111'};
       final remote = {'id': 'c1', 'name': 'C', 'phone': '111'};
 
-      final result = ThreeWayMerger.merge(base: base, local: local, remote: remote);
+      final result = ThreeWayMerger.merge(
+        base: base,
+        local: local,
+        remote: remote,
+      );
       expect(result.success, isFalse);
       expect(result.conflictingFields, contains('name'));
     });

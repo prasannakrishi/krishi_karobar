@@ -131,10 +131,7 @@ abstract class SyncAdapter {
   }
 
   /// Full payload for a create. Never contains a pending uId.
-  Map<String, Object?> buildCreatePayload(
-    LocalRecord record, {
-    String? opId,
-  }) {
+  Map<String, Object?> buildCreatePayload(LocalRecord record, {String? opId}) {
     if (PendingUid.isPending(record.data['uId'])) {
       throw SyncPreparationException.pendingUid(recordId: record.recordId);
     }
@@ -148,10 +145,7 @@ abstract class SyncAdapter {
   }
 
   /// Fields sent for an update of an existing server record.
-  Map<String, Object?> buildUpdatePatch(
-    LocalRecord record, {
-    String? opId,
-  }) {
+  Map<String, Object?> buildUpdatePatch(LocalRecord record, {String? opId}) {
     final patch = deepCopyMap(record.data);
     for (final field in immutableFields) {
       patch.remove(field);
