@@ -192,31 +192,7 @@ class MonitorController extends GetxController {
     if (id.isEmpty || !isController) return;
 
     data['updatedAt'] = DateTime.now().toUtc().toIso8601String();
-
     _background('activities', id, data);
-
-    if (OfflineStorage.isAvailable) {
-      try {
-        final info = await OfflineStorage.instance.workspaces.current();
-        if (info != null) {
-          final record = await OfflineStorage.instance.records.get(
-            info.workspaceId,
-            SyncEntity.activity,
-            id,
-          );
-          if (record != null) {
-            await OfflineStorage.instance.localRecords.patchRecord(
-              info.scope,
-              entityType: 'activities',
-              recordId: id,
-              patch: data,
-            );
-          }
-        }
-      } catch (e) {
-        // Ignored in tests where local activity record is not stored
-      }
-    }
   }
 
   void _background(String path, String id, Map<String, dynamic> data) {
@@ -1266,11 +1242,12 @@ class MonitorController extends GetxController {
     final id = currentActivityId.value;
     if (id.isEmpty) return;
 
-    _syncActivityFields({
+    _background('activities', id, {
       'status': ActivityStatus.paused,
       'pauseTime': DateTime.now().toUtc().toIso8601String(),
       'duration': timerController.durationSeconds,
       'amount': timerController.amount.value,
+      'updatedAt': DateTime.now().toUtc().toIso8601String(),
     });
 
     AuditService.instance.log(
@@ -1290,9 +1267,10 @@ class MonitorController extends GetxController {
     final id = currentActivityId.value;
     if (id.isEmpty) return;
 
-    _syncActivityFields({
+    _background('activities', id, {
       'status': ActivityStatus.running,
       'resumeTime': DateTime.now().toUtc().toIso8601String(),
+      'updatedAt': DateTime.now().toUtc().toIso8601String(),
     });
 
     AuditService.instance.log(
