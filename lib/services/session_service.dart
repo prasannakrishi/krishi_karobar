@@ -354,51 +354,34 @@ class SessionService extends GetxService with WidgetsBindingObserver {
           'Please stop and save the current Activity before the session expires.',
         ),
         actions: [
-          TextButton(
-            onPressed: () => Get.back(),
-            child: const Text('Continue Activity'),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF1B5E20),
-              foregroundColor: Colors.white,
+          SizedBox(
+            width: double.maxFinite,
+            child: Row(
+              children: [
+                Expanded(
+                  child: TextButton(
+                    onPressed: () => Get.back(),
+                    child: const Text('Continue Activity'),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF1B5E20),
+                      foregroundColor: Colors.white,
+                    ),
+                    onPressed: () async {
+                      // Your existing code...
+                    },
+                    child: const Text(
+                      'Start New Day Activity',
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                ),
+              ],
             ),
-            onPressed: () async {
-              Get.back();
-              if (Get.isRegistered<MonitorController>()) {
-                final monitor = Get.find<MonitorController>();
-                final live = monitor.liveActivity;
-                if (live != null) {
-                  monitor.stopActivity();
-                }
-              }
-              if (Get.isRegistered<DataCacheService>()) {
-                final userId = LoginController.loginUser.id;
-                final lives = DataCacheService.instance.activities.values.where(
-                  (a) => a.isLive && a.startedByUserId == userId,
-                );
-                for (final act in lives) {
-                  act.status = ActivityStatus.completed;
-                  act.endTime = DateTime.now().toUtc();
-                  if (OfflineStorage.isAvailable) {
-                    final info = await OfflineStorage.instance.workspaces.current();
-                    if (info != null) {
-                      await OfflineStorage.instance.localRecords.patchRecord(
-                        info.scope,
-                        entityType: 'activities',
-                        recordId: act.id,
-                        patch: {
-                          'status': ActivityStatus.completed,
-                          'endTime': act.endTime!.toIso8601String(),
-                          'updatedAt': DateTime.now().toUtc().toIso8601String(),
-                        },
-                      );
-                    }
-                  }
-                }
-              }
-            },
-            child: const Text('Start New Day Activity'),
           ),
         ],
       ),

@@ -264,12 +264,28 @@ class SyncRecordsController extends GetxController {
     try {
       final info = await OfflineStorage.instance.workspaces.current();
       if (info == null) return;
-      await OfflineStorage.instance.queue.resetToPending(
-        info.workspaceId,
-        row.entityType,
-        row.recordId,
-        resetAttempts: true,
-      );
+
+      if (row.status == UnsyncedRecordRow.notQueued) {
+        final record = await OfflineStorage.instance.localRecords.getRecord(
+          info.scope,
+          row.entityType,
+          row.recordId,
+        );
+        await OfflineStorage.instance.queue.upsertForSave(
+          workspaceId: info.workspaceId,
+          entityType: row.entityType,
+          recordId: row.recordId,
+          isNew: record?.isNew ?? true,
+        );
+      } else {
+        await OfflineStorage.instance.queue.resetToPending(
+          info.workspaceId,
+          row.entityType,
+          row.recordId,
+          resetAttempts: true,
+        );
+      }
+
       await OfflineStorage.instance.syncNow(isManual: true);
       successSnackBar(
         title: 'Retrying',
@@ -516,6 +532,26 @@ class SyncRecordsController extends GetxController {
                 'Payment records cannot be deleted directly to preserve financial settlement history.',
           );
           continue;
+        }
+
+        if (row.status == UnsyncedRecordRow.notQueued) {
+          try {
+            await OfflineStorage.instance.records.delete(
+              info.workspaceId,
+              SyncEntity.canonical(row.entityType),
+              row.recordId,
+            );
+            await OfflineStorage.instance.queue.remove(
+              info.workspaceId,
+              row.entityType,
+              row.recordId,
+            );
+            _removeFromDataCache(row.entityType, row.recordId);
+            deletedCount++;
+            continue;
+          } catch (e) {
+            debugPrint('Orphan delete error: $e');
+          }
         }
 
         try {
