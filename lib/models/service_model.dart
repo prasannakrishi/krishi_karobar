@@ -1,4 +1,5 @@
 import '../utils/helper/helper_method.dart';
+import '../utils/helper/service_pricing.dart';
 
 class ServiceModel {
   final String id;
@@ -13,6 +14,12 @@ class ServiceModel {
   String get vehicleType => _vehicleType ?? 'All';
   set vehicleType(String? value) => _vehicleType =
       (value == null || value.trim().isEmpty) ? 'All' : value.trim();
+
+  /// See [ServicePricingType]. Old records have none and stay `standard`.
+  String pricingType;
+
+  /// Fixed minimum charged by Trolly / Day Rent services (whole rupees).
+  int minimumAmount;
 
   bool isActive;
 
@@ -30,6 +37,8 @@ class ServiceModel {
     required this.rate,
     required this.unit,
     String? vehicleType,
+    this.pricingType = ServicePricingType.standard,
+    this.minimumAmount = 0,
     this.isActive = true,
     required this.createdAt,
     this.createdBy,
@@ -38,6 +47,16 @@ class ServiceModel {
   }) : _vehicleType = (vehicleType == null || vehicleType.trim().isEmpty)
            ? 'All'
            : vehicleType.trim();
+
+  bool get isTrolly => pricingType == ServicePricingType.trolly;
+  bool get isDayRent => pricingType == ServicePricingType.dayRent;
+  bool get usesMinimumPricing =>
+      ServicePricingType.isFixedPlusQuantity(pricingType);
+
+  /// Trolly rate per km and Day Rent rate per hour are both stored in
+  /// [rate]; these only name the meaning for the active pricing type.
+  int get ratePerKm => rate;
+  int get ratePerHour => rate;
 
   factory ServiceModel.fromMap(Map<String, dynamic> map) {
     final rawVType = map['vehicleType']?.toString().trim();
@@ -51,6 +70,8 @@ class ServiceModel {
       rate: toInt(map['rate']),
       unit: (rawUnit == null || rawUnit.isEmpty) ? 'hour' : rawUnit,
       vehicleType: (rawVType == null || rawVType.isEmpty) ? 'All' : rawVType,
+      pricingType: ServicePricingType.normalize(map['pricingType']?.toString()),
+      minimumAmount: toInt(map['minimumAmount']) < 0 ? 0 : toInt(map['minimumAmount']),
       isActive: toBool(map['isActive'], defaultValue: true),
       createdAt: toDateTime(map['createdAt']) ?? DateTime.now(),
       createdBy: map['createdBy']?.toString(),
@@ -68,6 +89,8 @@ class ServiceModel {
       'rate': rate,
       'unit': unit,
       'vehicleType': vehicleType,
+      'pricingType': pricingType,
+      'minimumAmount': minimumAmount,
       'isActive': isActive,
       'createdAt': createdAt.toIso8601String(),
       'createdBy': createdBy,

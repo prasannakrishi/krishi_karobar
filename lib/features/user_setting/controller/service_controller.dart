@@ -6,6 +6,7 @@ import '../../../services/services.dart';
 import '../../../utils/exceptions/app_exceptions.dart';
 import 'package:krishi_karobar/features/controllers.dart';
 import 'package:krishi_karobar/offline/offline_storage.dart';
+import '../../../utils/helper/service_pricing.dart';
 
 class ServiceController extends GetxController {
   static ServiceController get instance => Get.find<ServiceController>();
@@ -20,6 +21,7 @@ class ServiceController extends GetxController {
     'hour',
     'day',
     'trip',
+    'km',
     'bigha',
     'kattha',
     'acre',
@@ -33,12 +35,14 @@ class ServiceController extends GetxController {
   final nameController = TextEditingController();
   final descriptionController = TextEditingController();
   final rateController = TextEditingController();
+  final minimumAmountController = TextEditingController();
 
   static const List<String> vehicleTypes = ['All', 'Tractor', 'Harvester'];
 
   final selectedVehicleType = 'All'.obs;
   final selectedUnit = 'hour'.obs;
   final selectedStatus = 'active'.obs;
+  final selectedPricingType = ServicePricingType.standard.obs;
 
   final isEditMode = false.obs;
   ServiceModel? editingService;
@@ -155,12 +159,18 @@ class ServiceController extends GetxController {
     selectedUnit.value = units.contains(uVal) ? uVal : units.first;
 
     selectedStatus.value = service.isActive ? 'active' : 'inactive';
+
+    selectedPricingType.value = service.pricingType;
+    minimumAmountController.text =
+        service.minimumAmount > 0 ? service.minimumAmount.toString() : '';
   }
 
   void clearForm() {
     nameController.clear();
     descriptionController.clear();
     rateController.clear();
+    minimumAmountController.clear();
+    selectedPricingType.value = ServicePricingType.standard;
 
     selectedVehicleType.value = 'All';
     selectedUnit.value = units.first;
@@ -168,6 +178,12 @@ class ServiceController extends GetxController {
 
     isEditMode.value = false;
     editingService = null;
+  }
+
+  void onPricingTypeChanged(String type) {
+    selectedPricingType.value = ServicePricingType.normalize(type);
+    final unit = ServicePricingType.unitFor(selectedPricingType.value);
+    if (unit != null) selectedUnit.value = unit;
   }
 
   String _formatRate(int rate) {
@@ -195,21 +211,48 @@ class ServiceController extends GetxController {
       return false;
     }
 
+    final pricingType = selectedPricingType.value;
     final rate = int.tryParse(rateText);
     if (rate == null || rate <= 0) {
-      _error('Enter a valid rate.');
+      _error(pricingType == ServicePricingType.trolly
+          ? 'Enter a valid rate per km.'
+          : pricingType == ServicePricingType.dayRent
+              ? 'Enter a valid rate per hour.'
+              : 'Enter a valid rate.');
       return false;
     }
 
+    var minimumAmount = 0;
+    if (ServicePricingType.isFixedPlusQuantity(pricingType)) {
+      final minText = minimumAmountController.text.trim();
+      final parsed = minText.isEmpty ? 0 : int.tryParse(minText);
+      if (parsed == null || parsed < 0) {
+        _error('Enter a valid minimum amount.');
+        return false;
+      }
+      minimumAmount = parsed;
+    }
+
     return isEditMode.value
-        ? _updateService(name: name, description: description, rate: rate)
-        : _createService(name: name, description: description, rate: rate);
+        ? _updateService(
+            name: name,
+            description: description,
+            rate: rate,
+            minimumAmount: minimumAmount,
+          )
+        : _createService(
+            name: name,
+            description: description,
+            rate: rate,
+            minimumAmount: minimumAmount,
+          );
   }
 
   Future<bool> _createService({
     required String name,
     required String description,
     required int rate,
+    required int minimumAmount,
   }) async {
     isLoading.value = true;
 
@@ -226,6 +269,8 @@ class ServiceController extends GetxController {
         rate: rate,
         unit: selectedUnit.value,
         vehicleType: selectedVehicleType.value,
+        pricingType: selectedPricingType.value,
+        minimumAmount: minimumAmount,
         isActive: selectedStatus.value == 'active',
         createdAt: now,
         createdBy: LoginController.loginUser.id,
@@ -258,6 +303,7 @@ class ServiceController extends GetxController {
     required String name,
     required String description,
     required int rate,
+    required int minimumAmount,
   }) async {
     final service = editingService;
     if (service == null) return false;
@@ -281,6 +327,8 @@ class ServiceController extends GetxController {
         rate: rate,
         unit: selectedUnit.value,
         vehicleType: selectedVehicleType.value,
+        pricingType: selectedPricingType.value,
+        minimumAmount: minimumAmount,
         isActive: selectedStatus.value == 'active',
         createdAt: service.createdAt,
         createdBy: service.createdBy ?? LoginController.loginUser.id,
@@ -395,6 +443,7 @@ class ServiceController extends GetxController {
     nameController.dispose();
     descriptionController.dispose();
     rateController.dispose();
+    minimumAmountController.dispose();
     super.onClose();
   }
 }

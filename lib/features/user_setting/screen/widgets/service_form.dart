@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../../../common/widgets/u_widgets.dart';
+import '../../../../utils/helper/service_pricing.dart';
 import '../../controller/service_controller.dart';
 
 class ServiceForm extends StatelessWidget {
@@ -71,12 +72,30 @@ class ServiceForm extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 12),
+                  UOptionField<String>(
+                    labelText: 'Pricing Type',
+                    value: controller.selectedPricingType.value,
+                    options: ServicePricingType.all
+                        .map((t) => UOption<String>(
+                            value: t, label: ServicePricingType.label(t)))
+                        .toList(),
+                    onChanged: (value) {
+                      if (value != null) controller.onPricingTypeChanged(value);
+                    },
+                  ),
+                  const SizedBox(height: 12),
                   Row(
                     children: [
                       Expanded(
                         child: UNumberField(
                           controller: controller.rateController,
-                          labelText: 'Rate',
+                          labelText: controller.selectedPricingType.value ==
+                                  ServicePricingType.trolly
+                              ? 'Rate per Km'
+                              : controller.selectedPricingType.value ==
+                                      ServicePricingType.dayRent
+                                  ? 'Rate per Hour'
+                                  : 'Rate',
                           required: true,
                           isDecimal: true,
                         ),
@@ -103,6 +122,14 @@ class ServiceForm extends StatelessWidget {
                       ),
                     ],
                   ),
+                  if (ServicePricingType.isFixedPlusQuantity(
+                      controller.selectedPricingType.value)) ...[
+                    const SizedBox(height: 12),
+                    UNumberField(
+                      controller: controller.minimumAmountController,
+                      labelText: 'Minimum Amount',
+                    ),
+                  ],
                   const SizedBox(height: 12),
                   UTextField(
                     controller: controller.descriptionController,
