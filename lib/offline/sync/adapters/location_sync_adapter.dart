@@ -60,14 +60,17 @@ class LocationSyncAdapter extends SyncAdapter {
   }
 
   @override
-  Map<String, Object?> buildCreatePayload(LocalRecord record) {
+  Map<String, Object?> buildCreatePayload(LocalRecord record, {String? opId}) {
     final payload = deepCopyMap(record.data);
     payload['id'] = record.recordId;
+    if (opId != null && opId.isNotEmpty) {
+      payload['_lastOpId'] = opId;
+    }
     return payload;
   }
 
   @override
-  Map<String, Object?> buildUpdatePatch(LocalRecord record) {
-    return buildCreatePayload(record);
+  Map<String, Object?> buildUpdatePatch(LocalRecord record, {String? opId}) {
+    return buildCreatePayload(record, opId: opId);
   }
 }
