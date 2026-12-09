@@ -44,6 +44,7 @@ class MonitorController extends GetxController {
   final extraHours = TextEditingController();
   final activePricingType = ServicePricingType.standard.obs;
   final calculatedDistanceKm = 0.0.obs;
+  final capturedStartLocation = Rxn<ActivityLocationModel>();
   final capturedEndLocation = Rxn<ActivityLocationModel>();
   int _activeMinimumAmount = 0;
 
@@ -479,6 +480,8 @@ class MonitorController extends GetxController {
     customerCollapsed.value = false;
     currentActivityId.value = '';
     _liveActivity.value = null;
+    capturedStartLocation.value = null;
+    capturedEndLocation.value = null;
 
     final currentVehicle = selectedVehicle.value;
     if (currentVehicle != null) {
@@ -730,16 +733,47 @@ class MonitorController extends GetxController {
   bool get _usesFixedPlusQuantity =>
       ServicePricingType.isFixedPlusQuantity(activePricingType.value);
 
-  ActivityLocationModel? get _startLocationPoint {
+  ActivityLocationModel? get startLocationPoint {
     final id = currentActivityId.value;
-    return (liveActivity ?? (id.isEmpty ? null : cache.activities[id]))
-        ?.startLocation;
+    return capturedStartLocation.value ??
+        (liveActivity ?? (id.isEmpty ? null : cache.activities[id]))
+            ?.startLocation;
   }
 
-  ActivityLocationModel? get _endLocationPoint {
+  ActivityLocationModel? get endLocationPoint {
     final id = currentActivityId.value;
     return capturedEndLocation.value ??
         (id.isEmpty ? null : cache.activities[id]?.stopLocation);
+  }
+
+  ActivityLocationModel? get _startLocationPoint => startLocationPoint;
+  ActivityLocationModel? get _endLocationPoint => endLocationPoint;
+
+  void setStartLocation(ActivityLocationModel? location) {
+    capturedStartLocation.value = location;
+    final id = currentActivityId.value;
+    if (id.isNotEmpty) {
+      final act = cache.activities[id];
+      if (act != null) {
+        act.startLocation = location;
+        cache.activities.refresh();
+      }
+    }
+    _recomputeFixedPlusQuantityAmount();
+  }
+
+  void setEndLocation(ActivityLocationModel? location) {
+    _capturedStopLocation = location;
+    capturedEndLocation.value = location;
+    final id = currentActivityId.value;
+    if (id.isNotEmpty) {
+      final act = cache.activities[id];
+      if (act != null) {
+        act.stopLocation = location;
+        cache.activities.refresh();
+      }
+    }
+    _recomputeFixedPlusQuantityAmount();
   }
 
   /// Distance used for Trolly pricing: a valid manual value wins, otherwise

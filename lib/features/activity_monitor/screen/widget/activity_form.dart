@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:get/get.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../models/models.dart';
 import '../../../../utils/constants/enums.dart';
@@ -41,9 +43,9 @@ class ActivityForm extends StatelessWidget {
 
             String rightFieldLabel = 'Quantity';
             if (isTrolly) {
-              rightFieldLabel = 'Distance (Km)';
+              rightFieldLabel = 'Distance';
             } else if (isDayRent) {
-              rightFieldLabel = 'Extra Time (Hours)';
+              rightFieldLabel = 'Extra Time';
             } else if (selectedSvc != null && selectedSvc.unit.isNotEmpty) {
               rightFieldLabel = selectedSvc.unit.capitalizeFirst ?? selectedSvc.unit;
             }
@@ -103,21 +105,36 @@ class ActivityForm extends StatelessWidget {
           if (controller.activePricingType.value != ServicePricingType.trolly) {
             return const SizedBox.shrink();
           }
-          final id = controller.currentActivityId.value;
-          final live = controller.liveActivity ??
-              (id.isEmpty ? null : controller.cache.activities[id]);
-          final start = live?.startLocation;
-          final end = controller.capturedEndLocation.value ?? live?.stopLocation;
+          final start = controller.startLocationPoint;
+          final end = controller.endLocationPoint;
           return Padding(
             padding: const EdgeInsets.fromLTRB(8, 10, 8, 0),
             child: Row(
               children: [
                 Expanded(
-                  child: _LocationField(label: 'Start Location', point: start),
+                  child: _LocationField(
+                    label: 'Start Location',
+                    point: start,
+                    onTap: () => _openLocationPicker(
+                      context,
+                      label: 'Start Location',
+                      initialPoint: start,
+                      onConfirmed: (loc) => controller.setStartLocation(loc),
+                    ),
+                  ),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: _LocationField(label: 'End Location', point: end),
+                  child: _LocationField(
+                    label: 'End Location',
+                    point: end,
+                    onTap: () => _openLocationPicker(
+                      context,
+                      label: 'End Location',
+                      initialPoint: end,
+                      onConfirmed: (loc) => controller.setEndLocation(loc),
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -375,22 +392,335 @@ class _DescriptionAutocompleteState extends State<_DescriptionAutocomplete> {
 }
 
 class _LocationField extends StatelessWidget {
-  const _LocationField({required this.label, required this.point});
+  const _LocationField({
+    required this.label,
+    required this.point,
+    required this.onTap,
+  });
 
   final String label;
   final ActivityLocationModel? point;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final p = point;
-    return InputDecorator(
-      decoration: InputDecoration(labelText: label),
-      child: Text(
-        p == null
-            ? '-'
-            : '${p.latitude.toStringAsFixed(5)}, ${p.longitude.toStringAsFixed(5)}',
-        overflow: TextOverflow.ellipsis,
+    final text = p == null
+        ? 'Select on Map'
+        : '${p.latitude.toStringAsFixed(4)}, ${p.longitude.toStringAsFixed(4)}';
+
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(8),
+      child: InputDecorator(
+        decoration: InputDecoration(
+          labelText: label,
+          suffixIcon: const Icon(Icons.map, color: Colors.green),
+          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        ),
+        child: Text(
+          text,
+          style: TextStyle(
+            color: p == null ? Colors.grey[600] : Colors.black87,
+            fontWeight: p == null ? FontWeight.normal : FontWeight.bold,
+          ),
+          overflow: TextOverflow.ellipsis,
+        ),
       ),
+    );
+  }
+}
+
+void _openLocationPicker(
+  BuildContext context, {
+  required String label,
+  required ActivityLocationModel? initialPoint,
+  required ValueChanged<ActivityLocationModel?> onConfirmed,
+}) {
+  showDialog(
+    context: context,
+    builder: (ctx) => _GoogleMapLocationPickerDialog(
+      label: label,
+      initialPoint: initialPoint,
+      onConfirmed: onConfirmed,
+    ),
+  );
+}
+
+class _GoogleMapLocationPickerDialog extends StatefulWidget {
+  const _GoogleMapLocationPickerDialog({
+    required this.label,
+    required this.initialPoint,
+    required this.onConfirmed,
+  });
+
+  final String label;
+  final ActivityLocationModel? initialPoint;
+  final ValueChanged<ActivityLocationModel?> onConfirmed;
+
+  @override
+  State<_GoogleMapLocationPickerDialog> createState() =>
+      __GoogleMapLocationPickerDialogState();
+}
+
+class __GoogleMapLocationPickerDialogState
+    extends State<_GoogleMapLocationPickerDialog> {
+  late TextEditingController _latController;
+  late TextEditingController _lngController;
+  bool _isFetchingGps = false;
+  double _accuracy = 10.0;
+
+  @override
+  void initState() {
+    super.initState();
+    _latController = TextEditingController(
+      text: widget.initialPoint != null
+          ? widget.initialPoint!.latitude.toStringAsFixed(6)
+          : '',
+    );
+    _lngController = TextEditingController(
+      text: widget.initialPoint != null
+          ? widget.initialPoint!.longitude.toStringAsFixed(6)
+          : '',
+    );
+    _accuracy = widget.initialPoint?.accuracy ?? 10.0;
+  }
+
+  @override
+  void dispose() {
+    _latController.dispose();
+    _lngController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _fetchCurrentGps() async {
+    setState(() => _isFetchingGps = true);
+    try {
+      bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
+      if (!serviceEnabled) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Please enable GPS Location services')),
+          );
+        }
+        return;
+      }
+
+      LocationPermission permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+        if (permission == LocationPermission.denied) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Location permissions denied')),
+            );
+          }
+          return;
+        }
+      }
+
+      final position = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+          timeLimit: Duration(seconds: 10),
+        ),
+      );
+
+      if (mounted) {
+        setState(() {
+          _latController.text = position.latitude.toStringAsFixed(6);
+          _lngController.text = position.longitude.toStringAsFixed(6);
+          _accuracy = position.accuracy;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not get GPS location: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isFetchingGps = false);
+    }
+  }
+
+  Future<void> _launchGoogleMaps() async {
+    final latStr = _latController.text.trim();
+    final lngStr = _lngController.text.trim();
+    final query = (latStr.isNotEmpty && lngStr.isNotEmpty)
+        ? '$latStr,$lngStr'
+        : 'Nepal';
+    final url = Uri.parse('https://www.google.com/maps/search/?api=1&query=$query');
+    try {
+      final launched = await launchUrl(url, mode: LaunchMode.externalApplication);
+      if (!launched) {
+        await launchUrl(url, mode: LaunchMode.platformDefault);
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not open Google Maps: $e')),
+        );
+      }
+    }
+  }
+
+  void _submit() {
+    final lat = double.tryParse(_latController.text.trim());
+    final lng = double.tryParse(_lngController.text.trim());
+
+    if (lat == null || lng == null) {
+      widget.onConfirmed(null);
+    } else {
+      widget.onConfirmed(
+        ActivityLocationModel(
+          latitude: lat,
+          longitude: lng,
+          accuracy: _accuracy,
+          capturedAt: DateTime.now(),
+        ),
+      );
+    }
+    Navigator.of(context).pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Row(
+        children: [
+          const Icon(Icons.map, color: Colors.green),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              widget.label,
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            ),
+          ),
+        ],
+      ),
+      content: SingleChildScrollView(
+        child: SizedBox(
+          width: 380,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Pick or adjust location coordinates using GPS or Google Maps:',
+                style: TextStyle(fontSize: 13, color: Colors.black54),
+              ),
+              const SizedBox(height: 12),
+
+              // Action Buttons Row: Fetch GPS & Open Google Maps
+              Row(
+                children: [
+                  Expanded(
+                    child: ElevatedButton.icon(
+                      onPressed: _isFetchingGps ? null : _fetchCurrentGps,
+                      icon: _isFetchingGps
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.my_location, size: 18),
+                      label: const Text('Get GPS'),
+                      style: ElevatedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 10),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: _launchGoogleMaps,
+                      icon: const Icon(Icons.open_in_new, size: 18),
+                      label: const Text('Google Maps'),
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 10),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+
+              // Latitude and Longitude Fields
+              Row(
+                children: [
+                  Expanded(
+                    child: TextFormField(
+                      controller: _latController,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                        signed: true,
+                      ),
+                      decoration: const InputDecoration(
+                        labelText: 'Latitude',
+                        hintText: '27.7172',
+                        border: OutlineInputBorder(),
+                        contentPadding:
+                            EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: TextFormField(
+                      controller: _lngController,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                        signed: true,
+                      ),
+                      decoration: const InputDecoration(
+                        labelText: 'Longitude',
+                        hintText: '85.3240',
+                        border: OutlineInputBorder(),
+                        contentPadding:
+                            EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+
+              // Clear Button
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton.icon(
+                  onPressed: () {
+                    setState(() {
+                      _latController.clear();
+                      _lngController.clear();
+                    });
+                  },
+                  icon: const Icon(Icons.clear, size: 16, color: Colors.red),
+                  label: const Text(
+                    'Clear Location',
+                    style: TextStyle(color: Colors.red, fontSize: 12),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        ElevatedButton(
+          onPressed: _submit,
+          style: ElevatedButton.styleFrom(
+            backgroundColor: Colors.green,
+            foregroundColor: Colors.white,
+          ),
+          child: const Text('Confirm Location'),
+        ),
+      ],
     );
   }
 }
