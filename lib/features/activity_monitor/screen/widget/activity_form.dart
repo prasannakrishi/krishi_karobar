@@ -384,28 +384,45 @@ class _ServiceSelector extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Obx(
-      () => DropdownButtonFormField<ServiceModel>(
-        initialValue: controller.selectedService.value,
-        isExpanded: true,
-        decoration: const InputDecoration(labelText: 'Service'),
-        hint: Text(
-          controller.selectedVehicle.value == null
-              ? 'Select vehicle first'
-              : 'Select service',
-        ),
-        items: controller.supportedServices
-            .map((s) => DropdownMenuItem(value: s, child: Text(s.name)))
-            .toList(),
-        onChanged:
-            controller.selectedVehicle.value == null ||
-                (controller.liveActivity != null && !controller.isController)
-            ? null
-            : (service) {
-                if (service != null) {
-                  controller.selectService(service);
-                }
-              },
-      ),
+      () {
+        final currentService = controller.selectedService.value;
+        final currentServiceId = (currentService != null &&
+                controller.supportedServices.any((s) => s.id == currentService.id))
+            ? currentService.id
+            : null;
+
+        return DropdownButtonFormField<String>(
+          value: currentServiceId,
+          isExpanded: true,
+          decoration: const InputDecoration(labelText: 'Service'),
+          hint: Text(
+            controller.selectedVehicle.value == null
+                ? 'Select vehicle first'
+                : 'Select service',
+          ),
+          items: controller.supportedServices
+              .map(
+                (s) => DropdownMenuItem<String>(
+                  value: s.id,
+                  child: Text(s.name),
+                ),
+              )
+              .toList(),
+          onChanged:
+              controller.selectedVehicle.value == null ||
+                      (controller.liveActivity != null && !controller.isController)
+                  ? null
+                  : (serviceId) {
+                      if (serviceId != null) {
+                        final service = controller.supportedServices
+                            .firstWhereOrNull((s) => s.id == serviceId);
+                        if (service != null) {
+                          controller.selectService(service);
+                        }
+                      }
+                    },
+        );
+      },
     );
   }
 }

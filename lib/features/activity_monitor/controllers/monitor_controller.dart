@@ -284,15 +284,25 @@ class MonitorController extends GetxController {
       supportedServices.clear();
       return;
     }
-    final supported = services
-        .where((s) => isServiceSupportedByVehicle(s, vehicle))
-        .toList();
+
+    final seenIds = <String>{};
+    final supported = <ServiceModel>[];
 
     final activeService = selectedService.value;
-    if (activeService != null &&
-        !supported.any((s) => s.id == activeService.id)) {
-      supported.insert(0, activeService);
+    if (activeService != null && activeService.id.isNotEmpty) {
+      seenIds.add(activeService.id);
+      supported.add(activeService);
     }
+
+    for (final s in services) {
+      if (s.id.isNotEmpty &&
+          !seenIds.contains(s.id) &&
+          isServiceSupportedByVehicle(s, vehicle)) {
+        seenIds.add(s.id);
+        supported.add(s);
+      }
+    }
+
     supportedServices.assignAll(supported);
   }
 
