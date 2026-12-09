@@ -24,8 +24,30 @@ class ActivityForm extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 8), // समान padding
           child: Obx(() {
             final type = controller.activePricingType.value;
+            final selectedSvc = controller.selectedService.value;
             final isTrolly = type == ServicePricingType.trolly;
             final isDayRent = type == ServicePricingType.dayRent;
+            final isNonStandard =
+                isTrolly || isDayRent || type != ServicePricingType.standard;
+
+            String rateLabel = 'Rate / Hour';
+            if (isTrolly) {
+              rateLabel = 'Rate / Km';
+            } else if (isDayRent) {
+              rateLabel = 'Rate / Hour';
+            } else if (selectedSvc != null && selectedSvc.unit.isNotEmpty) {
+              rateLabel = 'Rate / ${selectedSvc.unit}';
+            }
+
+            String rightFieldLabel = 'Quantity';
+            if (isTrolly) {
+              rightFieldLabel = 'Distance (Km)';
+            } else if (isDayRent) {
+              rightFieldLabel = 'Extra Time (Hours)';
+            } else if (selectedSvc != null && selectedSvc.unit.isNotEmpty) {
+              rightFieldLabel = selectedSvc.unit.capitalizeFirst ?? selectedSvc.unit;
+            }
+
             return Row(
               children: [
                 Expanded(
@@ -44,14 +66,12 @@ class ActivityForm extends StatelessWidget {
                           RegExp(r'^\d*\.?\d{0,2}')),
                     ],
                     decoration: InputDecoration(
-                      labelText: isTrolly
-                          ? 'Rate / Km'
-                          : 'Rate / Hour',
+                      labelText: rateLabel,
                       prefixText: 'Rs. ',
                     ),
                   ),
                 ),
-                if (isTrolly || isDayRent) ...[
+                if (isNonStandard) ...[
                   const SizedBox(width: 10),
                   Expanded(
                     flex: 2,
@@ -66,8 +86,7 @@ class ActivityForm extends StatelessWidget {
                             RegExp(r'^\d*\.?\d{0,2}')),
                       ],
                       decoration: InputDecoration(
-                        labelText:
-                            isTrolly ? 'Distance (Km)' : 'Extra Time (Hours)',
+                        labelText: rightFieldLabel,
                         hintText: isTrolly &&
                                 controller.calculatedDistanceKm.value > 0
                             ? 'Auto ${controller.calculatedDistanceKm.value.toStringAsFixed(2)}'
