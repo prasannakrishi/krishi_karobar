@@ -262,10 +262,38 @@ class MonitorController extends GetxController {
 
     ever(cache.activities, (_) => _onActivitiesCacheChanged());
     ever(cache.vehicles, (_) => _onSelectedVehicleCacheChanged());
+    ever(cache.services, (_) => _updateSupportedServices());
+    ever(selectedVehicle, (_) => _updateSupportedServices());
     ever(cache.activities, (_) => _updateLiveActivity());
     ever(selectedVehicle, (_) => _updateLiveActivity());
     ever(currentActivityId, (_) => _updateLiveActivity());
     _updateLiveActivity();
+  }
+
+  bool isServiceSupportedByVehicle(ServiceModel service, VehicleModel vehicle) {
+    if (vehicle.supportServiceIds.contains(service.id)) return true;
+    final sType = service.vehicleType.trim().toLowerCase();
+    if (sType == 'all' || sType.isEmpty) return true;
+    final vType = vehicle.vehicleType.trim().toLowerCase();
+    return vType.isNotEmpty && sType == vType;
+  }
+
+  void _updateSupportedServices() {
+    final vehicle = selectedVehicle.value;
+    if (vehicle == null) {
+      supportedServices.clear();
+      return;
+    }
+    final supported = services
+        .where((s) => isServiceSupportedByVehicle(s, vehicle))
+        .toList();
+
+    final activeService = selectedService.value;
+    if (activeService != null &&
+        !supported.any((s) => s.id == activeService.id)) {
+      supported.insert(0, activeService);
+    }
+    supportedServices.assignAll(supported);
   }
 
   void _onSelectedVehicleCacheChanged() {
@@ -444,10 +472,7 @@ class MonitorController extends GetxController {
 
     final currentVehicle = selectedVehicle.value;
     if (currentVehicle != null) {
-      final supported = services
-          .where((s) => currentVehicle.supportServiceIds.contains(s.id))
-          .toList();
-      supportedServices.assignAll(supported);
+      _updateSupportedServices();
 
       final serviceId = currentVehicle.serviceId;
       if (serviceId != null && serviceId.isNotEmpty) {
@@ -532,15 +557,15 @@ class MonitorController extends GetxController {
     }
     final value = query.trim().toLowerCase();
     showServiceSuggestions.value = true;
-    final supportedServices = services.where(
-      (service) => vehicle.supportServiceIds.contains(service.id),
+    final matchingServices = services.where(
+      (service) => isServiceSupportedByVehicle(service, vehicle),
     );
     if (value.isEmpty) {
-      filteredServices.assignAll(supportedServices);
+      filteredServices.assignAll(matchingServices);
       return;
     }
     filteredServices.assignAll(
-      supportedServices.where(
+      matchingServices.where(
         (service) =>
             service.name.toLowerCase().contains(value) ||
             service.description.toLowerCase().contains(value),
@@ -607,17 +632,8 @@ class MonitorController extends GetxController {
     serviceSearch.text = savedService?.name ?? '';
     rate.text = savedService?.rate.toStringAsFixed(0) ?? '0';
 
-    // Populate supported services for this vehicle. Keep a valid saved
-    // service in the list even if an older vehicle record has a mismatch
-    // between serviceId and supportServiceIds.
-    final supported = services
-        .where((s) => resolvedVehicle.supportServiceIds.contains(s.id))
-        .toList();
-    if (savedService != null &&
-        !supported.any((s) => s.id == savedService.id)) {
-      supported.insert(0, savedService);
-    }
-    supportedServices.assignAll(supported);
+    // Populate supported services for this vehicle.
+    _updateSupportedServices();
 
     closeVehicleSuggestions();
     closeServiceSuggestions();

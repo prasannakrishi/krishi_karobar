@@ -11,6 +11,7 @@ import 'package:krishi_karobar/offline/offline_models.dart';
 import 'package:krishi_karobar/offline/offline_storage.dart';
 import 'package:krishi_karobar/services/data_cache_service.dart';
 import 'package:krishi_karobar/services/firebase_service.dart';
+import 'package:krishi_karobar/utils/constants/environment_config.dart';
 import 'package:sembast/sembast.dart';
 import 'package:sembast/sembast_memory.dart';
 
@@ -149,6 +150,7 @@ void main() {
   }
 
   setUp(() async {
+    EnvironmentConfig.setEnvironment(Environment.dev);
     OfflineStorage.resetForTest();
     db = await newDatabaseFactoryMemory().openDatabase('projection.db');
     storage = await OfflineStorage.initializeWith(
