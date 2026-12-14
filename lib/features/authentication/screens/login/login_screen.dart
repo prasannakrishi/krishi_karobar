@@ -20,7 +20,6 @@ class LoginScreen extends StatelessWidget {
             children: const [
               ULoginHeader(),
               ULoginPhoneForm(),
-              //ULoginForm()
             ]
         ),
       ),
