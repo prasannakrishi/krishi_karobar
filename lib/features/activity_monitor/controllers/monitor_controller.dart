@@ -281,6 +281,15 @@ class MonitorController extends GetxController {
     }
   }
 
+  static bool isServiceSupportedByVehicle(
+      ServiceModel service, VehicleModel vehicle) {
+    if (vehicle.supportServiceIds.contains(service.id)) return true;
+    final sType = service.vehicleType.trim().toLowerCase();
+    if (sType == 'all' || sType.isEmpty) return true;
+    final vType = vehicle.vehicleType.trim().toLowerCase();
+    return vType.isNotEmpty && sType == vType;
+  }
+
   String _userName(String? userId) {
     if (userId == null || userId.isEmpty) return '';
     return cache.users[userId]?.fullname ?? '';
