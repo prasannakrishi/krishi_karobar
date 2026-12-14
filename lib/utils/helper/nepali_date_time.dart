@@ -128,22 +128,29 @@ Future<DateTimeRange<DateTime>?> pickNepaliDateRange({
   DateTime? firstDate,
   DateTime? lastDate,
 }) async {
-  final range = await np.showNepaliDateRangePicker(
+  dynamic initialRange;
+  if (initialDateRange != null) {
+    final start = toNepaliCalendar(initialDateRange.start);
+    final end = toNepaliCalendar(initialDateRange.end);
+    initialRange = (start, end);
+  }
+
+  final dynamic range = await np.showNepaliDateRangePicker(
     context: context,
     firstDate: toNepaliCalendar(firstDate ?? DateTime(2020)),
     lastDate: toNepaliCalendar(lastDate ?? DateTime(2050)),
-    initialDateRange: initialDateRange == null
+    initialDateRange: initialRange is (NepaliDateTime, NepaliDateTime)
         ? null
-        : DateTimeRange(
-            start: toNepaliCalendar(initialDateRange.start),
-            end: toNepaliCalendar(initialDateRange.end),
-          ),
+        : null,
   );
 
   if (range == null) return null;
 
+  final dynamic startVal = range.start;
+  final dynamic endVal = range.end;
+
   return DateTimeRange(
-    start: range.start.toDateTime(),
-    end: range.end.toDateTime(),
+    start: startVal.toDateTime() as DateTime,
+    end: endVal.toDateTime() as DateTime,
   );
 }

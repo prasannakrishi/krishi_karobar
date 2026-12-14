@@ -6,12 +6,10 @@ import 'package:get/get.dart';
 
 import '../../../features/authentication/controllers/login_controllers.dart';
 import '../../../models/models.dart';
-import '../../../models/user_roles.dart';
 import '../../../offline/offline_constants.dart';
 import '../../../offline/offline_models.dart';
 import '../../../offline/offline_storage.dart';
 import '../../../offline/sync/unsynced_records_reader.dart';
-import '../../../services/data_cache_service.dart';
 import '../../../services/services.dart';
 import '../../../utils/exceptions/app_exceptions.dart';
 import '../../../utils/helper/helpers.dart';

@@ -16,7 +16,6 @@ import 'authorization_service.dart';
 import 'data_cache_service.dart';
 import 'firebase_service.dart';
 import 'user_profile_resolver.dart';
-import '../offline/offline_storage.dart';
 
 class SessionRestoreResult {
   const SessionRestoreResult.restored() : isRestored = true, message = null;

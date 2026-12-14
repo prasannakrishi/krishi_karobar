@@ -1,6 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:krishi_karobar/models/models.dart';
-import 'package:krishi_karobar/offline/offline_models.dart';
 
 void main() {
   group('Activity Monitor Cross-Tab Synchronization Tests', () {
