@@ -1,0 +1,68 @@
+{
+  "@@locale": "en",
+
+  "appName": "Krishi Karobar",
+  "userPortalTitle": "User Portal",
+  "adminPortalTitle": "Admin Portal",
+  "languageEnglish": "English",
+  "languageNepali": "नेपाली",
+  "languageLabel": "Language",
+
+  "actionLogin": "Login",
+  "actionLogout": "Logout",
+  "actionSave": "Save",
+  "actionCancel": "Cancel",
+  "actionConfirm": "Confirm",
+  "actionDelete": "Delete",
+  "actionSearch": "Search",
+  "actionRetry": "Try again",
+  "actionClose": "Close",
+  "actionBack": "Back",
+
+  "stateLoading": "Loading…",
+  "stateEmptyTitle": "Nothing to show yet",
+  "stateErrorTitle": "Something went wrong",
+  "statePermissionDeniedTitle": "You do not have access",
+
+  "statusSynced": "Synced",
+  "statusPendingSync": "Pending sync",
+  "statusFailed": "Failed",
+  "statusActive": "Active",
+  "statusInactive": "Inactive",
+  "statusSuspended": "Suspended",
+
+  "labelOnThisDevice": "On this device",
+  "labelOnServer": "On server",
+
+  "signedInAs": "Signed in as {name}",
+  "@signedInAs": {
+    "description": "Shown in the portal header for the current person.",
+    "placeholders": {
+      "name": { "type": "String", "example": "Sita Sharma" }
+    }
+  },
+
+  "navDashboard": "Dashboard",
+  "navActivities": "Activities",
+  "navActivityQueue": "Activity Queue",
+  "navCustomers": "Customers",
+  "navVehicles": "Vehicles",
+  "navServices": "Services",
+  "navPayments": "Payments",
+  "navBills": "Bills",
+  "navExpenses": "Expenses",
+  "navReports": "Reports",
+  "navSyncCenter": "Sync Center",
+  "navProfile": "Profile",
+  "navSettings": "Settings",
+
+  "navDatabaseExplorer": "Database Explorer",
+  "navOrganizations": "Organizations",
+  "navUsersRoles": "Users & Roles",
+  "navFinance": "Finance",
+  "navSyncMonitoring": "Sync Monitoring",
+  "navAuditLogs": "Audit Logs",
+  "navSystemLogs": "System Logs",
+  "navSecurity": "Security",
+  "navConfiguration": "Configuration"
+}

@@ -1,0 +1,62 @@
+{
+  "@@locale": "ne",
+
+  "appName": "कृषि कारोबार",
+  "userPortalTitle": "प्रयोगकर्ता पोर्टल",
+  "adminPortalTitle": "एडमिन पोर्टल",
+  "languageEnglish": "English",
+  "languageNepali": "नेपाली",
+  "languageLabel": "भाषा",
+
+  "actionLogin": "लगइन",
+  "actionLogout": "लगआउट",
+  "actionSave": "सुरक्षित गर्नुहोस्",
+  "actionCancel": "रद्द गर्नुहोस्",
+  "actionConfirm": "पुष्टि गर्नुहोस्",
+  "actionDelete": "मेटाउनुहोस्",
+  "actionSearch": "खोज्नुहोस्",
+  "actionRetry": "फेरि प्रयास गर्नुहोस्",
+  "actionClose": "बन्द गर्नुहोस्",
+  "actionBack": "पछाडि",
+
+  "stateLoading": "लोड हुँदैछ…",
+  "stateEmptyTitle": "अहिलेसम्म देखाउन केही छैन",
+  "stateErrorTitle": "केही गडबड भयो",
+  "statePermissionDeniedTitle": "तपाईंलाई पहुँच छैन",
+
+  "statusSynced": "सिंक भयो",
+  "statusPendingSync": "सिंक बाँकी",
+  "statusFailed": "असफल",
+  "statusActive": "सक्रिय",
+  "statusInactive": "निष्क्रिय",
+  "statusSuspended": "निलम्बित",
+
+  "labelOnThisDevice": "यो उपकरणमा",
+  "labelOnServer": "सर्भरमा",
+
+  "signedInAs": "{name} को रूपमा लगइन गरिएको",
+
+  "navDashboard": "ड्यासबोर्ड",
+  "navActivities": "गतिविधिहरू",
+  "navActivityQueue": "गतिविधि प्रतीक्षा सूची",
+  "navCustomers": "ग्राहकहरू",
+  "navVehicles": "सवारी साधन",
+  "navServices": "सेवाहरू",
+  "navPayments": "भुक्तानी",
+  "navBills": "बिलहरू",
+  "navExpenses": "खर्चहरू",
+  "navReports": "प्रतिवेदन",
+  "navSyncCenter": "सिंक केन्द्र",
+  "navProfile": "प्रोफाइल",
+  "navSettings": "सेटिङ",
+
+  "navDatabaseExplorer": "डाटाबेस एक्सप्लोरर",
+  "navOrganizations": "संस्थाहरू",
+  "navUsersRoles": "प्रयोगकर्ता र भूमिका",
+  "navFinance": "वित्त",
+  "navSyncMonitoring": "सिंक अनुगमन",
+  "navAuditLogs": "अडिट लग",
+  "navSystemLogs": "प्रणाली लग",
+  "navSecurity": "सुरक्षा",
+  "navConfiguration": "कन्फिगरेसन"
+}
