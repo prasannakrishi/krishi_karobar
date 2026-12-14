@@ -18,9 +18,10 @@ class PaymentSlip extends StatelessWidget {
 
     return AlertDialog(
       contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-      insetPadding: const EdgeInsets.symmetric(horizontal: 2),
+      insetPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 20),
 
       content: SizedBox(
+        width: double.maxFinite,
         child: SingleChildScrollView(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.center,

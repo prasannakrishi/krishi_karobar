@@ -678,6 +678,14 @@ class MonitorController extends GetxController {
     selectedCustomer.value = null;
   }
 
+  void loadActivity(ActivityModel activity) {
+    final vehicle = cache.vehicles[activity.vehicleId];
+    if (vehicle != null) {
+      selectVehicle(vehicle);
+    }
+    _bindToLiveActivity(activity);
+  }
+
   void _bindToLiveActivity(ActivityModel activity) {
     currentActivityId.value = activity.id;
 

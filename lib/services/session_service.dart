@@ -6,12 +6,16 @@ import 'package:get/get.dart';
 import 'package:get_storage/get_storage.dart';
 
 import '../features/activity_monitor/controllers/monitor_controller.dart';
+import '../features/activity_monitor/screen/widget/running_activity_recovery_dialog.dart';
 import '../features/authentication/controllers/login_controllers.dart';
 import '../models/models.dart';
+import '../offline/offline_constants.dart';
+import '../offline/offline_storage.dart';
 import '../utils/exceptions/app_exceptions.dart';
 import '../utils/helper/helper_widgets.dart';
 import '../utils/helper/nepali_date_time.dart';
 import '../utils/helper/network_manager.dart';
+import 'audit_service.dart';
 import 'authorization_service.dart';
 import 'data_cache_service.dart';
 import 'firebase_service.dart';
@@ -158,12 +162,13 @@ class SessionService extends GetxService with WidgetsBindingObserver {
     }
 
     if (!_isSessionDateCurrent) {
-      if (_hasLiveActivity) {
+      final running = getRunningActivities();
+      if (running.isNotEmpty) {
         _activityProtected = true;
         _scheduleMidnightCheck();
         _watchForActivityCompletion();
         WidgetsBinding.instance.addPostFrameCallback(
-          (_) => _showRunningActivityWarning(),
+          (_) => _showRunningActivityRecoveryScreen(running),
         );
         return const SessionRestoreResult.restored();
       }
@@ -274,10 +279,11 @@ class SessionService extends GetxService with WidgetsBindingObserver {
 
     if (_isSessionDateCurrent) return;
 
-    if (_hasLiveActivity) {
+    final running = getRunningActivities();
+    if (running.isNotEmpty) {
       _activityProtected = true;
       _watchForActivityCompletion();
-      _showRunningActivityWarning();
+      _showRunningActivityRecoveryScreen(running);
       return;
     }
 
@@ -285,31 +291,98 @@ class SessionService extends GetxService with WidgetsBindingObserver {
   }
 
   // ---------------------------------------------------------------------------
-  // Running-activity protection
+  // Running-activity protection & recovery
   // ---------------------------------------------------------------------------
 
-  /// True while the signed-in user has an activity they started that is still
-  /// running/paused (stopped-but-unsaved activities are still "running" in
-  /// the database until Save completes).
-  bool get _hasLiveActivity {
+  /// Returns all live (running/paused) activities for the current signed-in user.
+  List<ActivityModel> getRunningActivities() {
     final userId = LoginController.loginUser.id;
-    if (userId.isEmpty) return false;
+    if (userId.isEmpty) return [];
+
+    final result = <String, ActivityModel>{};
+
+    if (Get.isRegistered<DataCacheService>()) {
+      for (final activity in DataCacheService.instance.activities.values) {
+        if (activity.isLive && activity.startedByUserId == userId) {
+          result[activity.id] = activity;
+        }
+      }
+    }
 
     if (Get.isRegistered<MonitorController>()) {
       final monitor = Get.find<MonitorController>();
       final live = monitor.liveActivity;
       if (live != null && live.isLive && live.startedByUserId == userId) {
-        return true;
+        result[live.id] = live;
       }
     }
 
-    if (!Get.isRegistered<DataCacheService>()) return false;
+    return result.values.toList();
+  }
 
-    return DataCacheService.instance.activities.values.any(
-      (activity) =>
-          activity.isLive &&
-          activity.startedByUserId == userId,
-    );
+  /// True while the signed-in user has an activity they started that is still
+  /// running/paused.
+  bool get _hasLiveActivity => getRunningActivities().isNotEmpty;
+
+  void updateSessionDate() {
+    _storage.write(_loginDateKey, currentNepalDate);
+    _activityProtected = false;
+  }
+
+  Future<void> continueActivity(ActivityModel activity) async {
+    updateSessionDate();
+
+    if (!Get.isRegistered<MonitorController>()) {
+      Get.put(MonitorController());
+    }
+    final monitor = Get.find<MonitorController>();
+    monitor.loadActivity(activity);
+  }
+
+  Future<bool> rejectActivity(ActivityModel activity) async {
+    final id = activity.id;
+    if (id.isEmpty) return false;
+
+    final userId = LoginController.loginUser.id;
+    final nowIso = DateTime.now().toUtc().toIso8601String();
+    final cancelData = {
+      'status': ActivityStatus.cancelled,
+      'cancelledBy': userId,
+      'cancelledAt': nowIso,
+      'updatedAt': nowIso,
+    };
+
+    try {
+      OfflineStorage.requireAvailable();
+      final scope = OfflineStorage.currentScope(vehicleId: activity.vehicleId);
+      await OfflineStorage.instance.localRecords.saveRecord(
+        scope,
+        entityType: SyncEntity.activity,
+        recordId: id,
+        data: cancelData,
+        isNew: false,
+      );
+
+      if (DataCacheService.instance.activities.containsKey(id)) {
+        final cached = DataCacheService.instance.activities[id]!;
+        cached.status = ActivityStatus.cancelled;
+        cached.cancelledBy = userId;
+        cached.cancelledAt = DateTime.now().toUtc();
+        DataCacheService.instance.activities.refresh();
+      }
+
+      await AuditService.instance.log(
+        action: 'activity_cancelled',
+        performedBy: userId,
+        targetRecordId: id,
+        oldValue: {'status': activity.status},
+        newValue: {'status': ActivityStatus.cancelled},
+      );
+      return true;
+    } catch (e) {
+      debugPrint('SessionService rejectActivity error: $e');
+      return false;
+    }
   }
 
   bool get _isFinalizingActivity =>
@@ -340,51 +413,28 @@ class SessionService extends GetxService with WidgetsBindingObserver {
     _expireWhenSafe();
   }
 
-  void _showRunningActivityWarning() {
+  void _showRunningActivityRecoveryScreen(List<ActivityModel> running) {
     if (_warningOpen || Get.context == null) return;
 
     _warningOpen = true;
 
     Get.dialog<void>(
-      AlertDialog(
-        title: const Text('New day has started'),
-        content: const Text(
-          'New day has started. An Activity is still running.\n'
-          'Please stop and save the current Activity before the session expires.',
-        ),
-        actions: [
-          SizedBox(
-            width: double.maxFinite,
-            child: Row(
-              children: [
-                Expanded(
-                  child: TextButton(
-                    onPressed: () => Get.back(),
-                    child: const Text('Continue Activity'),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF1B5E20),
-                      foregroundColor: Colors.white,
-                    ),
-                    onPressed: () async {
-                      // Your existing code...
-                    },
-                    child: const Text(
-                      'Start New Day Activity',
-                      textAlign: TextAlign.center,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
+      RunningActivityRecoveryDialog(
+        initialActivities: running,
+        onContinue: (activity) async {
+          await continueActivity(activity);
+        },
+        onReject: (activity) async {
+          return await rejectActivity(activity);
+        },
+        onAllProcessed: () async {
+          await _expireWhenSafe();
+        },
       ),
-    ).whenComplete(() => _warningOpen = false);
+      barrierDismissible: false,
+    ).whenComplete(() {
+      _warningOpen = false;
+    });
   }
 
   // ---------------------------------------------------------------------------
