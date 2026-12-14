@@ -1,0 +1,331 @@
+{
+  "meta": {
+    "siteName": "Krishi Karobar",
+    "tagline": "Digital operations for agricultural businesses",
+    "description": "Krishi Karobar helps agricultural service businesses manage customers, vehicles, services, work activities, payments and expenses in one place, including when offline."
+  },
+  "common": {
+    "skipToContent": "Skip to main content",
+    "openMenu": "Open menu",
+    "closeMenu": "Close menu",
+    "language": "Language",
+    "mainNavigation": "Main navigation",
+    "footerNavigation": "Footer navigation",
+    "legalNavigation": "Legal",
+    "placeholder": "Placeholder",
+    "placeholderNote": "This information has not been provided yet and is shown as a placeholder.",
+    "toBeProvided": "[To be provided]",
+    "statusAvailable": "Available",
+    "statusPlanned": "Planned",
+    "homeLink": "Krishi Karobar home"
+  },
+  "nav": {
+    "home": "Home",
+    "about": "About",
+    "services": "Services",
+    "features": "Features",
+    "howItWorks": "How it works",
+    "contact": "Contact",
+    "faq": "FAQ",
+    "download": "Download",
+    "privacyPolicy": "Privacy Policy",
+    "terms": "Terms",
+    "dataPolicy": "Data Policy",
+    "supportPolicy": "Support Policy"
+  },
+  "actions": {
+    "login": "Login",
+    "getStarted": "Get Started",
+    "contactUs": "Contact us",
+    "seeFeatures": "See features"
+  },
+  "footer": {
+    "tagline": "Digital operations for agricultural businesses.",
+    "company": "Company",
+    "legal": "Legal",
+    "copyright": "© {year} Krishi Karobar",
+    "placeholderNote": "Company details are placeholders until they are provided."
+  },
+  "home": {
+    "metaTitle": "Krishi Karobar: digital operations for agricultural businesses",
+    "hero": {
+      "eyebrow": "Agriculture meets modern software",
+      "title": "Run your agricultural service business from one place",
+      "subtitle": "Keep customers, vehicles, services, work activities, payments and expenses organized, instead of scattered paper records."
+    },
+    "manage": {
+      "title": "Everything your operation depends on",
+      "intro": "Krishi Karobar connects the parts of an agricultural service business so each piece of work is recorded once and stays traceable.",
+      "people": "People and roles",
+      "peopleText": "Team members with the access their role needs.",
+      "vehicles": "Vehicles",
+      "vehiclesText": "Tractors and equipment used on the job.",
+      "services": "Services",
+      "servicesText": "The work you offer, with its pricing.",
+      "activities": "Activities",
+      "activitiesText": "The actual work performed, from start to finish."
+    },
+    "highlights": {
+      "title": "Built for work in the field",
+      "intro": "A few of the things the app already does today."
+    },
+    "offline": {
+      "title": "Works when the network does not",
+      "body": "The app keeps working on the device and synchronizes with the server when a connection is available, so patchy coverage does not stop the work."
+    },
+    "cta": {
+      "title": "Ready to move off paper records?",
+      "body": "Log in if your phone number is already registered, or get in touch to get started."
+    }
+  },
+  "about": {
+    "metaTitle": "About Krishi Karobar",
+    "title": "About Krishi Karobar",
+    "intro": "Krishi Karobar is a business-management platform for agricultural service operations.",
+    "mission": {
+      "title": "What we are building",
+      "body": "A structured digital system that connects services, vehicles, workers, customers and the work actually performed, so records are accurate, searchable and not lost between notebooks and phone calls."
+    },
+    "vision": {
+      "title": "Where it is going",
+      "body": "Beyond record keeping, towards a full operating system for the business: clearer finances, better visibility of field work, and data that supports decisions."
+    },
+    "company": {
+      "title": "Company details",
+      "legalName": "Legal name",
+      "registration": "Registration number",
+      "address": "Registered address"
+    }
+  },
+  "services": {
+    "metaTitle": "Services you can manage with Krishi Karobar",
+    "title": "Services",
+    "intro": "Krishi Karobar does not sell farm services itself. It helps agricultural service businesses define, price and record the services they offer.",
+    "examplesTitle": "Examples of services managed in the platform",
+    "examplesNote": "These are examples only. You define your own services and prices.",
+    "items": {
+      "rotavator": "Rotavator",
+      "cultivator": "Cultivator",
+      "thresher": "Thresher",
+      "landLeveler": "Laser / land leveler",
+      "zeroTillSeeder": "Zero-till seeder",
+      "trackHarvester": "Track harvester",
+      "tractor": "Tractor-based services"
+    }
+  },
+  "features": {
+    "metaTitle": "Features: Krishi Karobar",
+    "title": "Features",
+    "intro": "What the platform covers. Each item is labelled so you can see what exists today and what is planned.",
+    "items": {
+      "people": {
+        "title": "People management",
+        "description": "Register team members and external operators and keep their details together."
+      },
+      "customers": {
+        "title": "Customers",
+        "description": "One customer list shared across the whole organization."
+      },
+      "vehicles": {
+        "title": "Vehicles",
+        "description": "Track vehicles and assign them to the work they perform."
+      },
+      "services": {
+        "title": "Service catalogue",
+        "description": "Define the services you offer and how each is priced."
+      },
+      "activities": {
+        "title": "Work activities",
+        "description": "Start, pause and complete real work, and keep the history of who did what."
+      },
+      "location": {
+        "title": "Location capture",
+        "description": "Record where work started and ended using the device location."
+      },
+      "payments": {
+        "title": "Payments and dues",
+        "description": "Record payments against work and see what is still outstanding."
+      },
+      "slips": {
+        "title": "Payment slips",
+        "description": "Produce a payment slip for a recorded payment."
+      },
+      "expenses": {
+        "title": "Expenses",
+        "description": "Record operating expenses alongside the work they relate to."
+      },
+      "offline": {
+        "title": "Offline-first sync",
+        "description": "Keep working without a connection; records synchronize when you are back online."
+      },
+      "roles": {
+        "title": "Role-based access",
+        "description": "People see and do only what their role allows."
+      },
+      "queue": {
+        "title": "Activity queue",
+        "description": "A queue view for upcoming work."
+      },
+      "reports": {
+        "title": "Reports",
+        "description": "Summaries and exports of work, payments and expenses."
+      },
+      "nepaliApp": {
+        "title": "Nepali language in the app",
+        "description": "The app interface in Nepali. This website is already available in Nepali."
+      },
+      "adminPortal": {
+        "title": "Enterprise admin portal",
+        "description": "Centralized monitoring and controlled data management for platform administrators."
+      }
+    }
+  },
+  "howItWorks": {
+    "metaTitle": "How Krishi Karobar works",
+    "title": "How it works",
+    "intro": "From setting up your organization to reviewing the day's work.",
+    "steps": {
+      "setup": {
+        "title": "Set up your organization",
+        "description": "Add your people, vehicles, services and customers once."
+      },
+      "record": {
+        "title": "Record the work",
+        "description": "Start an activity, attach the vehicle and operators, and complete it when the job is done."
+      },
+      "collect": {
+        "title": "Track payments and expenses",
+        "description": "Record what was paid, what is due and what the operation cost."
+      },
+      "sync": {
+        "title": "Sync and review",
+        "description": "Records are stored on the device first and synchronized with the server when a connection is available."
+      }
+    }
+  },
+  "contact": {
+    "metaTitle": "Contact Krishi Karobar",
+    "title": "Contact",
+    "intro": "Questions about getting started, access or support.",
+    "phone": "Phone",
+    "email": "Email",
+    "address": "Address",
+    "hours": "Support hours",
+    "noForm": "An online contact form will be added once a support channel is confirmed."
+  },
+  "faq": {
+    "metaTitle": "Frequently asked questions: Krishi Karobar",
+    "title": "Frequently asked questions",
+    "intro": "Short answers about access, languages and how the app works.",
+    "items": {
+      "what": {
+        "q": "What is Krishi Karobar?",
+        "a": "A business-management platform for agricultural service operations: customers, vehicles, services, work activities, payments and expenses in one system."
+      },
+      "who": {
+        "q": "Who can use it?",
+        "a": "People whose phone number has been registered for an organization. What each person can see and do depends on their role."
+      },
+      "login": {
+        "q": "How do I log in?",
+        "a": "With your registered phone number. You receive a one-time code by SMS and enter it to sign in. There is no password."
+      },
+      "offline": {
+        "q": "Does it work without internet?",
+        "a": "The app is built offline-first: records are kept on the device and synchronized when a connection is available. Signing in itself needs a connection."
+      },
+      "languages": {
+        "q": "Which languages are supported?",
+        "a": "This website is available in English and Nepali. The app is currently in English; Nepali support in the app is planned."
+      },
+      "platforms": {
+        "q": "Which devices does it run on?",
+        "a": "There is an Android app, and a web version is being developed."
+      },
+      "start": {
+        "q": "How do I get started?",
+        "a": "Contact us to have your organization and phone numbers registered. Details will be added to the Contact page."
+      },
+      "data": {
+        "q": "What happens to my data?",
+        "a": "Our Data Policy and Privacy Policy pages will describe this. They are placeholders until the final text is provided."
+      }
+    }
+  },
+  "download": {
+    "metaTitle": "Download the Krishi Karobar app",
+    "title": "Download",
+    "intro": "Get Krishi Karobar on your device.",
+    "android": {
+      "title": "Android app",
+      "body": "The download link will be added here once the distribution channel is confirmed."
+    },
+    "web": {
+      "title": "Web app",
+      "body": "If your phone number is registered, you can also log in from your browser.",
+      "button": "Open the web app"
+    }
+  },
+  "legal": {
+    "draftBanner": "Draft placeholder, not a legal document. The final text must be provided and reviewed by qualified legal counsel before launch.",
+    "lastUpdated": "Last updated: [To be provided]",
+    "sectionBody": "[To be provided]"
+  },
+  "privacyPolicy": {
+    "metaTitle": "Privacy Policy: Krishi Karobar",
+    "title": "Privacy Policy",
+    "intro": "How personal information is handled.",
+    "sections": {
+      "collection": "Information we collect",
+      "use": "How we use information",
+      "sharing": "Sharing of information",
+      "retention": "Retention",
+      "rights": "Your rights and choices",
+      "contact": "Contacting us about privacy"
+    }
+  },
+  "terms": {
+    "metaTitle": "Terms of Use: Krishi Karobar",
+    "title": "Terms of Use",
+    "intro": "The terms for using Krishi Karobar.",
+    "sections": {
+      "acceptance": "Acceptance of terms",
+      "accounts": "Accounts and access",
+      "acceptableUse": "Acceptable use",
+      "liability": "Limitation of liability",
+      "changes": "Changes to the terms",
+      "governingLaw": "Governing law"
+    }
+  },
+  "dataPolicy": {
+    "metaTitle": "Data Policy: Krishi Karobar",
+    "title": "Data Policy",
+    "intro": "How business data is stored, synchronized and protected.",
+    "sections": {
+      "categories": "Categories of data",
+      "storage": "Where data is stored",
+      "sync": "Device and server synchronization",
+      "access": "Who can access data",
+      "export": "Exporting your data",
+      "deletion": "Deletion"
+    }
+  },
+  "supportPolicy": {
+    "metaTitle": "Support Policy: Krishi Karobar",
+    "title": "Support Policy",
+    "intro": "How to get help and what to expect.",
+    "sections": {
+      "channels": "Support channels",
+      "hours": "Support hours",
+      "response": "Response times",
+      "scope": "What support covers",
+      "escalation": "Escalation"
+    }
+  },
+  "notFound": {
+    "metaTitle": "Page not found",
+    "title": "Page not found",
+    "body": "The page you are looking for does not exist or has moved.",
+    "back": "Back to home"
+  }
+}
