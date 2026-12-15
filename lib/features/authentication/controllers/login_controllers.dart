@@ -24,6 +24,13 @@ class LoginController extends GetxController {
 
   static UserModel loginUser = UserModel.empty();
 
+  /// Where a successful sign-in lands. The mobile app keeps the default
+  /// ([MainScreen]); the web User Portal entry point replaces it with its own
+  /// shell before runApp.
+  static Widget Function() homeBuilder = _defaultHome;
+
+  static Widget _defaultHome() => const MainScreen();
+
   final loginFormKey = GlobalKey<FormState>();
   final registerFormKey = GlobalKey<FormState>();
 
@@ -207,7 +214,7 @@ class LoginController extends GetxController {
     _saveSession();
     _savePhoneHistory();
 
-    Get.offAll(() => const MainScreen());
+    Get.offAll(homeBuilder);
   }
 
   void _saveSession() {

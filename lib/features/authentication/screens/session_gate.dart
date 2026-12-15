@@ -7,7 +7,11 @@ import '../../navigarion/screen/main_screen.dart';
 import 'login/login_screen.dart';
 
 class SessionGate extends StatefulWidget {
-  const SessionGate({super.key});
+  const SessionGate({super.key, this.signedInBuilder});
+
+  /// What to show once a session is restored. Null keeps the mobile app's
+  /// [MainScreen]; the web User Portal passes its own shell.
+  final WidgetBuilder? signedInBuilder;
 
   @override
   State<SessionGate> createState() => _SessionGateState();
@@ -37,7 +41,7 @@ class _SessionGateState extends State<SessionGate> {
         final result = snapshot.data;
 
         if (result != null && result.isRestored) {
-          return const MainScreen();
+          return widget.signedInBuilder?.call(context) ?? const MainScreen();
         }
 
         final message = result?.message;
