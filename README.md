@@ -4,6 +4,20 @@ Krishi Karobar is a Flutter application for managing agricultural-service operat
 
 **Documentation baseline:** reviewed against `phase-1` commit `f1eb5080ba213c7938f12ef215b36baa253bb521` (2026-12-15). The repository default branch `main` may lag behind `phase-1`; use `phase-1` as the current integration baseline unless the project owner changes that policy.
 
+## Product direction: three applications, one platform
+
+The current Krishi Karobar Flutter project is the **Office User App**. Continue extending this codebase for office staff, supervisors, and field operators; do not replace it with a newly scaffolded app.
+
+The wider Prasanna Krishi platform is planned as three separate client applications:
+
+| Application | Intended users and responsibility | Delivery status |
+|---|---|---|
+| **Krishi Karobar — Office User App** | Office admin/manager, supervisor, operator and field operations; customers, vehicles, services, activities, expenses, payments and operational reporting | Existing repository; active development |
+| **Krishi Karobar — Customer App** | Farmers and customers; profile, service discovery/booking, orders, payments and future marketplace workflows | Planned; not implemented here |
+| **PrasannaAgro — Central Admin App** | Enterprise/platform administration, organization/branch governance, global configuration, approvals and consolidated reporting | Planned; not implemented here |
+
+All three clients are intended to use one centralized identity, backend/business-rule layer and shared business database, with role- and organization-scoped access. The current repository still uses Firebase Authentication and Firebase Realtime Database; the future shared backend/API architecture has not yet been migrated or delivered. See [Three-App Platform Architecture](docs/architecture/THREE_APP_PLATFORM_ARCHITECTURE.md) for the implementation boundary, progress assessment and remaining roadmap.
+
 ## Current feature areas
 
 ### Operations
@@ -101,6 +115,7 @@ For changes affecting offline persistence, authentication, pricing, or location,
 
 ## Documentation index
 
+- [Three-App Platform Architecture](docs/architecture/THREE_APP_PLATFORM_ARCHITECTURE.md) — Office User App boundary, three-app target, progress and remaining roadmap.
 - [Offline Sync Implementation Status](OFFLINE_SYNC_IMPLEMENTATION_STATUS.md) — current implementation, remaining gaps, and verification policy.
 - [Offline Architecture Audit](docs/architecture/OFFLINE_ARCHITECTURE_AUDIT.md)
 - [Offline Migration Plan](docs/architecture/OFFLINE_MIGRATION_PLAN.md)
