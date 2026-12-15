@@ -1,41 +1,40 @@
-# Stage 4 Final Report
+# Stage 4 Final Report — Integrated
 
-Start commit: `9a5d6c0` (`phase-1`). Branch: `feature/stage-4-sync-reliability`. See git log for the final hash. `phase-1` was not modified or merged.
+**Stage:** 4 — Full Sync Reliability  
+**Feature branch:** `feature/stage-4-sync-reliability`  
+**Merged into:** `phase-1` by `cc45b800bb7e76e0c807eeb902aac058fd4da66f` (2026-12-07).  
+**Current project baseline:** `phase-1` @ `f1eb5080ba213c7938f12ef215b36baa253bb521`.
 
-## Verification status
-| Check | Result |
-|---|---|
-| `flutter test` | NOT RUN - no Flutter/Dart SDK, download blocked |
-| `flutter analyze` | NOT RUN |
-| `dart format --output=none --set-exit-if-changed .` | NOT RUN (long lines wrapped by hand) |
-| Android debug APK | NOT RUN |
-| Web build | NOT RUN |
+## 1. Integrated behavior
 
-Treat this branch as **unverified source**. It may contain compile errors.
+- Guarded queue claims and leases.
+- Stale syncing-entry recovery.
+- Retry classification: transient, permanent, and pause-run.
+- Backoff and scheduled retry.
+- Parent dependency ordering and blocked child entries.
+- Lost-acknowledgement handling and payload history.
+- Update/update, update/delete, delete/update, and ID-collision conflict handling.
+- Role/workspace-checked Keep Local and Keep Server conflict actions.
+- Tombstone retention until delete completion.
+- Safe stop/dispose and in-flight operation handling.
 
-## Behavior implemented
-See `STAGE_4_AUDIT_REPORT.md` (findings and fixes) and `STAGE_4_PLAN.md` (files, migration). Idempotency: `opId` identity, `sentPayloads` lost-ack recovery, `createIfAbsent`, idempotent delete. Conflicts: update/update, delete/update, update/delete, id conflict, each persisting the server copy; resolution is role-checked.
+## 2. Hardening changes
 
-## Defect fixes after first verification
-1. **Engine disposal:** every notifier write goes through `_publish`, which skips writes once disposed. `stop()` and `dispose()` are idempotent, share `_settleActiveRun` (waits up to `shutdownGrace` for the entry being written, then releases its claim with `releaseClaim`), and `dispose()` disposes the notifiers only afterwards. A late result is still applied to the queue and record, never to a disposed notifier.
-2. **Create id collision:** the conflict now also stores `localData` (the local version at detection), next to `remoteData`, so keep-server never removes the only copy. One conflict per record; repeated detection updates it.
-3. **Test fixture:** workspace id `w` replaced by `dev|user-1` (the `environment|owner` format). No production validation changed; other Stage 4 fixtures use `dev|user-1` / `dev|user-2`.
-4. **Formatting:** over-length code lines in the four named files were wrapped by hand. `dart format` itself was NOT RUN, so formatting is unconfirmed.
+- Engine notifier writes are suppressed after disposal.
+- Stop/dispose is idempotent and releases claims safely.
+- ID-collision conflicts retain local and remote versions.
+- Schema v3 remains backward-compatible with optional queue/conflict fields introduced in Stage 4.
+- Existing business IDs and sequence generators are preserved.
 
-## Known limitations (not complete)
-1. `opId` is stored on the queue entry but is not sent to or verified on Firebase.
-2. Merge resolution currently behaves like keep local; there is no field-level merge.
-3. The Sync Records UI does not show all retry/lease metadata (`blockedBy`, lease age, `sentPayloads`).
-4. Web multi-tab concurrency is not verified; the claim logic relies on Sembast transactions and has no test with two real tabs.
+## 3. Stage 5 supersedes early limitations
 
-## Commands to run locally
-```
-git fetch && git checkout feature/stage-4-sync-reliability
-flutter pub get
-dart format .
-flutter analyze
-flutter test test/offline
-flutter test
-flutter build apk --debug
-flutter build web
-```
+The initial Stage 4 branch report listed remote opId verification and true field-level merge as limitations. Those are addressed by Stage 5:
+- Stable operation ID is sent and verified remotely through `_lastOpId`.
+- `ThreeWayMerger` handles non-overlapping field changes.
+- Sync Records exposes Keep Local, Keep Server, Merge, and retry workflows.
+
+See [Stage 5 Advanced Sync](STAGE_5_ADVANCED_SYNC.md).
+
+## 4. Verification status
+
+This is an integration report based on commit history and source review. The 2026-12-15 documentation update did not execute Flutter analyze/tests/builds or live Firebase tests. Run current verification on the exact branch head; do not treat the original branch's NOT RUN report as a current pass/fail result.

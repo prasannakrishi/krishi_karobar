@@ -1,28 +1,31 @@
 # Krishi Karobar
 
-Krishi Karobar is a Flutter application for managing agricultural-service operations for Prasanna Aadhunik Krishi Kendra. It brings vehicle and service management, live activity monitoring, customer records, expenses, payments, billing, and financial summaries into one application.
+Krishi Karobar is a Flutter application for managing agricultural-service operations for Prasanna Aadhunik Krishi Kendra. It brings vehicle and service management, activity monitoring, customer records, expenses, payments, billing, and financial summaries into one application.
 
-> **Development status:** The `phase-1` branch contains the first integrated offline-storage and synchronization foundation. It is not yet a complete full-offline release. See [Offline Sync Implementation Status](OFFLINE_SYNC_IMPLEMENTATION_STATUS.md) for implemented components, integration gaps, and verification requirements.
+**Documentation baseline:** reviewed against `phase-1` commit `f1eb5080ba213c7938f12ef215b36baa253bb521` (2026-12-15). The repository default branch `main` may lag behind `phase-1`; use `phase-1` as the current integration baseline unless the project owner changes that policy.
 
-## Core application features
+## Current feature areas
 
 ### Operations
-- Vehicle, service, driver, and supervisor management.
-- Activity monitoring with start, pause/resume, stop, reset/cancellation, and activity details.
-- Activity GPS capture and manual location tagging.
-- Customer search/autocomplete and customer details.
-- Recent Activity and expense records.
+- Vehicle, service, driver, supervisor, and customer management.
+- Activity Monitor with start, pause, resume, stop, reset/finalization, live status, and activity details.
+- Manual activity creation with vehicle-compatible service filtering matching the Monitor's service list.
+- Start/end location capture, GPS location retrieval, Google Maps location pickers, and map launching where supported.
+- Recent Activity, customer search/autocomplete, expense records, and activity-location records.
+- New-day recovery flow: when active records exist, users can review running activities and choose to continue or reject/stop the old activity rather than being trapped in a repeated warning dialog.
 
-### Finance
-- Activity rates, discounts, paid/due amounts, and payment allocations.
-- Payment history and bill/payment-slip views.
-- Expense records and expense details.
-- Dashboard summaries and daily, weekly, monthly (Bikram Sambat), and yearly reporting.
+### Pricing and finance
+- Standard time-based service pricing remains supported.
+- Trolly pricing: minimum amount plus rate per kilometre; distance is calculated from start/end coordinates using Haversine distance where available, with a manual distance override supported by the pricing workflow.
+- Day Rent pricing: minimum amount plus hourly rate multiplied by extra hours.
+- Pricing type and calculation inputs are stored with the activity as a pricing snapshot; Recent Activity recalculation uses the shared `ServicePricing` calculation helpers.
+- Discounts, paid/due balances, payment allocations, payment history, bill/payment-slip views, expenses, and Bikram Sambat reporting.
 
 ### Access and security
-- Centralized role/permission checks through `AuthorizationService`.
+- Centralized role/permission checks through `AuthorizationService` / `Authz`.
 - User and vehicle record-scope checks.
-- Firebase Realtime Database security rules in [firebase_rtdb.rules.json](firebase_rtdb.rules.json). Client-side permission checks improve the UI and application workflow; Firebase rules remain the server-side security boundary.
+- Phone + OTP authentication. On Web, the login screen offers User Login and Admin Login selection; Admin Login is only a request and is verified against both the business user profile and the `authUsers/{uid}/roles` record before a session is created. It never grants a role. Android login UI remains unchanged.
+- Firebase Realtime Database rules remain the authoritative server-side security boundary. Client-side checks do not replace RTDB rules.
 
 ## Technology stack
 
@@ -32,23 +35,30 @@ Krishi Karobar is a Flutter application for managing agricultural-service operat
 | State management and navigation | GetX |
 | Remote authentication and data | Firebase Authentication, Firebase Realtime Database |
 | Local offline database | Sembast (`sembast`, `sembast_web`) |
+| Web local persistence | IndexedDB through `sembast_web` |
 | Connectivity | `connectivity_plus` |
 | Local preferences/session support | GetStorage, SharedPreferences |
 | Identifiers | UUID and existing application sequence services |
+| Location | GPS/geolocator and Google Maps launching/pickers |
 | Date handling | Nepali Utils, Nepali Date Picker, Intl |
 
-## Offline architecture (Phase 1)
+## Offline and synchronization architecture
 
-The offline foundation uses a local Sembast database and a scoped workspace:
+The project retains **Sembast only** for local business-record persistence. Drift/SQLite is not part of the selected architecture.
 
-- A workspace is identified by the build environment and business owner: `environment|ownerUserId`. Firebase Auth UID is retained separately for remote authorization.
-- Vehicle selection is a record-level filter, not a separate local workspace. Vehicle access is checked against the workspace access profile and assigned/owned vehicles.
-- Local records and their sync-queue references are persisted together. Queue entries track create/update/delete operations and statuses such as pending, syncing, failed, blocked, and conflict.
-- A serialized sync engine listens for connectivity changes, retries eligible work, checks parent dependencies, verifies remote writes by reading records back, and retains conflicts for review.
-- Registered sync adapters currently cover customers, activities, expenses, activity/expense locations, and payments.
-- Expense IDs use the dedicated vehicle/year/sequence convention (for example, `EV01-30001`). Existing Activity and other model UID generators are preserved.
+- Database file: `kk_offline_<environment>.db` on supported file-backed platforms; Web uses IndexedDB through `sembast_web`.
+- Workspace identity: `environment|ownerUserId`. Firebase Auth UID is retained separately for remote authorization. Vehicle is a record attribute/access filter, not a workspace dimension.
+- Schema v3 uses workspace-scoped composite keys generated and parsed by `OfflineKeys`.
+- Sembast stores include workspace metadata, operational records, sync queue, conflicts, reference snapshots, local sequences, and local deletion markers.
+- Business-record writes use `OfflineStorage` / `LocalRecordRepository`; the repository persists local record changes and queue state transactionally. `DataCacheService` is the in-memory GetX/Rx projection, not the authoritative business database.
+- The serialized sync engine handles dependencies, claims/leases, retry/backoff, error classification, idempotency, tombstones, remote verification, and conflict retention/resolution.
+- Stage 5 adds stable operation identity and remote `_lastOpId` verification, plus field-level three-way merge through `ThreeWayMerger` for non-overlapping changes.
+- The standard adapter set covers customers, activities, expenses, activity/expense locations, payments, users, vehicles, services, and expense categories. `authUsers` credentials/mappings are not ordinary business-record sync entities.
+- Cross-device Activity Monitor updates (including pause/resume and field patches) are routed through the local repository when a corresponding local record exists, alongside the existing remote update path.
 
-**Important limitations:** Not every screen or service has been migrated to local-first reads and writes. Some workflows still call Firebase directly; reference-data seeding, payment/due reconciliation, deletion handling, conflict resolution UX, and complete logout/session integration require further work and testing. Offline support should therefore be treated as partial until the remaining migration and device tests are complete.
+**Important limitation:** This is a substantially integrated local-first architecture, not proof that every application screen and every side effect is fully offline. Some workflows still use direct Firebase calls, and reference-data freshness, payment workflows, delete semantics, and cross-platform lifecycle behavior must continue to be verified end-to-end. Do not advertise complete offline support without a current Android and Web test pass.
+
+See the architecture documents under [docs/architecture](docs/architecture/) and [Offline Sync Implementation Status](OFFLINE_SYNC_IMPLEMENTATION_STATUS.md).
 
 ## Project structure
 
@@ -58,34 +68,28 @@ lib/
 ├── features/     # Authentication, activity, dashboard, payment, expense, settings
 ├── models/       # Business and user models
 ├── offline/
-│   ├── core/     # Workspace scope, access policy, schema, database factories
+│   ├── core/     # Workspace scope, access policy, schema, database factories, keys
 │   ├── data/     # Local records, queue, conflicts, reference snapshots
-│   ├── sync/     # Sync engine, gateway, adapters, record comparison
-│   └── uid/      # Offline Expense UID allocation and reconciliation
-├── services/     # Firebase, cache, session, authorization, sequence services
+│   ├── sync/     # Sync engine, gateway, adapters, merger, error classification
+│   └── uid/      # Offline sequence allocation and reconciliation
+├── services/     # Firebase, cache, session, authorization, sequence, location
 ├── utils/        # Constants, helpers, themes, validation
 └── widgets/      # Reusable application widgets
 ```
 
-## Getting started
+## Environments and local development
 
-### Requirements
-- Flutter SDK compatible with the Dart constraint in `pubspec.yaml`.
-- Android Studio or another Flutter-compatible IDE.
-- A configured Firebase project and the matching platform configuration files.
-
-### Run locally
+The Android project has separate `dev` and `prod` configurations. A December 14, 2026 configuration change makes production the default environment in the application/environment configuration. **Select the intended flavor explicitly** when developing or testing; do not assume an unqualified run uses the development Firebase project.
 
 ```bash
 git clone https://github.com/prasannakrishi/krishi_karobar.git
 cd krishi_karobar
+git switch phase-1
 flutter pub get
-flutter run
+flutter run --flavor=dev
 ```
 
-The Android project contains separate `dev` and `prod` source configurations. Use the matching Firebase configuration and build flavor for the intended environment.
-
-Before submitting changes, run:
+Use the matching Firebase configuration for the selected flavor. Before submitting changes, run:
 
 ```bash
 dart format .
@@ -93,12 +97,21 @@ flutter analyze
 flutter test
 ```
 
-Also build and manually verify the Android and Web targets when changes affect platform-specific database or connectivity behavior.
+For changes affecting offline persistence, authentication, pricing, or location, also build and manually verify Android and Web. Record the exact commit and commands/results in the relevant implementation report.
 
-## Documentation
+## Documentation index
 
-- [Offline Sync Implementation Status](OFFLINE_SYNC_IMPLEMENTATION_STATUS.md) — current implementation, known gaps, and next milestones.
-- [Firebase Realtime Database rules](firebase_rtdb.rules.json) — server-side access policy.
+- [Offline Sync Implementation Status](OFFLINE_SYNC_IMPLEMENTATION_STATUS.md) — current implementation, remaining gaps, and verification policy.
+- [Offline Architecture Audit](docs/architecture/OFFLINE_ARCHITECTURE_AUDIT.md)
+- [Offline Migration Plan](docs/architecture/OFFLINE_MIGRATION_PLAN.md)
+- [Offline Model Coverage Matrix](docs/architecture/OFFLINE_MODEL_COVERAGE_MATRIX.md)
+- [Offline Refactoring Blueprint](docs/architecture/OFFLINE_REFACTORING_BLUEPRINT.md)
+- [Schema v3 Migration](docs/architecture/OFFLINE_SCHEMA_V3_MIGRATION.md)
+- [Record Sync Inventory](docs/architecture/RECORD_SYNC_INVENTORY.md)
+- [Record Sync Implementation Report](docs/architecture/RECORD_SYNC_IMPLEMENTATION_REPORT.md)
+- [Stage 4 audit, plan, test matrix, and final report](docs/architecture/)
+- [Stage 5 Advanced Sync](docs/architecture/STAGE_5_ADVANCED_SYNC.md)
+- [Firebase Realtime Database rules](firebase_rtdb.rules.json)
 
 ## License
 

@@ -1,57 +1,69 @@
-# Offline Model Coverage Matrix (Sembast Roadmap)
+# Offline Model Coverage Matrix
 
-**Repository:** `prasannakrishi/krishi_karobar`
-**Branch / Commit:** `feature/record-sync-completion` @ `119fbeb7abcbbea40269e476ecdbb0ed5d65e7d8`
-**Companion Documents:** `OFFLINE_ARCHITECTURE_AUDIT.md`, `OFFLINE_REFACTORING_BLUEPRINT.md`, `OFFLINE_MIGRATION_PLAN.md`.
-**Status:** Coverage Matrix (Sembast Retention)
+**Repository:** `prasannakrishi/krishi_karobar`  
+**Baseline:** `phase-1` @ `f1eb5080ba213c7938f12ef215b36baa253bb521`  
+**Updated:** 2026-12-15
 
----
+## 1. Entity and adapter coverage
 
-## 1. Entity Capability & Storage Matrix
+| Entity | Firebase path | Adapter | Local-first role | Important constraint |
+|---|---|---|---|---|
+| Customer | `customers` | CustomerSyncAdapter | Organization-wide shared customer records | Not vehicle-owned; deduplication/sequence rules apply |
+| Activity | `activities` | ActivitySyncAdapter | Operations record with vehicle/customer/supervisor references | Vehicle assignment belongs to Activity; live edits use patch path |
+| Activity location | `activity_locations` | LocationSyncAdapter.activity | Activity-associated location data | Cascades/association must remain consistent |
+| Expense | `expenses` | ExpenseSyncAdapter | Expense records | Expense UID uses dedicated offline allocation/reconciliation |
+| Expense location | `expense_locations` | LocationSyncAdapter.expense | Expense-associated location data | Keep parent reference valid |
+| Payment | `payments` | PaymentSyncAdapter | Payment and allocation records | Generic deletion is blocked; preserve settlement integrity |
+| User | `users` | UserSyncAdapter | Admin-managed business user profile | Does not sync auth credentials/mapping |
+| Vehicle | `vehicles` | VehicleSyncAdapter | Admin-managed vehicle master data | Live driver/supervisor assignments are handled separately |
+| Service | `services` | ServiceSyncAdapter | Admin-managed service master data | Includes pricing type, minimum amount, and rate/unit semantics |
+| Expense category | `expensecategories` | ExpenseCategorySyncAdapter | Expense master/reference data | Verify category cache refresh and authorization |
 
-| Business Entity | Firebase Path | Local Store | Local Create | Local Read | Local Update | Local Delete | Sync Adapter & Rank | Sync Strategy & Failure Policy |
-|:---|:---|:---|:---:|:---:|:---:|:---:|:---|:---|
-| **Customer** | `/customers` | `ops`, `snap` | Yes | Yes (Cache) | Yes | Soft Delete / Local Delete | `CustomerSyncAdapter` (Rank 10) | Local-first, org-scoped (`organizationId`). Parent to Activity and Payment. |
-| **Activity** | `/activities` | `ops`, `snap` | Yes | Yes (Cache) | Yes | Local-only delete / Tombstone | `ActivitySyncAdapter` (Rank 20) | Local-first, vehicle-assigned. Parent to Location and Payment Allocation. |
-| **Activity Location** | `/activity_locations` | `ops`, `snap` | Yes | Yes (Merged) | Yes | Cascades with Activity | `LocationSyncAdapter.activity()` (Rank 25) | 1-to-1 extension to Activity. |
-| **Expense** | `/expenses` | `ops`, `snap` | Yes | Yes (Cache) | Yes | Local-only delete / Tombstone | `ExpenseSyncAdapter` (Rank 30) | Local-first. `uId` allocated via `ExpenseUidService`. |
-| **Expense Location** | `/expense_locations` | `ops`, `snap` | Yes | Yes (Merged) | Yes | Cascades with Expense | `LocationSyncAdapter.expense()` (Rank 35) | 1-to-1 extension to Expense. |
-| **Payment** | `/payments` | `ops`, `snap` | Yes | Yes (Cache) | Immutable | **Blocked** (Reversal required) | `PaymentSyncAdapter` (Rank 40) | Local-first. Generic delete blocked in Stage 1 to protect settlement history. |
-| **Vehicle** | `/vehicles` | `ops`, `snap` | Yes | Yes (Cache) | Yes | Soft Delete | `VehicleSyncAdapter` (Rank 3) | Local-first. Vehicle assignment belongs to Activity. |
-| **User** | `/users` | `ops`, `snap` | Yes | Yes (Cache) | Yes | Soft Delete | `UserSyncAdapter` (Rank 2) | Role & permission bounds. System user `SU-01` exempt. |
-| **Service** | `/services` | `ops`, `snap` | Yes | Yes (Cache) | Yes | Soft Delete | `ServiceSyncAdapter` (Rank 4) | Master data pricing and service unit definitions. |
+The adapter registry is the supported set of entities the sync engine can process. A registered adapter alone does not prove every form/controller path is offline-ready.
 
----
+## 2. Common local persistence model
 
-## 2. Updated Roadmap & Business Rules
+- Sembast stores: workspace metadata, operational records, sync queue, conflicts, reference snapshots, local sequences, and local deletion markers.
+- Keys are workspace-scoped: `environment|ownerUserId|entityType|recordId` (conflicts use workspace + conflict ID).
+- Repository writes persist record and queue state transactionally.
+- `DataCacheService` projects reference snapshots plus pending records/tombstones into observable maps.
+- The sync engine handles operation claims, dependency ordering, retries, idempotency, remote verification, and conflicts.
 
-- **Database:** Sembast retained (`kk_offline_<env>.db`).
-- **Roadmap:**
-  1. Stage 1 — Correctness & Safety Fixes (Completed)
-  2. Stage 2 — Sembast Workspace Isolation & Key Hardening
-  3. Stage 3 — Repository & Data Projection (implemented, not validated)
-  4. Stage 4 — Remote Sync & Conflict Hardening
-  5. Stage 5 — Cleanup & Performance Optimization
-- **Preserved Rules:** `id` (GUID), `uId` (display sequence), organization-wide customers, `generateActivityUid({required String serviceType, required String vehicleUId})` signature.
+## 3. Business constraints
 
----
+- `id`: immutable database key; `uId`: display sequence.
+- Customer records are organization-wide.
+- Activity records own vehicle assignment and reference customer, organization, and supervisor.
+- Payment history is financially sensitive; no generic hard-delete path.
+- Activity UID generation remains unchanged.
+- Auth records/credentials are not business sync entities.
 
-## 3. Stage 3 Projection Coverage
+## 4. Feature-specific data
 
-**Status:** Implemented in working tree, NOT validated (no Flutter/Dart SDK in the authoring session; format, analyze, test, builds not run). Not committed.
+### Activity pricing
+- Standard services retain time-based amount calculation.
+- Trolly stores pricing type, minimum amount, distance, and rate/km.
+- Day Rent stores pricing type, minimum amount, extra hours, and rate/hour.
+- Recent Activity recalculation uses shared pricing helpers so display/edit calculations align with Monitor logic.
 
-Cache path = key used by `DataCacheService`; snapshot type = `ReferenceType.canonical`; pending type = `SyncEntity.canonical`.
+### Location
+- Activity start/end location can be captured from GPS or selected through the map picker.
+- If GPS permission or coordinates are unavailable, the workflow must preserve a manual entry/fallback path.
+- Trolly distance can use Haversine distance from selected coordinates or manual distance input.
 
-| Entity | Cache path | Snapshot projection (Authz) | Pending/tombstone projection | Remote events | Projection test written |
-|:---|:---|:---|:---|:---|:---:|
-| Customer | `customers` | `canCachePath` | Yes | Ordered, local wins | Yes |
-| Activity | `activities` | `canCachePath` + `_isInScope` (today / due / live) | Yes (no scope filter) | Ordered, local wins | Yes |
-| Expense | `expenses` | `canCachePath` | Yes (no path filter) | Ordered, local wins | Cleanup only |
-| Payment | `payments` | `canCachePath` (org only) | Yes | Ordered, local wins | Yes (gating) |
-| Vehicle | `vehicles` | `canCachePath` + `canViewVehicle` | Yes (`canViewVehicle`) | Ordered, local wins | Cleanup only |
-| User | `users` | `canCachePath` + `_isInScope` | Yes, partial patches merged | Ordered, local wins | Yes |
-| Service | `services` | `canCachePath` | Yes | Ordered, local wins | Cleanup only |
-| Expense category | `expensecategories` | `canCachePath` | Yes | Ordered, local wins | Cleanup only |
-| Activity / expense location | not a projected map | n/a | Ignored by projection | `activity_locations` merge unchanged | No |
+## 5. Verification matrix
 
-"Untested" entries rely on code shared with the tested entities; none of the tests have been run.
+| Scenario | Automated coverage | Manual verification still required |
+|---|---|---|
+| Workspace key isolation / schema v3 | Offline unit tests and migration tests exist | Upgrade existing device DB and confirm backup/quarantine recovery |
+| Queue retry, dependency, conflict | Stage 4/5 offline tests exist | Live Firebase, app interruption, role denial |
+| Three-way merge | Merger/conflict tests exist | Real multi-device concurrent edits |
+| Payment atomicity and old dues | Focused offline tests exist | Real customer settlement and retry/reconnect |
+| Monitor cross-device state | Controller/source changes merged | Two devices and two Web tabs |
+| Manual activity service list | Source change merged | Compare supported services against Monitor for each vehicle type |
+| GPS/map picker | Source change merged | Permission denied, GPS unavailable, Android/Web behavior |
+| Trolly/Day Rent | Pricing helper tests and integration commits exist | GPS distance, manual override, time boundaries, Recent Activity edit |
+| Admin Login | Guard and selector tests added | OTP + backend role mismatch, denied sign-in, Android unchanged |
+| Android/Web persistence | Platform factories exist | Restart/reload and offline-to-online tests |
+
+**Execution status for this documentation update:** no Flutter tests, analyzer, APK build, or Web build were run. Do not label these scenarios passed until the exact baseline commit is tested.

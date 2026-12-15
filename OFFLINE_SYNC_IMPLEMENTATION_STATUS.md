@@ -1,106 +1,106 @@
 # Offline Sync Implementation Status
 
-**Project:** Krishi Karobar  
+**Repository:** `prasannakrishi/krishi_karobar`  
 **Branch reviewed:** `phase-1`  
-**Reviewed source commit:** `631769d190efe4db377be69cb4e43c10db8fca13`  
-**Commit message:** `commit update latest`  
-**Review date:** 2026-11-01
+**Reviewed commit:** `f1eb5080ba213c7938f12ef215b36baa253bb521`  
+**Review date:** 2026-12-15  
+**Architecture:** Sembast-only, schema v3
 
 ## 1. Overall status
 
-<badge>Partial implementation</badge>
+The five planned offline architecture stages (correctness baseline, workspace isolation, cache projection, sync reliability, and advanced sync/conflict handling) have been merged into `phase-1`. This means the **core offline/synchronization foundation is implemented**; it does not mean every feature has been proven fully offline or production-ready.
 
-Phase 1 contains a substantial Sembast offline foundation and initial integration into selected application workflows. The code includes local persistence, a scoped workspace, a durable sync queue, conflict records, a serialized background sync engine, and registered entity adapters.
+This document is a source/commit review. No Flutter command, device test, Web browser test, or live Firebase integration test was executed as part of this documentation update. Do not infer a passing build or test result from the presence of test files or merge commits.
 
-**This is not yet a complete full-offline application.** Several screens and services still read from or write directly to Firebase. A successful local save in one workflow does not establish that every feature can operate offline, nor that every queued entity can synchronize correctly in all cases.
+## 2. Architecture decisions
 
-## 2. Implemented foundation
+- **Local database:** Sembast. No Drift/SQLite migration is planned.
+- **Database naming:** `kk_offline_<environment>.db` on file-backed platforms; Web uses IndexedDB through `sembast_web`.
+- **Workspace scope:** `environment|ownerUserId`. Auth UID remains separate for remote authorization. Vehicle is a record-level access/filter dimension, not part of workspace identity.
+- **Schema:** v3 workspace-scoped keys. Key construction/parsing is centralized in `OfflineKeys`.
+- **Authority:** Sembast owns local operational records; `DataCacheService` projects data into observable UI maps. Firebase RTDB remains the remote source and security boundary.
+- **Write path:** local repository transaction first, durable queue entry alongside the record, then asynchronous remote synchronization.
+- **Do not clear dirty workspaces:** pending, failed, blocked, syncing, tombstoned, or conflicted data must be preserved according to workspace lifecycle rules.
 
-| Component | Current implementation |
-|---|---|
-| Local database | Sembast with platform-specific IO, Web, and stub database factories. |
-| Workspace identity | One workspace per environment and business owner: `environment|ownerUserId`. Firebase Auth UID is stored separately. |
-| Vehicle scope | Vehicle is a record attribute/filter, not a separate workspace. Access is checked against assigned/owned vehicle IDs and the workspace access profile. |
-| Workspace lifecycle | Open/reactivate, lock, owner/auth identity checks, dirty-workspace protection, counts, and clear-only-when-clean behavior. |
-| Local records | Scoped repository with transactional record + queue persistence, patch support, and access validation. |
-| Queue | Durable create/update/delete references and pending, syncing, failed, blocked, and conflict states. |
-| Conflict storage | Separate conflict DAO and retained conflict records; conflicts are not silently discarded during normal sync. |
-| Reference snapshots | Dedicated storage for referenced records used by local workflows and sync dependency resolution. |
-| Sync engine | Serialized queue processing, connectivity listener, manual retry support, bounded passes, retry/backoff, parent dependency checks, and remote read-back verification. |
-| Expense UID | Dedicated offline/online sequence allocation and reconciliation using the Expense-specific format. |
+## 3. Implemented capabilities in phase-1
 
-## 3. Registered sync adapters
+### Local storage and isolation
+- Workspace-scoped operational records, sync queue, conflict records, reference snapshots, local sequences, and local deletion markers.
+- Atomic v2-to-v3 key migration with validation, verification, quarantine of ambiguous rows, downgrade refusal, and pre-upgrade file backup where supported.
+- Workspace/owner/environment checks and role/vehicle access guards.
+- Sembast Web persistence through IndexedDB.
 
-The standard adapter registry currently includes:
+### Cache projection
+- `DataCacheService` loads reference snapshots and overlays pending local records/tombstones.
+- Pending local changes take precedence over reference snapshots; tombstones suppress stale remote/cache copies.
+- Remote events are processed in order and guarded against stale session generations.
+- Cache cleanup covers all observable collections, including expenses and expense categories.
+- `refreshLocalProjection()` rebuilds the local projection without requiring a network read.
 
-- **Customer** — remote path `customers`.
-- **Activity** — remote path `activities`; resolves customer dependency and preserves the existing Activity UID generator.
-- **Expense** — remote path `expenses`; resolves its Activity dependency and uses the Expense UID service.
-- **Location** — activity/expense location records.
-- **Payment** — remote path `payments`; resolves customer and activity references.
+### Sync engine (Stages 4–5)
+- Serialized processing with guarded claims/leases and stale-claim recovery.
+- Transient/permanent/pause-run error classification, bounded retry/backoff, and scheduled retry while connectivity remains available.
+- Parent dependency ordering and blocked-child handling.
+- Stable operation IDs and remote `_lastOpId` verification for idempotent acknowledgement recovery.
+- Tombstone-based deletion flow and retention until remote completion.
+- Conflict types include update/update, update/delete, delete/update, and record-ID collision cases.
+- `ThreeWayMerger` performs field-level merging for non-overlapping changes; overlapping edits require explicit resolution.
+- Conflict resolution supports Keep Local, Keep Server, and Merge with workspace/role checks.
+- Engine shutdown/disposal guards prevent notifier writes after disposal and recover interrupted work.
+- Cross-tab coordination uses Sembast transaction/lease mechanisms; real-browser multi-tab behavior still needs verification.
 
-Adapter registration means the sync engine knows how to process these entity types. It does **not** prove that all related UI workflows, parent/child transactions, payment allocations, deletion flows, or conflict-resolution paths are fully integrated and production-verified.
+### Registered business adapters
+The standard adapter registry includes customers, activities, expenses, activity locations, expense locations, payments, users, vehicles, services, and expense categories. The `authUsers` authentication mapping is not a normal business-record adapter.
 
-## 4. Existing feature integration observed in Phase 1
+### Application integrations and recent updates
+- Activity, expense, customer, location, and payment workflows include local persistence/projection paths; payment settlement integrity includes atomic local payment + activity balance changes in the implemented offline repository path.
+- Activity Monitor pause/resume and field edits are routed through local repository patches for cross-device synchronization when the local activity record is present.
+- Sync Records supports retry, conflict actions, and fallback cleanup for certain orphan/not-queued rows.
+- Running/PAUSED/STOPPED activity state is represented in persistent status banners; the offline live-presence handoff uses a two-minute timeout.
+- Activity scope for cache projection includes today, due, or live records; do not assume all historical records are cached.
+- Customer data is organization-wide; vehicle assignment belongs to Activity.
+- Expense UID allocation is handled by the dedicated offline sequence service; existing Activity UID generation is preserved.
 
-The reviewed source contains local Sembast persistence calls in selected workflows:
+## 4. Application features documented alongside offline work
 
-- Activity Monitor saves newly started activity records locally and inserts their sync references.
-- Activity Monitor has local persistence calls for activity reset/finalization and related activity/location/customer workflows.
-- Recent Activity uses local record patches for selected activity edits/cancellations.
-- Activity/customer form workflows contain local persistence calls.
-- Expense form saves locally when the offline storage service is available.
-- Payment save persists the payment locally and patches affected activity payment totals/due fields locally.
+- Trolly pricing: minimum amount + rate per km × distance; distance can be calculated from start/end coordinates using Haversine distance or entered manually.
+- Day Rent pricing: minimum amount + rate per hour × extra hours.
+- Standard services retain their existing time-based pricing path.
+- Pricing type, minimum amount, and applicable quantity inputs are persisted as an Activity pricing snapshot. Recent Activity recalculation uses shared pricing helpers.
+- Manual Activity creation now uses Monitor-like vehicle-compatible service filtering and includes GPS/Google Maps start/end location selection.
+- Web login has User Login/Admin Login selection while preserving phone + OTP. Admin Login rechecks both the business profile role/permission and backend role mapping before session creation; selection alone never grants access.
+- New-day handling provides a recovery path for existing running activities instead of repeatedly showing a warning without a way to resolve it.
 
-These are **partial integration points**. They must be tested end-to-end with network disabled and restored. Some adjacent operations still call Firebase directly (including background activity/customer/vehicle updates), so the application must not yet be described as universally local-first.
+## 5. Remaining limitations / verification work
 
-## 5. Identity, access, and UID rules
+1. **Full offline coverage:** audit all feature screens and side effects; some direct Firebase reads/writes remain outside the repository/sync engine.
+2. **Cross-device Monitor behavior:** verify pause/resume/stop and live state from two real devices and two Web tabs, including simultaneous edits.
+3. **Payment correctness:** test multiple allocations, old outstanding dues, cancellation/tombstone filtering, duplicate retry, rollback, and remote reconciliation.
+4. **Delete semantics:** test synced and never-synced records, parent/child deletion, conflict cleanup, and the force-purge fallback. Payment deletion must remain blocked unless a deliberate reversal workflow exists.
+5. **Reference data:** verify seeding/refresh for users, vehicles, services, expense categories, and customer records across login and workspace changes.
+6. **Multi-tab and lifecycle:** verify claim races, tab closure, app force-stop, background/resume, reconnect, and logout during an in-flight request.
+7. **Security:** verify role checks against RTDB rules, including Admin Login mismatch/denial cases and reauthentication for destructive sync-record actions.
+8. **Android/Web parity:** verify Sembast file persistence and IndexedDB persistence across reload/restart.
+9. **Pricing and locations:** test standard, Trolly, Day Rent, GPS-denied/manual-distance, missing coordinates, and Recent Activity recalculation.
+10. **Release configuration:** explicitly select dev/prod flavors; production is configured as the default environment in the latest configuration commit.
 
-- Workspace owner identity uses the business `UserModel.id`; Firebase Auth UID is a separate value used for remote authorization.
-- Guest or role-less users cannot create local business records.
-- Local write roles are defined per entity in `OfflineEntityRoles` and are intended to mirror the Firebase Realtime Database rules.
-- Vehicle-scoped users may only use records for vehicles allowed by their workspace access profile.
-- Expense UID format is `E` + vehicle code + `-` + last digit of the Nepali year + four-or-more-digit sequence. Example: `EV01-30001`.
-- The full Bikram Sambat year is part of the sequence scope; it is not fully represented in the displayed UID.
-- Existing Activity UID generation (`SequenceService.generateActivityUid`) and other existing model UID generators must remain unchanged.
+## 6. Verification record
 
-Firebase Realtime Database rules remain the authoritative remote security boundary. Local access checks are an additional guard, not a replacement for server rules.
-
-## 6. Known gaps before claiming full offline support
-
-1. **Complete local-first reads:** migrate remaining feature screens, controllers, and services away from mandatory Firebase reads. Ensure each screen can load required data from local records/reference snapshots while disconnected.
-2. **Reference-data lifecycle:** reliably seed and refresh users, vehicles, services, customers, expense categories, and other required reference data within the active workspace and access scope.
-3. **Write-path audit:** identify every business write path and route it through the local repository/queue before attempting remote synchronization. Remove assumptions that Firebase is immediately available.
-4. **Payment integrity:** verify payment allocations, paid/due calculations, discounts, multi-activity payments, parent dependencies, duplicate prevention, and atomic consistency between payment and affected activity records.
-5. **Deletion and cancellation:** finish tombstone/delete synchronization. The current sync engine explicitly excludes delete operations from normal processing, so queued deletions remain pending until deletion integration is implemented.
-6. **Conflict workflow:** implement and test user-visible conflict inspection and resolution (keep local, keep server, or merge) without dropping unresolved data.
-7. **Session and workspace guards:** verify logout, login by another user, session expiry, workspace switching, and vehicle changes when pending, failed, blocked, or conflicting records exist. Do not clear unsynchronized data.
-8. **Background lifecycle:** test app pause/resume, process termination, reconnect, repeated retries, and duplicate sync triggers.
-9. **Recent Activity consistency:** verify locally saved and edited activities/expenses appear immediately in all relevant lists, summaries, and filters, then remain consistent after sync.
-10. **Platform coverage:** verify Android and Web database behavior, persistence, connectivity transitions, and application restart.
-
-## 7. Verification status
-
-This documentation review inspected the source at the commit listed above. It did not execute Flutter/Dart commands or device/browser integration tests.
-
-Do not mark the offline release as complete until the following are run successfully in the development environment:
+This documentation change reviewed GitHub source and commit history through `f1eb508`. It did **not** run:
 
 ```bash
 dart format .
 flutter analyze
 flutter test
-flutter build apk --flavor dev
+flutter build apk --flavor=dev
 flutter build web
 ```
 
-In addition, perform manual tests with airplane mode/network toggling, app force-stop/restart, multiple users, assigned-vehicle restrictions, pending queue recovery, duplicate prevention, payment due reconciliation, and conflict retention. Confirm the production flavor separately before release.
+Run these in the configured Windows/Flutter development environment and record actual output. Add device/browser integration results separately. A previous commit's test result must not be presented as verification of the latest commit.
 
-## 8. Recommended next implementation order
+## 7. Next recommended work
 
-1. Inventory every Firebase read/write in the feature layer and classify it as local-first, remote-only, or reference-data refresh.
-2. Complete local repository integration for all required feature reads and writes without changing existing UI or business UID generation.
-3. Finish payment/allocation validation and delete/tombstone synchronization.
-4. Add reference snapshot refresh and safe session/workspace lifecycle guards.
-5. Add conflict inspection/resolution and sync-queue visibility.
-6. Run automated checks and Android/Web offline-to-online integration tests.
-7. Update this document only from verified test results and the exact commit that was tested.
+1. Run formatting, analyzer, and the full test suite on the exact current `phase-1` head.
+2. Execute Android and Web offline/online, multi-user, cross-device, payment, and pricing scenarios.
+3. Fix any verified defects without broad auth/routing/storage rewrites.
+4. Update this file with the exact tested commit and actual results after verification.

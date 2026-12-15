@@ -1,77 +1,70 @@
-# Offline Refactoring Blueprint (Sembast Roadmap)
+# Offline Refactoring Blueprint — Sembast Retention
 
-**Repository:** `prasannakrishi/krishi_karobar`
-**Branch / Commit:** `feature/record-sync-completion` @ `119fbeb7abcbbea40269e476ecdbb0ed5d65e7d8`
-**Companion Documents:** `OFFLINE_ARCHITECTURE_AUDIT.md`, `OFFLINE_MODEL_COVERAGE_MATRIX.md`, `OFFLINE_MIGRATION_PLAN.md`.
-**Status:** Architecture Refactoring Blueprint (Sembast Retention)
+**Repository:** `prasannakrishi/krishi_karobar`  
+**Current baseline:** `phase-1` @ `f1eb5080ba213c7938f12ef215b36baa253bb521`  
+**Updated:** 2026-12-15
 
----
+## 1. Architecture direction
 
-## 1. Executive Summary: Sembast Retention
+Retain Sembast for Android and Web (IndexedDB through `sembast_web`). Do not introduce Drift, SQLite, or a parallel queue/engine.
 
-We will **retain Sembast as the local database** for Android (`kk_offline_<env>.db`) and Web (IndexedDB via `sembast_web`).
-- **No Drift:** Drift SQLite will not be introduced.
-- **Incremental Hardening:** We will refactor and harden the existing Sembast storage architecture incrementally through well-defined stages.
+Workspace identity is `environment|ownerUserId`. Vehicle selection is a record-level access constraint. Firebase Auth UID remains separate from the business user ID.
 
----
+## 2. Target/current component responsibilities
 
-## 2. Stage 2 Focus: Sembast Workspace Isolation & Key Hardening
+| Component | Responsibility |
+|---|---|
+| `LocalDatabase` / database factories | Platform-specific Sembast open/close |
+| `OfflineSchema` / `OfflineKeys` | Schema migration and canonical workspace-scoped keys |
+| `WorkspaceRepository` | Open, lock, reactivate, and protect dirty workspace lifecycle |
+| `LocalRecordRepository` | Scoped local record CRUD, patches, tombstones, queue transactions, conflict resolution |
+| DAOs | Store-level operations for records, queue, conflicts, snapshots, sequences |
+| `OfflineStorage` | Application-facing offline facade |
+| `SyncEngine` | Claims, dependencies, retry, idempotency, remote verification, conflict handling, shutdown |
+| `SyncAdapterRegistry` | Entity-specific serialization and remote paths |
+| `SyncRemoteGateway` | Firebase RTDB remote operations |
+| `DataCacheService` | Observable in-memory projection for existing UI |
+| `ThreeWayMerger` | Field-level merge for non-overlapping local/remote changes |
 
-### The Isolation Problem
-Currently, Sembast stores (`ops_records`, `ref_snapshot`, `sync_queue`) use string keys formatted as `type|recordId` without embedding the `workspaceId` in the primary key itself (`workspaceId` is only stored inside the record map).
-- **Risk:** When multiple accounts or workspaces operate on the same device, record key collisions can occur for shared records (such as organization-wide customers).
-
-### Target Workspace-Aware Composite Key Design
-In Stage 2, key generation across local Sembast stores will be hardened to use a strict workspace-scoped composite key format:
-$$\text{Key} = \text{workspaceId} \mid \text{entityType} \mid \text{recordId}$$
-
-### Stage 2 Objectives:
-1. **Workspace-Scoped Keys:** Embed `workspaceId` in all local Sembast store keys.
-2. **Multi-Account Isolation:** Ensure data from Workspace A never collides with or exposes data from Workspace B on shared devices.
-3. **Queue & Conflict Compatibility:** Align `SyncQueueEntry` and `SyncConflict` keys with workspace scoping.
-4. **Backward-Compatible Migration:** Provide an idempotent schema migration routine to safely re-key existing Sembast records without data loss.
-
----
-
-## 3. Updated 5-Stage Roadmap
-
-1. **Stage 1 — Correctness & Safety Fixes (Completed)**
-2. **Stage 2 — Sembast Workspace Isolation & Key Hardening**
-3. **Stage 3 — Repository & Data Projection** (implemented, not validated)
-4. **Stage 4 — Remote Sync & Conflict Hardening**
-5. **Stage 5 — Cleanup & Performance Optimization**
-
----
-
-## 4. Preserved Business Rules & Signatures
-
-- `id` is the immutable database record GUID.
-- `uId` is the display sequence.
-- Customers are organization-wide (`organizationId`), not vehicle-owned.
-- Activities retain `customerId`, `organizationId`, `vehicleId`, and `supervisorId`.
-- Vehicle assignment belongs to the Activity.
-- The exact method signature `generateActivityUid({required String serviceType, required String vehicleUId})` is 100% preserved.
-
----
-
-## 5. Stage 3 Design: Repository & Data Projection
-
-**Status:** Implemented in working tree, NOT validated (no Flutter/Dart SDK in the authoring session; format, analyze, test, builds not run). Not committed.
+## 3. Data flow
 
 ```text
-Controllers -> OfflineStorage / LocalRecordRepository -> DAOs -> Sembast
-                                                            |
-                          DataCacheService (read-only projection, Rx maps for the UI)
-                          ^ pending records + tombstones (repository, scope-validated)
-                          ^ reference snapshots (owner namespace, Authz-filtered)
-                          ^ remote events (only when no local row exists for the id)
+Controller
+  -> OfflineStorage / LocalRecordRepository
+  -> Sembast transaction (record + queue)
+  -> DataCacheService projection
+  -> SyncEngine (lease + dependency + retry)
+  -> SyncAdapter
+  -> SyncRemoteGateway
+  -> Firebase RTDB
 ```
 
-- **Ownership:** Sembast owns business records. The cache holds derived in-memory copies and persists only reference snapshots (never pending data).
-- **Precedence:** pending local record > tombstone (hides) > remote event / snapshot.
-- **Workspace enforcement:** write scope = open workspace + role check; read scope = same, with `allowUnopenedWorkspace` only for startup reads (never for writes), still refusing another environment/owner.
-- **Session safety:** generation counter bumped on every clear; queued remote events are dropped, and a read that straddles a logout is discarded.
-- **UI compatibility:** observable maps, `getCache`, `getCachedRecord(s)`, `getRecordByValue`, `initializeForUser`, `clearCache` unchanged. Added: `refreshLocalProjection()`.
-- **Compatibility boundary (deferred):** controllers keep writing the cache after a successful repository save.
-- **Stage 4 dependencies:** sync-engine-owned snapshot writes; queue/conflict access behind repository APIs; conflict handling when a remote delete meets a pending edit.
-- **Tested / untested:** see `OFFLINE_MIGRATION_PLAN.md` Stage 3 section (tests written, none executed).
+Remote events are ordered and session-generation guarded. Pending local data overrides the reference snapshot; tombstones hide stale remote copies. Do not make the observable cache the source of truth.
+
+## 4. Completed implementation stages
+
+1. Correctness/safety baseline.
+2. Workspace-scoped keys and schema v3 migration.
+3. Repository and cache projection hardening.
+4. Queue reliability, leases, retry/error classification, dependency blocking, conflict safety, and engine shutdown.
+5. Remote idempotency using stable `opId` / `_lastOpId`, field-level three-way merge, and conflict actions.
+
+These stages are merged into `phase-1`. Further work should focus on coverage and verification rather than designing a second offline architecture.
+
+## 5. Compatibility boundaries and invariants
+
+- Preserve model `id` and `uId` semantics and existing Activity UID generation.
+- Customer is organization-wide; vehicle assignment belongs to Activity.
+- Payment settlement history must not be removed by generic delete.
+- Auth credentials and `authUsers` are not ordinary sync entities.
+- Firebase RTDB rules remain authoritative for remote access.
+- Never discard dirty workspace data during logout, owner switch, or migration.
+
+## 6. Follow-up refactoring
+
+- Inventory direct Firebase operations still outside the local repository/sync engine.
+- Move any remaining business writes to local-first persistence only after validating semantics and rollback.
+- Reduce direct cache mutation only when replacement preserves current GetX UI behavior.
+- Encapsulate remaining direct DAO calls behind repository APIs.
+- Verify all paths in Android and Web; real multi-tab concurrency needs browser tests.
+- Keep changes file-by-file and avoid unrelated auth/routing/controller/storage rewrites.

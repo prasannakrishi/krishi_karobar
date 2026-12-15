@@ -1,92 +1,76 @@
-# Record Sync Inventory
+# Record Sync Inventory — Current Phase-1
 
-**Branch:** `feature/record-sync-completion` (from `phase-1` @ `048c5aa`)
-**Note:** this inventory describes the code **before** the Stage 2/3 changes. See `RECORD_SYNC_IMPLEMENTATION_REPORT.md` for what changed afterwards.
-**Method:** read from source. Nothing in this document was executed; no Flutter, analyze or test run has been performed. Items not checked are marked **not verified**.
+**Repository:** `prasannakrishi/krishi_karobar`  
+**Baseline:** `phase-1` @ `f1eb5080ba213c7938f12ef215b36baa253bb521`  
+**Updated:** 2026-12-15  
+**Supersedes:** Initial inventory from `feature/record-sync-completion` @ `048c5aa`.
 
-## 1. Architecture as implemented
+## 1. Current architecture
 
-- Local database: **Sembast** (IO, Web and stub factories under `lib/offline/core/`). There is no Drift/SQLite in `pubspec.yaml` or `lib/`.
-- Stores (`OfflineStores`): `workspace_meta`, `ops_records`, `ref_snapshot`, `local_sequences`, `sync_queue`, `sync_conflicts`.
-- Workspace id: `environment|ownerUserId`. Vehicle is a record filter, not a workspace.
-- Write path: `OfflineStorage.saveLocal / saveLocalOrThrow` -> `LocalRecordRepository.saveRecord / patchRecord / markDeleted` -> record + queue entry in one transaction -> `SyncEngine` -> `SyncAdapterRegistry` -> `SyncAdapter` -> Firebase RTDB.
-- Remote writes go through `SyncRemoteGateway` (`readRecord`, `createIfAbsent`, `mergeRecord`, and the update path). **The gateway has no delete method.**
+- Local database: Sembast for Android/file-backed platforms and IndexedDB via `sembast_web` on Web.
+- Workspace: `environment|ownerUserId`; vehicle is a record scope/filter.
+- Write path: feature controller -> `OfflineStorage` / `LocalRecordRepository` -> Sembast record + queue transaction -> `SyncEngine` -> adapter -> Firebase RTDB.
+- Cache: `DataCacheService` projects snapshots and pending local records into observable maps.
+- Sync: leases/claims, retry classification, dependency ordering, idempotency, tombstones, and conflict resolution.
 
-## 2. Registered adapters (`SyncAdapterRegistry.standard()`)
+## 2. Registered adapter inventory
 
-| Entity type | Class | Firebase path | Rank | Parents | Write mode | Verification | uId |
-|---|---|---|---|---|---|---|---|
-| `customer` | `CustomerSyncAdapter` | `customers` | 10 | none | createIfAbsent | readBack | `generateSequence('C')` at sync time |
-| `activity` | `ActivitySyncAdapter` | `activities` | 20 | `customer` (`customerId`) | createIfAbsent | readBack | `generateActivityUid` |
-| `activity_location` | `LocationSyncAdapter.activity()` | `activity_locations` | 25 | `activity` (same id) | merge | writeAcknowledged | not applicable |
-| `expense` | `ExpenseSyncAdapter` | `expenses` | 30 | `activity` (`activityId`) | createIfAbsent | readBack | `ExpenseUidService.reconcile` |
-| `expense_location` | `LocationSyncAdapter.expense()` | `expense_locations` | 35 | `expense` (same id) | merge | writeAcknowledged | not applicable |
-| `payment` | `PaymentSyncAdapter` | `payments` | 40 | `customer`, plus one `activity` per allocation | createIfAbsent | readBack | not verified |
-
-No other entity type has an adapter. A queue entry for an unregistered type is marked `failed` (validation, "No sync adapter registered for ...") by `SyncEngine._syncEntry`.
-
-## 3. Business models (`lib/models/`)
-
-| Model | Firebase path | Local write roles (`OfflineEntityRoles`) | Adapter |
+| Entity | Firebase path | Adapter | Notes |
 |---|---|---|---|
-| `CustomerModel` | `customers` | all business roles | yes |
-| `ActivityModel` (+ `ActivityLocationModel`) | `activities`, `activity_locations` | all business roles / operations roles | yes |
-| `ExpenseModel` | `expenses`, `expense_locations` | operations roles | yes |
-| `PaymentModel` (+ `PaymentAllocationModel`) | `payments` | all business roles | yes |
-| `UserModel` | `users` (and `authUsers/{authUid}` for login mapping) | admin only (default branch) | **no** |
-| `VehicleModel` | `vehicles` | admin only (default branch) | **no** |
-| `ServiceModel` | `services` | admin only (default branch) | **no** |
-| `ExpenseCategoryModel` | `expensecategories` | admin only (default branch) | **no** |
+| Customer | `customers` | CustomerSyncAdapter | Organization-wide customer data |
+| Activity | `activities` | ActivitySyncAdapter | Customer/vehicle/supervisor-linked operations |
+| Activity Location | `activity_locations` | LocationSyncAdapter.activity | Activity location extension |
+| Expense | `expenses` | ExpenseSyncAdapter | Expense UID service |
+| Expense Location | `expense_locations` | LocationSyncAdapter.expense | Expense location extension |
+| Payment | `payments` | PaymentSyncAdapter | Allocations and settlement integrity |
+| User | `users` | UserSyncAdapter | Business profile only |
+| Vehicle | `vehicles` | VehicleSyncAdapter | Does not overwrite live driver/supervisor assignment fields |
+| Service | `services` | ServiceSyncAdapter | Pricing configuration/master data |
+| Expense Category | `expensecategories` | ExpenseCategorySyncAdapter | Master/reference data |
 
-**Organization:** there is no `Organization` model and no `organizations` path in the code or in `firebase_rtdb.rules.json`. "Organization" exists only as a user type (`user_types.dart`) and as the workspace owner concept. Nothing to adapt.
+`authUsers` remains an authentication mapping, not a business adapter. Credentials and authentication secrets must never be copied into operational sync records.
 
-Other Firebase paths in the rules: `authUsers`, `audit_logs`, `notification_queue`, `sequences`. `audit_logs` is written directly by `AuditService`; `sequences` by the sequence services. Neither is a business record in the sync sense (not verified beyond the rules and the `AuditService` call).
+## 3. Create/update/delete behavior
 
-## 4. Existing CREATE / UPDATE / DELETE behaviour
+- Local writes persist through the repository and queue; remote synchronization is asynchronous.
+- Updates are revision-aware; newer local edits must not be overwritten by completion of an older sync attempt.
+- Delete uses tombstones for remotely known records. Tombstones are retained until the remote delete is confirmed.
+- Never-uploaded local records may be purged locally.
+- Conflicted records require explicit conflict-safe handling; do not delete a remote record merely because its ID matches.
+- Payments are protected from generic deletion.
 
-### Customers, activities, expenses, payments, locations
-- **Create / update:** local-first through `saveRecord` / `patchRecord`; queued as `create` / `update`; synced by the engine.
-- **Delete:** `LocalRecordRepository.markDeleted` writes a tombstone (`deletedAt`) and queues a `delete`, so the design for tombstones exists. But `SyncEngine.syncNow` filters out every `delete` entry and `_runnableCount` ignores them, so a queued delete never runs. `SyncRemoteGateway` cannot delete.
-- **Newest path (commit `048c5aa`):** the Sync Records screen calls `deleteLocalOnly`, which removes the record and queue entry with **no tombstone and no remote delete**. A record already on Firebase would reappear on the next cache refresh. Not tested.
+## 4. Important direct Firebase integration boundary
 
-### Users, vehicles, services (Settings screens)
-- Create, edit and "delete" call only `OfflineStorage.saveLocal(entityType: 'users' | 'vehicles' | 'services', ...)`. Each controller declares a `FirebaseService` field but never calls it (checked by search: no `firebaseService.` call in `lib/features/user_setting/controller/`).
-- "Delete" in these controllers is a soft delete: a save with `{'status': 'inactive', 'isDeleted': true}`.
-- These entity types have no adapter. `LocalRecordRepository._store` queues every save through `upsertForSave` without checking for an adapter, `nextRunnable` returns pending entries, and `SyncEngine._syncEntry` then marks them `failed` ("No sync adapter registered"). The change never reaches Firebase. **Established by reading code only; a test must confirm the runtime behaviour.**
-- `DataCacheService` is updated in memory right after the local save, so the UI looks correct while the data is local-only.
+The repository has evolved beyond the original inventory, but some controllers/services still perform direct Firebase operations for live behavior, session/authentication, audit, and selected operational updates. These paths are not all converted to adapter-only writes.
 
-### Customers via forms and the monitor
-- `ActivityFormDialog` and `MonitorController` still call `firebaseService.saveRecord('customers', ...)` directly in addition to the local save.
-- `MonitorController._rollbackNewCustomer` calls `firebaseService.deleteRecord('customers', ...)` directly (hard delete, bypasses queue).
+Before changing a direct call:
+1. Identify whether it is authentication/session, live-presence, reference refresh, audit, or business-record mutation.
+2. Check whether a local repository write already occurs.
+3. Avoid duplicate remote writes or conflicting update order.
+4. Preserve RTDB rules and existing role/vehicle constraints.
+5. Add offline/reconnect and cross-device tests.
 
-## 5. Direct Firebase writes found outside the engine
+Authentication mappings, audit events, sequence allocation, and ephemeral live presence may have distinct semantics and should not be blindly routed through ordinary record adapters.
 
-| Location | Path | Operation |
-|---|---|---|
-| `monitor_controller.dart:159` | generic `path` | `updateRecord` (fire and forget) |
-| `monitor_controller.dart:911, 928` | `vehicles` | `updateRecord` (dynamic `driverId` / `supervisorId`) |
-| `monitor_controller.dart:1694` | `customers` | `saveRecord` |
-| `monitor_controller.dart:1708` | `customers` | `deleteRecord` (rollback) |
-| `activity_form_dialog.dart:211` | `customers` | `saveRecord` |
-| `activity_controller.dart:633, 801` | `activities` | `updateRecord` |
-| `location_service.dart:198, 240` | location documents | `updateRecord` |
-| `login_controllers.dart:135, 152, 158, 175` | `authUsers`, `users`, `notification_queue` | self-registration: `saveRecord` x3, plus `deleteRecord` of the `authUsers` mapping as a rollback |
-| `audit_service.dart:33` | `audit_logs` | `saveRecord` |
+## 5. Key business invariants
 
-Several of these (activities, locations, customers) also save locally first, so they duplicate what the engine would send. Whether each is intentional redundancy or a leftover was not assessed.
+- Customer ownership is organization-wide.
+- Activity owns vehicle assignment.
+- Existing Activity UID generation and model `id`/`uId` semantics are preserved.
+- Payment settlement history is not removed through generic delete.
+- Firebase RTDB rules are authoritative for remote access.
+- Workspace switching/logout must not discard unsynchronized records.
 
-## 6. Reference-only versus synchronized
+## 6. Known verification gaps
 
-- **Synchronized (adapter exists):** customer, activity, activity_location, expense, expense_location, payment.
-- **Reference snapshots (`ref_snapshot`) read by `DataCacheService`:** vehicles, users, services, plus the types above after sync.
-- **Undecided (Stage 2):** user, vehicle, service, expense_category. Their current state is the worst of both options: written locally, never synced.
+- Complete direct Firebase read/write audit.
+- Real Android and Web local persistence.
+- Web multi-tab lease race and tab-close recovery.
+- Cross-device Monitor pause/resume/stop.
+- Payment allocation and duplicate retry.
+- Synced/local-only/conflicted delete paths.
+- Admin Login denial and RTDB role mismatch.
+- Manual Activity form service filtering and location fallback.
+- Trolly/Day Rent calculation and Recent Activity recalculation.
 
-## 7. Gaps and risks
-
-1. **Silent data loss risk for users, vehicles and services.** Settings changes stay on the device. (Section 4.)
-2. **Delete is not synchronised anywhere.** Tombstone queueing exists; processing and a gateway delete do not. The newest local-only delete leaves no tombstone.
-3. **`deleteLocalOnly` can resurrect records** that exist remotely.
-4. **Delete confirmation check looks wrong.** Admins skip the prompt; non-admins are verified against their own account (phone-login users usually have no email, and the fallback accepts any 6+ character password for users who already hold the admin role). `sync_records_controller.dart`.
-5. **Mixed write paths.** Direct Firebase writes sit beside local-first writes for customers and activities (Section 5).
-6. **Documentation drift.** `OFFLINE_SYNC_IMPLEMENTATION_STATUS.md` describes commit `631769d` (2026-11-01), before five later commits.
-7. **No verification.** Nothing here has been built or tested in this environment.
+No runtime verification was performed as part of this document update.
