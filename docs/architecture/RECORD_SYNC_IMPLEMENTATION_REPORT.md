@@ -5,6 +5,10 @@
 **Current baseline:** `f1eb5080ba213c7938f12ef215b36baa253bb521`  
 **Updated:** 2026-12-15
 
+## Product boundary: Office User App
+
+> **Decision (2026-12-15):** This repository is the **Krishi Karobar Office User App** and remains the continuation of the existing Flutter project. It is not being replaced by a new office application. The Customer App and separate Central Admin App are planned as distinct clients of the Prasanna Krishi platform's centralized backend and shared business database. Those two applications and the shared-backend/API migration are **not implemented in this repository yet**. Office-facing roles and workflows remain in this app; enterprise-wide platform administration belongs to the separate Admin App. The existing Web Admin Login selector is an authentication entry point, not evidence that a separate Central Admin App exists. Firebase Realtime Database remains the current remote data layer; do not describe the future centralized backend as already delivered.
+
 ## 1. Report scope
 
 This file supersedes the original feature-branch implementation snapshot. That snapshot described the initial adapter/delete work before the Stage 2–5 merges. The current `phase-1` baseline includes the later workspace isolation, projection, reliability, advanced sync, and application integration changes.
