@@ -2,6 +2,8 @@ import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
 import 'package:get_storage/get_storage.dart';
 
+import '../utils/theme/theme.dart';
+
 /// Supported UI languages and the persisted choice.
 ///
 /// The default is always English, never the device language. That keeps the
@@ -37,5 +39,6 @@ class AppLocales {
 
     await GetStorage().write(storageKey, next.languageCode);
     Get.updateLocale(next);
+    Get.changeTheme(UAppTheme.lightFor(next));
   }
 }

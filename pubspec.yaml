@@ -86,6 +86,49 @@ flutter:
     - assets/logos/
     - assets/images/
 
+  # Bundled locally: no runtime font downloads. Poppins covers Latin text;
+  # Noto Sans Devanagari covers Nepali and is the theme's fontFamilyFallback
+  # (see lib/utils/theme/theme.dart). Licenses: Poppins OFL, Noto OFL
+  # (assets/fonts/NotoSansDevanagari-OFL.txt).
+  fonts:
+    - family: Poppins
+      fonts:
+        - asset: assets/fonts/Poppins-Light.ttf
+          weight: 300
+        - asset: assets/fonts/Poppins-LightItalic.ttf
+          weight: 300
+          style: italic
+        - asset: assets/fonts/Poppins-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/Poppins-Italic.ttf
+          weight: 400
+          style: italic
+        - asset: assets/fonts/Poppins-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Poppins-MediumItalic.ttf
+          weight: 500
+          style: italic
+        - asset: assets/fonts/Poppins-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Poppins-SemiBoldItalic.ttf
+          weight: 600
+          style: italic
+        - asset: assets/fonts/Poppins-Bold.ttf
+          weight: 700
+        - asset: assets/fonts/Poppins-BoldItalic.ttf
+          weight: 700
+          style: italic
+    - family: NotoSansDevanagari
+      fonts:
+        - asset: assets/fonts/NotoSansDevanagari_400Regular.ttf
+          weight: 400
+        - asset: assets/fonts/NotoSansDevanagari_500Medium.ttf
+          weight: 500
+        - asset: assets/fonts/NotoSansDevanagari_600SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/NotoSansDevanagari_700Bold.ttf
+          weight: 700
+
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images

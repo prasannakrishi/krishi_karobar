@@ -39,7 +39,7 @@ class DesignTokens {
   static const Color forest900 = Color(0xFF1B5E20);
 
   static const String fontFamily = 'Poppins';
-  static const List<String> fontFamilyFallback = ['Noto Sans Devanagari', 'system-ui', 'sans-serif'];
+  static const List<String> fontFamilyFallback = ['NotoSansDevanagari'];
   static const double typeDisplaySize = 48;
   static const double typeDisplayLineHeight = 1.15;
   static const FontWeight typeDisplayWeight = FontWeight.w700;

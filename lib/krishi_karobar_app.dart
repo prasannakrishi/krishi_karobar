@@ -14,13 +14,15 @@ class KrishiKarobarApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final locale = AppLocales.current;
+
     return GetMaterialApp(
       debugShowCheckedModeBanner: false,
       title: UTexts.appName,
       themeMode: ThemeMode.light,
-      theme: UAppTheme.lightTheme,
-      darkTheme: UAppTheme.darkTheme,
-      locale: AppLocales.current,
+      theme: UAppTheme.lightFor(locale),
+      darkTheme: UAppTheme.darkFor(locale),
+      locale: locale,
       supportedLocales: AppLocalizations.supportedLocales,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       home: const SessionGate(),

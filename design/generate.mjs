@@ -54,10 +54,13 @@ export function buildDart(t) {
   }
   lines.push('');
   lines.push(`  static const String fontFamily = '${t.typography.fontFamily}';`);
+  // Flutter families are declared in pubspec.yaml under their compact names
+  // (e.g. "NotoSansDevanagari"); generic CSS names such as system-ui are web-only.
+  const flutterFallback = t.typography.fontFamilyFallback
+    .filter((f) => !['system-ui', 'sans-serif'].includes(f))
+    .map((f) => f.replace(/\s+/g, ''));
   lines.push(
-    `  static const List<String> fontFamilyFallback = [${t.typography.fontFamilyFallback
-      .map((f) => `'${f}'`)
-      .join(', ')}];`,
+    `  static const List<String> fontFamilyFallback = [${flutterFallback.map((f) => `'${f}'`).join(', ')}];`,
   );
   for (const [name, s] of entries(t.typography.scale)) {
     lines.push(`  static const double type${cap(name)}Size = ${s.size};`);
