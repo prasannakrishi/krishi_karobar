@@ -5,6 +5,10 @@
 **Audit date:** 2026-12-15  
 **Method:** Git history and source-level documentation review. No runtime verification was performed in this update.
 
+## Product boundary: Office User App
+
+> **Decision (2026-12-15):** This repository is the **Krishi Karobar Office User App** and remains the continuation of the existing Flutter project. It is not being replaced by a new office application. The Customer App and separate Central Admin App are planned as distinct clients of the Prasanna Krishi platform's centralized backend and shared business database. Those two applications and the shared-backend/API migration are **not implemented in this repository yet**. Office-facing roles and workflows remain in this app; enterprise-wide platform administration belongs to the separate Admin App. The existing Web Admin Login selector is an authentication entry point, not evidence that a separate Central Admin App exists. Firebase Realtime Database remains the current remote data layer; do not describe the future centralized backend as already delivered.
+
 ## 1. Final architecture decisions
 
 - Retain Sembast as the only local operational database.
