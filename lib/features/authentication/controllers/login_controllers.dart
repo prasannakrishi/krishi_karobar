@@ -12,6 +12,7 @@ import '../../../utils/helper/network_manager.dart';
 import '../../../utils/popups/full_screen_loader.dart';
 import '../screens/login/login_screen.dart';
 import '../../navigarion/screen/main_screen.dart';
+import 'admin_login_guard.dart';
 
 class LoginController extends GetxController {
   static LoginController get instance => Get.find();
@@ -31,6 +32,10 @@ class LoginController extends GetxController {
   final hidePassword = true.obs;
   final hideConfirmPassword = true.obs;
   final isNewUser = false.obs;
+
+  /// Web login option picked by the person. A request only: Admin Login is
+  /// re-verified against the signed-in account in [_completeAuthentication].
+  final loginType = LoginType.user.obs;
 
   final phone = TextEditingController();
   final password = TextEditingController();
@@ -193,6 +198,26 @@ class LoginController extends GetxController {
       throw Exception(AppException.messageOf(e));
     }
 
+    // Admin Login: confirm the verified account really is an administrator
+    // BEFORE any session state is set. A denied attempt signs out again and
+    // leaves no session behind; nothing here ever grants or changes a role.
+    if (loginType.value == LoginType.admin) {
+      try {
+        final authRecord = await firebaseService.getRecordById(
+          'authUsers',
+          firebaseUser.uid,
+        );
+
+        AdminLoginGuard.verify(profile: profile, authRecord: authRecord);
+      } on AdminLoginDeniedException {
+        await _auth.signOut();
+        rethrow;
+      } catch (e) {
+        await _auth.signOut();
+        throw Exception(AppException.messageOf(e));
+      }
+    }
+
     loginUser = profile;
 
     // The cache service is always registered - screens resolve it through
@@ -243,6 +268,7 @@ class LoginController extends GetxController {
       }
 
       loginUser = UserModel.empty();
+      loginType.value = LoginType.user;
 
       SessionService.instance.clearSession();
       localStorage.remove('loggedIn');

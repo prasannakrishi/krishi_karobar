@@ -1,9 +1,12 @@
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:iconsax/iconsax.dart';
 
+import 'package:krishi_karobar/features/authentication/controllers/admin_login_guard.dart';
 import 'package:krishi_karobar/features/authentication/controllers/login_controllers.dart';
+import 'package:krishi_karobar/features/authentication/screens/login/widgets/login_type_selector.dart';
 import 'package:krishi_karobar/features/authentication/screens/login/widgets/phone_history_dialog.dart';
 import 'package:krishi_karobar/utils/constants/colors.dart';
 import 'package:krishi_karobar/utils/constants/sizes.dart';
@@ -128,6 +131,15 @@ class _ULoginPhoneFormState extends State<ULoginPhoneForm> {
       }
 
       await _loginController.completePhoneAuthentication(firebaseUser);
+    } on AdminLoginDeniedException catch (error) {
+      // The OTP is spent and the account was signed out again: start over so
+      // the person can request a fresh code, e.g. under User Login.
+      _changePhoneNumber();
+
+      errorSnackBar(
+        title: 'Admin Login Denied',
+        message: error.message,
+      );
     } on FirebaseAuthException catch (error) {
       errorSnackBar(title: 'Login Failed', message: _phoneAuthError(error));
     } catch (error) {
@@ -184,6 +196,10 @@ class _ULoginPhoneFormState extends State<ULoginPhoneForm> {
               children: [
                 _header(context),
                 const SizedBox(height: 10),
+                if (kIsWeb) ...[
+                  _loginTypeSelector(),
+                  const SizedBox(height: 10),
+                ],
                 _phoneField(),
                 if (_isCodeSent.value) ...[
                   const SizedBox(height: 10),
@@ -206,11 +222,35 @@ class _ULoginPhoneFormState extends State<ULoginPhoneForm> {
     );
   }
 
+  Widget _loginTypeSelector() {
+    return ULoginTypeSelector(
+      value: _loginController.loginType.value,
+      enabled: !_isLoading.value,
+      onChanged: (type) => _loginController.loginType.value = type,
+    );
+  }
+
   Widget _header(BuildContext context) {
+    // Android keeps its original text; the web shows the selected option.
+    final isAdmin =
+        kIsWeb && _loginController.loginType.value == LoginType.admin;
+
+    final title = !kIsWeb
+        ? 'Login with OTP'
+        : (isAdmin ? 'Admin Login' : 'User Login');
+
+    final subtitle = !kIsWeb
+        ? 'Enter your mobile number to receive a verification code.'
+        : (isAdmin
+            ? 'Administrators only. Enter your registered admin mobile '
+                'number to receive a verification code.'
+            : 'Enter your registered mobile number to receive a '
+                'verification code.');
+
     return Column(
       children: [
         Text(
-          'Login with OTP',
+          title,
           style: Theme.of(context).textTheme.headlineSmall?.copyWith(
             color: UColors.primary,
             fontWeight: FontWeight.bold,
@@ -218,10 +258,10 @@ class _ULoginPhoneFormState extends State<ULoginPhoneForm> {
           textAlign: TextAlign.center,
         ),
         const SizedBox(height: USizes.xs),
-        const Text(
-          'Enter your mobile number to receive a verification code.',
+        Text(
+          subtitle,
           textAlign: TextAlign.center,
-          style: TextStyle(color: Colors.grey),
+          style: const TextStyle(color: Colors.grey),
         ),
       ],
     );

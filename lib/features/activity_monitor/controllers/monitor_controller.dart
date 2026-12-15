@@ -271,7 +271,7 @@ class MonitorController extends GetxController {
     _updateLiveActivity();
   }
 
-  bool isServiceSupportedByVehicle(ServiceModel service, VehicleModel vehicle) {
+  static bool isServiceSupportedByVehicle(ServiceModel service, VehicleModel vehicle) {
     if (vehicle.supportServiceIds.contains(service.id)) return true;
     final sType = service.vehicleType.trim().toLowerCase();
     if (sType == 'all' || sType.isEmpty) return true;
@@ -298,7 +298,7 @@ class MonitorController extends GetxController {
     for (final s in services) {
       if (s.id.isNotEmpty &&
           !seenIds.contains(s.id) &&
-          isServiceSupportedByVehicle(s, vehicle)) {
+          MonitorController.isServiceSupportedByVehicle(s, vehicle)) {
         seenIds.add(s.id);
         supported.add(s);
       }
@@ -571,7 +571,7 @@ class MonitorController extends GetxController {
     final value = query.trim().toLowerCase();
     showServiceSuggestions.value = true;
     final matchingServices = services.where(
-      (service) => isServiceSupportedByVehicle(service, vehicle),
+      (service) => MonitorController.isServiceSupportedByVehicle(service, vehicle),
     );
     if (value.isEmpty) {
       filteredServices.assignAll(matchingServices);

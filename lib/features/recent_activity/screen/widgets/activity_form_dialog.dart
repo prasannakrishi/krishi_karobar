@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:uuid/uuid.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../models/models.dart';
 import '../../../../services/services.dart';
 import '../../../../offline/offline_storage.dart';
-import '../../../../offline/data/local_record_repository.dart';
+import '../../../../offline/offline_constants.dart';
 import '../../../../common/widgets/customer_search_field.dart';
 import '../../../../common/widgets/description_autocomplete.dart';
 import 'package:krishi_karobar/utils/exceptions/app_exceptions.dart';
@@ -13,6 +15,7 @@ import 'package:krishi_karobar/utils/theme/widget_themes/custom_decoration.dart'
 import 'package:krishi_karobar/utils/validators/validation.dart';
 import 'package:krishi_karobar/utils/helper/nepali_date_time.dart';
 import '../../../authentication/controllers/login_controllers.dart';
+import '../../../activity_monitor/controllers/monitor_controller.dart';
 import '../../controllers/activity_controller.dart';
 
 class ActivityFormDialog extends StatefulWidget {
@@ -40,6 +43,9 @@ class _ActivityFormDialogState extends State<ActivityFormDialog> {
   late TextEditingController discountController;
   late TextEditingController descriptionController;
   late TextEditingController createdAtController;
+
+  ActivityLocationModel? startLocation;
+  ActivityLocationModel? endLocation;
 
   DateTime selectedCreatedAt = DateTime.now();
   bool showNewCustomerFields = false;
@@ -111,19 +117,11 @@ class _ActivityFormDialogState extends State<ActivityFormDialog> {
 
   List<VehicleModel> get availableVehicles {
     final user = LoginController.loginUser;
-    final assignedIds = user.assignedVehicleIds
-        .map((id) => id.trim())
-        .where((id) => id.isNotEmpty)
-        .toList();
-    if (user.hasRole(UserRoles.admin) ||
-        user.hasRole(UserRoles.superAdmin) ||
-        user.hasRole(UserRoles.manager) ||
-        assignedIds.isEmpty) {
+    final assignedIds = user.assignedVehicleIds.map((id) => id.trim()).where((id) => id.isNotEmpty).toList();
+    if (user.hasRole(UserRoles.admin) || user.hasRole(UserRoles.superAdmin) || user.hasRole(UserRoles.manager) || assignedIds.isEmpty) {
       return cache.vehicles.values.where((v) => v.isActive).toList();
     }
-    return cache.vehicles.values
-        .where((v) => v.isActive && assignedIds.contains(v.id))
-        .toList();
+    return cache.vehicles.values.where((v) => v.isActive && assignedIds.contains(v.id)).toList();
   }
 
   List<ServiceModel> get supportedServices {
@@ -131,7 +129,7 @@ class _ActivityFormDialogState extends State<ActivityFormDialog> {
     final vehicle = cache.vehicles[selectedVehicleId];
     if (vehicle == null) return [];
     return cache.services.values
-        .where((s) => vehicle.supportServiceIds.contains(s.id))
+        .where((s) => MonitorController.isServiceSupportedByVehicle(s, vehicle))
         .toList();
   }
 
@@ -141,28 +139,22 @@ class _ActivityFormDialogState extends State<ActivityFormDialog> {
       final defaultVehicle = vehicles.first;
       selectedVehicleId = defaultVehicle.id;
 
-      if (defaultVehicle.serviceId != null &&
-          defaultVehicle.serviceId!.isNotEmpty) {
+      final supported = supportedServices;
+      if (defaultVehicle.serviceId != null && defaultVehicle.serviceId!.isNotEmpty) {
         final s = cache.services[defaultVehicle.serviceId];
-        if (s != null && defaultVehicle.supportServiceIds.contains(s.id)) {
+        if (s != null && supported.any((item) => item.id == s.id)) {
           selectedServiceId = s.id;
           rateController.text = s.rate.toString();
           _recalculateAmount();
-        } else {
-          final supported = supportedServices;
-          if (supported.isNotEmpty) {
-            selectedServiceId = supported.first.id;
-            rateController.text = supported.first.rate.toString();
-            _recalculateAmount();
-          }
-        }
-      } else {
-        final supported = supportedServices;
-        if (supported.isNotEmpty) {
+        } else if (supported.isNotEmpty) {
           selectedServiceId = supported.first.id;
           rateController.text = supported.first.rate.toString();
           _recalculateAmount();
         }
+      } else if (supported.isNotEmpty) {
+        selectedServiceId = supported.first.id;
+        rateController.text = supported.first.rate.toString();
+        _recalculateAmount();
       }
     }
   }
@@ -217,14 +209,8 @@ class _ActivityFormDialogState extends State<ActivityFormDialog> {
       updatedBy: LoginController.loginUser.id,
     );
 
-    await firebaseService.saveRecord(
-      'customers',
-      customer.id,
-      customer.toMap(),
-    );
+    await firebaseService.saveRecord('customers', customer.id, customer.toMap());
 
-    // A failed local save aborts: the customer is neither cached nor linked
-    // to the activity, and _submit shows the error.
     try {
       OfflineStorage.requireAvailable();
       await OfflineStorage.instance.localRecords.saveRecord(
@@ -251,14 +237,8 @@ class _ActivityFormDialogState extends State<ActivityFormDialog> {
 
     if (!_formKey.currentState!.validate()) return;
 
-    if (customerNameController.text.trim().isEmpty ||
-        selectedVehicleId == null ||
-        selectedServiceId == null) {
-      Get.snackbar(
-        'Error',
-        'Please enter Customer Name and select Vehicle and Service.',
-        snackPosition: SnackPosition.BOTTOM,
-      );
+    if (customerNameController.text.trim().isEmpty || selectedVehicleId == null || selectedServiceId == null) {
+      Get.snackbar('Error', 'Please enter Customer Name and select Vehicle and Service.', snackPosition: SnackPosition.BOTTOM);
       return;
     }
 
@@ -271,11 +251,7 @@ class _ActivityFormDialogState extends State<ActivityFormDialog> {
     final description = descriptionController.text.trim();
 
     if ((paidAmount + discount) > amount) {
-      Get.snackbar(
-        'Error',
-        'Paid amount + discount cannot exceed total amount.',
-        snackPosition: SnackPosition.BOTTOM,
-      );
+      Get.snackbar('Error', 'Paid amount + discount cannot exceed total amount.', snackPosition: SnackPosition.BOTTOM);
       return;
     }
 
@@ -284,9 +260,7 @@ class _ActivityFormDialogState extends State<ActivityFormDialog> {
     });
 
     final dueAmount = amount - paidAmount - discount;
-    final status = (paidAmount + discount) >= amount
-        ? 'paid'
-        : ((paidAmount + discount) > 0 ? 'partial' : 'due');
+    final status = (paidAmount + discount) >= amount ? 'paid' : ((paidAmount + discount) > 0 ? 'partial' : 'due');
 
     final sequenceService = Get.find<SequenceService>();
     final user = LoginController.loginUser;
@@ -304,12 +278,13 @@ class _ActivityFormDialogState extends State<ActivityFormDialog> {
         vehicleUId: cache.vehicles[selectedVehicleId]?.uId ?? 'V',
       );
 
-      // Capture GPS location at creation time for manual activity
-      ActivityLocationModel? startLoc;
-      try {
-        startLoc = await LocationService.instance.captureCurrentLocation();
-      } catch (e) {
-        debugPrint('Manual activity location capture notice: $e');
+      ActivityLocationModel? startLoc = startLocation;
+      if (startLoc == null) {
+        try {
+          startLoc = await LocationService.instance.captureCurrentLocation();
+        } catch (e) {
+          debugPrint('Manual activity location capture notice: $e');
+        }
       }
 
       final activity = ActivityModel(
@@ -332,12 +307,15 @@ class _ActivityFormDialogState extends State<ActivityFormDialog> {
         description: description.isEmpty ? null : description,
         status: status,
         startLocation: startLoc,
+        stopLocation: endLocation,
         createdBy: user.id,
         createdAt: createdTime,
         updatedAt: currentTime,
       );
 
-      final updates = <String, dynamic>{'activities/$id': activity.toMap()};
+      final updates = <String, dynamic>{
+        'activities/$id': activity.toMap(),
+      };
 
       String? paymentId;
       PaymentModel? payment;
@@ -369,62 +347,55 @@ class _ActivityFormDialogState extends State<ActivityFormDialog> {
         updates['payments/$paymentId'] = payment.toMap();
       }
 
-      // 1. FIRST: Save Activity (and Payment if created) to the local Sembast
-      // database in ONE transaction. A failure aborts: the outer catch shows
-      // the error, and nothing is cached, saved or closed.
-      OfflineStorage.requireAvailable();
-      await OfflineStorage.instance.localRecords.saveNewRecords(
-        OfflineStorage.currentScope(vehicleId: selectedVehicleId ?? ''),
-        [
-          NewLocalRecord(
-            entityType: 'activities',
-            recordId: id,
-            data: activity.toMap(),
-          ),
-          if (paymentId != null && payment != null)
-            NewLocalRecord(
-              entityType: 'payments',
-              recordId: paymentId,
-              data: payment.toMap(),
-            ),
-        ],
+      try {
+        OfflineStorage.requireAvailable();
+        final scope = OfflineStorage.currentScope(vehicleId: selectedVehicleId!);
+        await OfflineStorage.instance.localRecords.saveRecord(
+          scope,
+          entityType: SyncEntity.activity,
+          recordId: id,
+          data: activity.toMap(),
+          isNew: true,
+        );
+        if (payment != null && paymentId != null) {
+          await OfflineStorage.instance.localRecords.saveRecord(
+            scope,
+            entityType: SyncEntity.payment,
+            recordId: paymentId,
+            data: payment.toMap(),
+            isNew: true,
+          );
+        }
+      } catch (e) {
+        debugPrint('ActivityFormDialog local save failed: $e');
+        throw OfflineStorage.asSaveFailure(e);
+      }
+
+      await FirebaseService().updateRecords(updates);
+
+      cache.activities[id] = activity;
+      cache.activities.refresh();
+      if (payment != null && paymentId != null) {
+        cache.payments[paymentId] = payment;
+        cache.payments.refresh();
+      }
+
+      await AuditService.instance.log(
+        action: 'activity_created_manually',
+        performedBy: user.id,
+        targetRecordId: id,
+        newValue: activity.toMap(),
       );
-
-      // 2. SECOND: Update In-Memory Cache for instant UI refresh
-      DataCacheService.instance.activities[id] = activity;
-      DataCacheService.instance.activities.refresh();
-
-      if (paymentId != null && payment != null) {
-        DataCacheService.instance.payments[paymentId] = payment;
-        DataCacheService.instance.payments.refresh();
-      }
-
-      if (Get.isRegistered<ActivityController>()) {
-        Get.find<ActivityController>().applyLocalFilters();
-      }
-
-      if (startLoc != null) {
-        await LocationService.instance.saveStartLocation(id, startLoc);
-      }
 
       Get.back();
-      Get.snackbar(
-        'Success',
-        'Activity created successfully.',
-        snackPosition: SnackPosition.BOTTOM,
-        backgroundColor: Colors.green.shade100,
-      );
+      Get.snackbar('Success', 'Activity added successfully.', snackPosition: SnackPosition.BOTTOM, backgroundColor: Colors.green, colorText: Colors.white);
     } catch (e) {
       if (mounted) {
         setState(() {
           isLoading = false;
         });
       }
-      Get.snackbar(
-        'Error',
-        AppException.messageOf(e),
-        snackPosition: SnackPosition.BOTTOM,
-      );
+      Get.snackbar('Error', AppException.messageOf(e), snackPosition: SnackPosition.BOTTOM);
     }
   }
 
@@ -443,6 +414,21 @@ class _ActivityFormDialogState extends State<ActivityFormDialog> {
     final list = set.toList();
     list.sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
     return list;
+  }
+
+  void _openLocationPicker({
+    required String label,
+    required ActivityLocationModel? initialPoint,
+    required ValueChanged<ActivityLocationModel?> onConfirmed,
+  }) {
+    showDialog(
+      context: context,
+      builder: (ctx) => _GoogleMapLocationPickerDialog(
+        label: label,
+        initialPoint: initialPoint,
+        onConfirmed: onConfirmed,
+      ),
+    );
   }
 
   @override
@@ -484,13 +470,9 @@ class _ActivityFormDialogState extends State<ActivityFormDialog> {
                     ),
                     const SizedBox(width: 6),
                     IconButton(
-                      tooltip: showNewCustomerFields
-                          ? 'Hide Customer Details'
-                          : 'Add New Customer (Address & Phone)',
+                      tooltip: showNewCustomerFields ? 'Hide Customer Details' : 'Add New Customer (Address & Phone)',
                       icon: Icon(
-                        showNewCustomerFields
-                            ? Icons.remove_circle_outline
-                            : Icons.add_circle_outline,
+                        showNewCustomerFields ? Icons.remove_circle_outline : Icons.add_circle_outline,
                         color: Colors.green,
                         size: 28,
                       ),
@@ -504,7 +486,6 @@ class _ActivityFormDialogState extends State<ActivityFormDialog> {
                 ),
                 const SizedBox(height: 8),
 
-                // Address & Phone fields (shown if + clicked or customer selected)
                 if (showNewCustomerFields) ...[
                   Row(
                     children: [
@@ -512,9 +493,7 @@ class _ActivityFormDialogState extends State<ActivityFormDialog> {
                         child: TextFormField(
                           controller: customerAddressController,
                           textCapitalization: TextCapitalization.words,
-                          decoration: CustomDecoration.uInputDecoration(
-                            labelText: 'Address',
-                          ),
+                          decoration: CustomDecoration.uInputDecoration(labelText: 'Address'),
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -523,9 +502,7 @@ class _ActivityFormDialogState extends State<ActivityFormDialog> {
                           controller: customerPhoneController,
                           keyboardType: TextInputType.phone,
                           validator: UValidator.validatePhoneNumber,
-                          decoration: CustomDecoration.uInputDecoration(
-                            labelText: 'Phone Number',
-                          ),
+                          decoration: CustomDecoration.uInputDecoration(labelText: 'Phone Number'),
                         ),
                       ),
                     ],
@@ -533,6 +510,7 @@ class _ActivityFormDialogState extends State<ActivityFormDialog> {
                   const SizedBox(height: 12),
                 ],
 
+                // Vehicle & Service Dropdowns
                 Row(
                   children: [
                     Expanded(
@@ -540,29 +518,25 @@ class _ActivityFormDialogState extends State<ActivityFormDialog> {
                           ? DropdownButtonFormField<String>(
                               initialValue: selectedVehicleId,
                               isExpanded: true,
-                              decoration: CustomDecoration.uInputDecoration(
-                                labelText: 'Vehicle',
-                              ),
-                              items: vehicles
-                                  .map(
-                                    (v) => DropdownMenuItem(
-                                      value: v.id,
-                                      child: Text(v.number),
-                                    ),
-                                  )
-                                  .toList(),
+                              decoration: CustomDecoration.uInputDecoration(labelText: 'Vehicle'),
+                              items: vehicles.map((v) => DropdownMenuItem(value: v.id, child: Text(v.number))).toList(),
                               onChanged: (val) {
                                 setState(() {
                                   selectedVehicleId = val;
                                   if (val != null) {
                                     final v = cache.vehicles[val];
-                                    if (v != null && v.serviceId != null) {
+                                    final sup = supportedServices;
+                                    if (v != null && v.serviceId != null && sup.any((item) => item.id == v.serviceId)) {
                                       selectedServiceId = v.serviceId;
                                       final s = cache.services[v.serviceId];
                                       if (s != null) {
                                         rateController.text = s.rate.toString();
                                         _recalculateAmount();
                                       }
+                                    } else if (sup.isNotEmpty) {
+                                      selectedServiceId = sup.first.id;
+                                      rateController.text = sup.first.rate.toString();
+                                      _recalculateAmount();
                                     } else {
                                       selectedServiceId = null;
                                     }
@@ -573,33 +547,17 @@ class _ActivityFormDialogState extends State<ActivityFormDialog> {
                             )
                           : CustomDecoration.uTextField(
                               'Vehicle',
-                              vehicles.isNotEmpty
-                                  ? vehicles.first.number
-                                  : 'No Vehicle Assigned',
+                              vehicles.isNotEmpty ? vehicles.first.number : 'No Vehicle Assigned',
                             ),
                     ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: supported.length > 1
                           ? DropdownButtonFormField<String>(
-                              initialValue:
-                                  supported.any(
-                                    (s) => s.id == selectedServiceId,
-                                  )
-                                  ? selectedServiceId
-                                  : null,
+                              initialValue: supported.any((s) => s.id == selectedServiceId) ? selectedServiceId : null,
                               isExpanded: true,
-                              decoration: CustomDecoration.uInputDecoration(
-                                labelText: 'Service',
-                              ),
-                              items: supported
-                                  .map(
-                                    (s) => DropdownMenuItem(
-                                      value: s.id,
-                                      child: Text(s.name),
-                                    ),
-                                  )
-                                  .toList(),
+                              decoration: CustomDecoration.uInputDecoration(labelText: 'Service'),
+                              items: supported.map((s) => DropdownMenuItem(value: s.id, child: Text(s.name))).toList(),
                               onChanged: (val) {
                                 setState(() {
                                   selectedServiceId = val;
@@ -627,25 +585,12 @@ class _ActivityFormDialogState extends State<ActivityFormDialog> {
                 Row(
                   children: [
                     Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          TextFormField(
-                            controller: durationMinutesController,
-                            keyboardType: TextInputType.number,
-                            decoration: CustomDecoration.uInputDecoration(
-                              labelText: 'Duration (Min)',
-                            ),
-                            onChanged: (_) {
-                              _recalculateAmount();
-                              setState(() {});
-                            },
-                            validator: (v) =>
-                                v == null || int.tryParse(v) == null
-                                ? 'Invalid'
-                                : null,
-                          ),
-                        ],
+                      child: TextFormField(
+                        controller: durationMinutesController,
+                        keyboardType: TextInputType.number,
+                        decoration: CustomDecoration.uInputDecoration(labelText: 'Duration (Min)'),
+                        onChanged: (_) => _recalculateAmount(),
+                        validator: (v) => v == null || int.tryParse(v) == null ? 'Invalid' : null,
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -653,108 +598,113 @@ class _ActivityFormDialogState extends State<ActivityFormDialog> {
                       child: TextFormField(
                         controller: rateController,
                         keyboardType: TextInputType.number,
-                        decoration: CustomDecoration.uInputDecoration(
-                          labelText: 'Rate (रु/Hr)',
-                          prefixText: 'रु ',
-                        ),
+                        decoration: CustomDecoration.uInputDecoration(labelText: 'Rate (रु/Hr)', prefixText: 'रु '),
                         onChanged: (_) => _recalculateAmount(),
-                        validator: (v) => v == null || int.tryParse(v) == null
-                            ? 'Invalid'
-                            : null,
+                        validator: (v) => v == null || int.tryParse(v) == null ? 'Invalid' : null,
                       ),
                     ),
                   ],
                 ),
                 const SizedBox(height: 12),
 
-                // Amount, Paid Amount & Discount on the same row
+                // Start & End Location Pickers
                 Row(
                   children: [
                     Expanded(
-                      flex: 3,
-                      child: TextFormField(
-                        controller: amountController,
-                        keyboardType: TextInputType.number,
-                        decoration: CustomDecoration.uInputDecoration(
-                          labelText: 'Amount',
-                          prefixText: 'रु ',
-                        ),
-                        validator: (v) => v == null || int.tryParse(v) == null
-                            ? 'Invalid'
-                            : null,
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      flex: 4,
-                      child: TextFormField(
-                        controller: paidAmountController,
-                        keyboardType: TextInputType.number,
-                        decoration: CustomDecoration.uInputDecoration(
-                          labelText: 'Paid',
-                          prefixText: 'रु ',
-                          suffixIcon: IconButton(
-                            icon: const Icon(
-                              Icons.done_all,
-                              color: Colors.green,
-                              size: 18,
-                            ),
-                            tooltip: 'Pay Full Amount',
-                            onPressed: () {
-                              paidAmountController.text = amountController.text;
-                            },
-                          ),
+                      child: _LocationField(
+                        label: 'Start Location',
+                        point: startLocation,
+                        onTap: () => _openLocationPicker(
+                          label: 'Start Location',
+                          initialPoint: startLocation,
+                          onConfirmed: (loc) => setState(() => startLocation = loc),
                         ),
                       ),
                     ),
-                    const SizedBox(width: 6),
+                    const SizedBox(width: 8),
                     Expanded(
-                      flex: 3,
-                      child: TextFormField(
-                        controller: discountController,
-                        keyboardType: TextInputType.number,
-                        decoration: CustomDecoration.uInputDecoration(
-                          labelText: 'Disc',
-                          prefixText: 'रु ',
+                      child: _LocationField(
+                        label: 'End Location',
+                        point: endLocation,
+                        onTap: () => _openLocationPicker(
+                          label: 'End Location',
+                          initialPoint: endLocation,
+                          onConfirmed: (loc) => setState(() => endLocation = loc),
                         ),
-                        onChanged: (_) {
-                          final amount =
-                              int.tryParse(amountController.text.trim()) ?? 0;
-                          final discount =
-                              int.tryParse(discountController.text.trim()) ?? 0;
-                          final newPaid = amount - discount;
-                          if (newPaid >= 0) {
-                            paidAmountController.text = newPaid.toString();
-                          }
-                        },
                       ),
                     ),
                   ],
                 ),
                 const SizedBox(height: 12),
 
-                // Description with reusable DescriptionAutocomplete
-                DescriptionAutocomplete(
-                  controller: descriptionController,
-                  recentDescriptions: recentDescriptions,
-                  decoration: CustomDecoration.uInputDecoration(
-                    labelText: 'Description / Notes',
-                  ),
-                  maxLines: 1,
+                // Amount, Paid Amount & Discount
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextFormField(
+                        controller: amountController,
+                        readOnly: true,
+                        decoration: CustomDecoration.uInputDecoration(labelText: 'Total Amount (रु)', prefixText: 'रु '),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: TextFormField(
+                        controller: paidAmountController,
+                        keyboardType: TextInputType.number,
+                        decoration: CustomDecoration.uInputDecoration(labelText: 'Paid (रु)', prefixText: 'रु '),
+                        validator: (v) => v != null && v.isNotEmpty && int.tryParse(v) == null ? 'Invalid' : null,
+                      ),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 12),
 
-                // Created At Date & Time Picker
-                TextFormField(
-                  controller: createdAtController,
-                  readOnly: true,
-                  onTap: _pickCreatedAt,
-                  decoration: CustomDecoration.uInputDecoration(
-                    labelText: 'Created At Date & Time',
-                    suffixIcon: IconButton(
-                      icon: const Icon(Icons.calendar_today, size: 18),
-                      onPressed: _pickCreatedAt,
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextFormField(
+                        controller: discountController,
+                        keyboardType: TextInputType.number,
+                        decoration: CustomDecoration.uInputDecoration(labelText: 'Discount (रु)', prefixText: 'रु '),
+                        validator: (v) => v != null && v.isNotEmpty && int.tryParse(v) == null ? 'Invalid' : null,
+                      ),
                     ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: TextFormField(
+                        controller: createdAtController,
+                        readOnly: true,
+                        onTap: _pickCreatedAt,
+                        decoration: CustomDecoration.uInputDecoration(labelText: 'Date & Time'),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+
+                DescriptionAutocomplete(
+                  controller: descriptionController,
+                  recentDescriptions: recentDescriptions,
+                ),
+                const SizedBox(height: 20),
+
+                SizedBox(
+                  width: double.maxFinite,
+                  child: ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF1B5E20),
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                    ),
+                    onPressed: isLoading ? null : _submit,
+                    child: isLoading
+                        ? const SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                          )
+                        : const Text('Save Activity', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
                   ),
                 ),
               ],
@@ -762,22 +712,319 @@ class _ActivityFormDialogState extends State<ActivityFormDialog> {
           ),
         ),
       ),
-      actionsAlignment: MainAxisAlignment.center,
-      actions: [
-        ElevatedButton(
-          onPressed: Get.back,
-          style: ElevatedButton.styleFrom(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-            backgroundColor: Colors.grey,
+    );
+  }
+}
+
+class _LocationField extends StatelessWidget {
+  const _LocationField({
+    required this.label,
+    required this.point,
+    required this.onTap,
+  });
+
+  final String label;
+  final ActivityLocationModel? point;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = point;
+    final text = p == null
+        ? 'Select on Map'
+        : '${p.latitude.toStringAsFixed(4)}, ${p.longitude.toStringAsFixed(4)}';
+
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(8),
+      child: InputDecorator(
+        decoration: InputDecoration(
+          labelText: label,
+          suffixIcon: const Icon(Icons.map, color: Colors.green),
+          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        ),
+        child: Text(
+          text,
+          style: TextStyle(
+            color: p == null ? Colors.grey[600] : Colors.black87,
+            fontWeight: p == null ? FontWeight.normal : FontWeight.bold,
           ),
+          overflow: TextOverflow.ellipsis,
+        ),
+      ),
+    );
+  }
+}
+
+class _GoogleMapLocationPickerDialog extends StatefulWidget {
+  const _GoogleMapLocationPickerDialog({
+    required this.label,
+    required this.initialPoint,
+    required this.onConfirmed,
+  });
+
+  final String label;
+  final ActivityLocationModel? initialPoint;
+  final ValueChanged<ActivityLocationModel?> onConfirmed;
+
+  @override
+  State<_GoogleMapLocationPickerDialog> createState() =>
+      __GoogleMapLocationPickerDialogState();
+}
+
+class __GoogleMapLocationPickerDialogState
+    extends State<_GoogleMapLocationPickerDialog> {
+  late TextEditingController _latController;
+  late TextEditingController _lngController;
+  bool _isFetchingGps = false;
+  double _accuracy = 10.0;
+
+  @override
+  void initState() {
+    super.initState();
+    _latController = TextEditingController(
+      text: widget.initialPoint != null
+          ? widget.initialPoint!.latitude.toStringAsFixed(6)
+          : '',
+    );
+    _lngController = TextEditingController(
+      text: widget.initialPoint != null
+          ? widget.initialPoint!.longitude.toStringAsFixed(6)
+          : '',
+    );
+    _accuracy = widget.initialPoint?.accuracy ?? 10.0;
+  }
+
+  @override
+  void dispose() {
+    _latController.dispose();
+    _lngController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _fetchCurrentGps() async {
+    setState(() => _isFetchingGps = true);
+    try {
+      bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
+      if (!serviceEnabled) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Please enable GPS Location services')),
+          );
+        }
+        return;
+      }
+
+      LocationPermission permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+        if (permission == LocationPermission.denied) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Location permissions denied')),
+            );
+          }
+          return;
+        }
+      }
+
+      final position = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+          timeLimit: Duration(seconds: 10),
+        ),
+      );
+
+      if (mounted) {
+        setState(() {
+          _latController.text = position.latitude.toStringAsFixed(6);
+          _lngController.text = position.longitude.toStringAsFixed(6);
+          _accuracy = position.accuracy;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not get GPS location: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isFetchingGps = false);
+    }
+  }
+
+  Future<void> _launchGoogleMaps() async {
+    final latStr = _latController.text.trim();
+    final lngStr = _lngController.text.trim();
+    final query = (latStr.isNotEmpty && lngStr.isNotEmpty)
+        ? '$latStr,$lngStr'
+        : 'Nepal';
+    final url = Uri.parse('https://www.google.com/maps/search/?api=1&query=$query');
+    try {
+      final launched = await launchUrl(url, mode: LaunchMode.externalApplication);
+      if (!launched) {
+        await launchUrl(url, mode: LaunchMode.platformDefault);
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error launching Google Maps: $e')),
+        );
+      }
+    }
+  }
+
+  void _submit() {
+    final lat = double.tryParse(_latController.text.trim());
+    final lng = double.tryParse(_lngController.text.trim());
+
+    if (lat == null || lng == null) {
+      widget.onConfirmed(null);
+    } else {
+      widget.onConfirmed(
+        ActivityLocationModel(
+          latitude: lat,
+          longitude: lng,
+          accuracy: _accuracy,
+          capturedAt: DateTime.now(),
+        ),
+      );
+    }
+    Navigator.of(context).pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Row(
+        children: [
+          const Icon(Icons.map, color: Colors.green),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              widget.label,
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            ),
+          ),
+        ],
+      ),
+      content: SingleChildScrollView(
+        child: SizedBox(
+          width: 380,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Pick or adjust location coordinates using GPS or Google Maps:',
+                style: TextStyle(fontSize: 13, color: Colors.black54),
+              ),
+              const SizedBox(height: 12),
+
+              Row(
+                children: [
+                  Expanded(
+                    child: ElevatedButton.icon(
+                      onPressed: _isFetchingGps ? null : _fetchCurrentGps,
+                      icon: _isFetchingGps
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.my_location, size: 18),
+                      label: const Text('Get GPS'),
+                      style: ElevatedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 10),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: _launchGoogleMaps,
+                      icon: const Icon(Icons.open_in_new, size: 18),
+                      label: const Text('Google Maps'),
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 10),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+
+              Row(
+                children: [
+                  Expanded(
+                    child: TextFormField(
+                      controller: _latController,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                        signed: true,
+                      ),
+                      decoration: const InputDecoration(
+                        labelText: 'Latitude',
+                        hintText: '27.7172',
+                        border: OutlineInputBorder(),
+                        contentPadding:
+                            EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: TextFormField(
+                      controller: _lngController,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                        signed: true,
+                      ),
+                      decoration: const InputDecoration(
+                        labelText: 'Longitude',
+                        hintText: '85.3240',
+                        border: OutlineInputBorder(),
+                        contentPadding:
+                            EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton.icon(
+                  onPressed: () {
+                    setState(() {
+                      _latController.clear();
+                      _lngController.clear();
+                    });
+                  },
+                  icon: const Icon(Icons.clear, size: 16, color: Colors.red),
+                  label: const Text(
+                    'Clear Location',
+                    style: TextStyle(color: Colors.red, fontSize: 12),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
           child: const Text('Cancel'),
         ),
         ElevatedButton(
           onPressed: _submit,
           style: ElevatedButton.styleFrom(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            backgroundColor: Colors.green,
+            foregroundColor: Colors.white,
           ),
-          child: const Text('Save Activity'),
+          child: const Text('Confirm Location'),
         ),
       ],
     );
