@@ -50,10 +50,36 @@ node design/generate.mjs --check
 node --test design/tokens.test.mjs tool/l10n.test.mjs
 ```
 
-## Known gap found during inspection
+## Fonts (resolved in Stage 4-5)
 
-`UAppTheme` sets `fontFamily: 'Poppins'`, but `pubspec.yaml` has no `fonts:`
-section, so Poppins is not bundled with the Flutter app. The website bundles
-it (self-hosted). Bundling Poppins in Flutter (including its Devanagari
-glyphs for Nepali) is a separate, visible change and is **not** done here;
-decide before the portals are built.
+Poppins and Noto Sans Devanagari are now bundled and declared in
+`pubspec.yaml`. Visible effect on Android: text now renders in real Poppins
+(previously the theme named Poppins but it was not bundled, so the system
+font was used). Check a few screens on a device, in English and (after
+switching language) Nepali.
+
+## Stage 4-5: web portals
+
+```bash
+flutter pub get
+flutter gen-l10n
+flutter analyze
+flutter test test/portal test/l10n test/design
+
+# Android regression: entry point and behaviour must be unchanged
+flutter run -d <android-device-id>            # lib/main.dart
+flutter build apk --debug
+
+# User Portal (existing Firebase dev project, same as mobile)
+flutter run -d chrome -t lib/main_user_portal.dart
+flutter build web -t lib/main_user_portal.dart
+
+# Admin Portal (Firebase Auth emulator; see docs/architecture/PORTAL_ARCHITECTURE.md)
+flutter run -d chrome -t lib/main_admin_portal.dart
+flutter build web -t lib/main_admin_portal.dart
+```
+
+What to look at on web: resize the window across 1100 px and 600 px (sidebar,
+icon rail, drawer); sign in to the User Portal and open each section; open
+the Admin Portal with a user that has no `platform` claim (access denied) and
+with one provisioned in the emulator (dashboard + role-filtered sidebar).
