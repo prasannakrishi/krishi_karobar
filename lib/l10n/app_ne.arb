@@ -1,13 +1,11 @@
 {
   "@@locale": "ne",
-
   "appName": "कृषि कारोबार",
   "userPortalTitle": "प्रयोगकर्ता पोर्टल",
   "adminPortalTitle": "एडमिन पोर्टल",
   "languageEnglish": "English",
   "languageNepali": "नेपाली",
   "languageLabel": "भाषा",
-
   "actionLogin": "लगइन",
   "actionLogout": "लगआउट",
   "actionSave": "सुरक्षित गर्नुहोस्",
@@ -18,24 +16,19 @@
   "actionRetry": "फेरि प्रयास गर्नुहोस्",
   "actionClose": "बन्द गर्नुहोस्",
   "actionBack": "पछाडि",
-
   "stateLoading": "लोड हुँदैछ…",
   "stateEmptyTitle": "अहिलेसम्म देखाउन केही छैन",
   "stateErrorTitle": "केही गडबड भयो",
   "statePermissionDeniedTitle": "तपाईंलाई पहुँच छैन",
-
   "statusSynced": "सिंक भयो",
   "statusPendingSync": "सिंक बाँकी",
   "statusFailed": "असफल",
   "statusActive": "सक्रिय",
   "statusInactive": "निष्क्रिय",
   "statusSuspended": "निलम्बित",
-
   "labelOnThisDevice": "यो उपकरणमा",
   "labelOnServer": "सर्भरमा",
-
   "signedInAs": "{name} को रूपमा लगइन गरिएको",
-
   "navDashboard": "ड्यासबोर्ड",
   "navActivities": "गतिविधिहरू",
   "navActivityQueue": "गतिविधि प्रतीक्षा सूची",
@@ -49,7 +42,6 @@
   "navSyncCenter": "सिंक केन्द्र",
   "navProfile": "प्रोफाइल",
   "navSettings": "सेटिङ",
-
   "navDatabaseExplorer": "डाटाबेस एक्सप्लोरर",
   "navOrganizations": "संस्थाहरू",
   "navUsersRoles": "प्रयोगकर्ता र भूमिका",
@@ -58,5 +50,20 @@
   "navAuditLogs": "अडिट लग",
   "navSystemLogs": "प्रणाली लग",
   "navSecurity": "सुरक्षा",
-  "navConfiguration": "कन्फिगरेसन"
+  "navConfiguration": "कन्फिगरेसन",
+  "navLiveMonitor": "लाइभ अनुगमन",
+  "statePlanned": "योजनामा",
+  "adminSignInTitle": "प्रशासक साइन-इन",
+  "adminSignInHint": "प्लेटफर्म प्रशासनका लागि दर्ता गरिएको फोन नम्बरबाट साइन इन गर्नुहोस्।",
+  "adminAccessDeniedTitle": "पहुँच अस्वीकृत",
+  "adminAccessDeniedBody": "यो खातासँग प्लेटफर्म प्रशासक पहुँच छैन।",
+  "adminEmulatorNotice": "स्थानीय Firebase इमुलेटरमा जोडिएको छ। वास्तविक डाटा प्रयोग भएको छैन।",
+  "labelPhoneNumber": "फोन नम्बर",
+  "labelOtp": "प्रमाणीकरण कोड",
+  "actionSendOtp": "कोड पठाउनुहोस्",
+  "actionVerifyOtp": "प्रमाणित गर्नुहोस्",
+  "actionChangeNumber": "नम्बर बदल्नुहोस्",
+  "labelPlatformRoles": "प्लेटफर्म भूमिकाहरू",
+  "adminRolesLoadFailed": "प्रशासक पहुँच पुष्टि गर्न सकिएन। कृपया फेरि साइन इन गर्नुहोस्।",
+  "adminExplorerNote": "केवल-पढ्ने ब्राउजिङ योजनामा छ। ब्याकएन्ड अधिकार र अडिट डिजाइन स्वीकृत र प्रमाणित नभएसम्म डाटाबेस लेखन बन्द रहनेछ।"
 }

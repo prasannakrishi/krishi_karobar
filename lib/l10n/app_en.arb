@@ -1,13 +1,11 @@
 {
   "@@locale": "en",
-
   "appName": "Krishi Karobar",
   "userPortalTitle": "User Portal",
   "adminPortalTitle": "Admin Portal",
   "languageEnglish": "English",
   "languageNepali": "नेपाली",
   "languageLabel": "Language",
-
   "actionLogin": "Login",
   "actionLogout": "Logout",
   "actionSave": "Save",
@@ -18,30 +16,28 @@
   "actionRetry": "Try again",
   "actionClose": "Close",
   "actionBack": "Back",
-
   "stateLoading": "Loading…",
   "stateEmptyTitle": "Nothing to show yet",
   "stateErrorTitle": "Something went wrong",
   "statePermissionDeniedTitle": "You do not have access",
-
   "statusSynced": "Synced",
   "statusPendingSync": "Pending sync",
   "statusFailed": "Failed",
   "statusActive": "Active",
   "statusInactive": "Inactive",
   "statusSuspended": "Suspended",
-
   "labelOnThisDevice": "On this device",
   "labelOnServer": "On server",
-
   "signedInAs": "Signed in as {name}",
   "@signedInAs": {
     "description": "Shown in the portal header for the current person.",
     "placeholders": {
-      "name": { "type": "String", "example": "Sita Sharma" }
+      "name": {
+        "type": "String",
+        "example": "Sita Sharma"
+      }
     }
   },
-
   "navDashboard": "Dashboard",
   "navActivities": "Activities",
   "navActivityQueue": "Activity Queue",
@@ -55,7 +51,6 @@
   "navSyncCenter": "Sync Center",
   "navProfile": "Profile",
   "navSettings": "Settings",
-
   "navDatabaseExplorer": "Database Explorer",
   "navOrganizations": "Organizations",
   "navUsersRoles": "Users & Roles",
@@ -64,5 +59,20 @@
   "navAuditLogs": "Audit Logs",
   "navSystemLogs": "System Logs",
   "navSecurity": "Security",
-  "navConfiguration": "Configuration"
+  "navConfiguration": "Configuration",
+  "navLiveMonitor": "Live monitor",
+  "statePlanned": "Planned",
+  "adminSignInTitle": "Administrator sign-in",
+  "adminSignInHint": "Sign in with the phone number registered for platform administration.",
+  "adminAccessDeniedTitle": "Access denied",
+  "adminAccessDeniedBody": "This account does not have platform administrator access.",
+  "adminEmulatorNotice": "Connected to the local Firebase emulator. No real data is used.",
+  "labelPhoneNumber": "Phone number",
+  "labelOtp": "Verification code",
+  "actionSendOtp": "Send code",
+  "actionVerifyOtp": "Verify",
+  "actionChangeNumber": "Change number",
+  "labelPlatformRoles": "Platform roles",
+  "adminRolesLoadFailed": "Could not confirm administrator access. Please sign in again.",
+  "adminExplorerNote": "Read-only browsing is planned. Database writes stay disabled until the backend authorization and audit design is approved and verified."
 }
